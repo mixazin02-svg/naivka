@@ -113,11 +113,24 @@ func parseTrojan(u *url.URL) (Server, error) {
 	case "h2":
 		tr = "http"
 	}
+	header := ""
+	if tr == "tcp" {
+		switch ht := q.Get("headerType"); ht {
+		case "", "none":
+		case "http":
+			header = "http"
+		default:
+			return Server{}, fmt.Errorf("TCP с маскировкой %q не поддерживается", ht)
+		}
+	}
 	sv := Server{ID: newID(), Type: "trojan", Host: u.Hostname(), Port: port, Password: userSecret(u), Security: "tls",
 		SNI: orDefault(q.Get("sni"), q.Get("peer")), Fingerprint: orDefault(q.Get("fp"), "chrome"), ALPN: q.Get("alpn"),
 		Transport: tr, Path: q.Get("path"), HostHeader: q.Get("host"), ServiceName: q.Get("serviceName"),
-		Insecure: truthy(q.Get("allowInsecure")) || truthy(q.Get("insecure")), PinSHA256: q.Get("pubkey-sha256")}
+		Insecure: truthy(q.Get("allowInsecure")) || truthy(q.Get("insecure")), PinSHA256: q.Get("pubkey-sha256"), HeaderType: header}
 	sv.Name = linkName(u, sv.Host)
+	if why := serverUnusable(sv); why != "" {
+		return Server{}, errors.New(why)
+	}
 	return sv, validateServerProto(sv)
 }
 
@@ -207,6 +220,9 @@ func parseSS(line string) (Server, error) {
 
 // shareLinkProto — ссылка для новых протоколов; "" — протокол не из их числа.
 func shareLinkProto(sv Server) string {
+	if sv.Type == "vmess" {
+		return shareVMess(sv)
+	}
 	name := url.PathEscape(sv.Name)
 	host := net.JoinHostPort(sv.Host, strconv.Itoa(sv.Port))
 	q := url.Values{}
@@ -255,6 +271,7 @@ func shareLinkProto(sv Server) string {
 		set("fp", sv.Fingerprint)
 		set("alpn", sv.ALPN)
 		q.Set("type", sv.Transport)
+		set("headerType", sv.HeaderType)
 		set("path", sv.Path)
 		set("host", sv.HostHeader)
 		set("serviceName", sv.ServiceName)
@@ -318,6 +335,8 @@ func fragmentSupported(sv Server) bool {
 	switch sv.Type {
 	case "trojan", "anytls":
 		return !needsXray(sv)
+	case "vmess":
+		return sv.Security == "tls" && !needsXray(sv)
 	case "vless":
 		return sv.Security != "none" && !needsXray(sv)
 	}
@@ -326,6 +345,9 @@ func fragmentSupported(sv Server) bool {
 
 // protoOutbound — outbound sing-box для новых протоколов; nil — протокол не из их числа.
 func protoOutbound(sv Server, tag string) M {
+	if sv.Type == "vmess" {
+		return vmessOutbound(sv, tag)
+	}
 	ob := M{"type": sv.Type, "tag": tag, "server": sv.Host, "server_port": sv.Port}
 	switch sv.Type {
 	case "hysteria2":
@@ -387,6 +409,10 @@ func protoTitle(sv Server) string {
 		return "Shadowsocks"
 	case "anytls":
 		return "AnyTLS"
+	case "mieru":
+		return "Mieru"
+	case "vmess":
+		return "VMess"
 	}
 	return "Naive"
 }

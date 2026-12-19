@@ -137,8 +137,27 @@ func (x *Xray) install() error {
 	return nil
 }
 
-// xrayOutbound — сервер в формате Xray: VLESS (xHTTP, шифрование ML-KEM, отпечатки, которых нет
-// в sing-box) или Trojan с таким отпечатком.
+// xrayFragment — выход Xray, режущий приветствие TLS, для сервера с маскировкой начала соединения;
+// "" — не нужен.
+func xrayFragment(sv Server) string {
+	if (sv.Fragment != "record" && sv.Fragment != "full") || (sv.Security != "tls" && sv.Security != "reality") {
+		return ""
+	}
+	return "frag-" + sv.Fragment
+}
+
+func splitList(s string) []string {
+	var out []string
+	for _, v := range strings.Split(s, ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// xrayOutbound — сервер в формате Xray: VLESS, VMess или Trojan с тем, чего нет в sing-box
+// (xHTTP, шифрование ML-KEM, маскировка TCP под HTTP, редкие отпечатки браузера).
 func xrayOutbound(sv Server, tag string) map[string]any {
 	sni := tlsServerName(sv)
 	network := sv.Transport
@@ -174,6 +193,17 @@ func xrayOutbound(sv Server, tag string) map[string]any {
 		stream["grpcSettings"] = map[string]any{"serviceName": sv.ServiceName}
 	default:
 		stream["network"] = "tcp"
+		if sv.HeaderType == "http" {
+			// Маскировка под HTTP/1.1: путь и Host — списки через запятую, как в ссылках v2rayN.
+			req := map[string]any{"path": splitList(orDefault(sv.Path, "/"))}
+			if hosts := splitList(sv.HostHeader); len(hosts) > 0 {
+				req["headers"] = map[string]any{"Host": hosts}
+			}
+			stream["tcpSettings"] = map[string]any{"header": map[string]any{"type": "http", "request": req}}
+		}
+	}
+	if xrayFragment(sv) != "" {
+		stream["sockopt"] = map[string]any{"dialerProxy": xrayFragment(sv)}
 	}
 	switch sv.Security {
 	case "reality":
@@ -195,6 +225,14 @@ func xrayOutbound(sv Server, tag string) map[string]any {
 		return map[string]any{
 			"tag": tag, "protocol": "trojan",
 			"settings":       map[string]any{"servers": []any{map[string]any{"address": sv.Host, "port": sv.Port, "password": sv.Password}}},
+			"streamSettings": stream,
+		}
+	}
+	if sv.Type == "vmess" {
+		user := map[string]any{"id": sv.UUID, "security": vmessCipher(sv.Method)}
+		return map[string]any{
+			"tag": tag, "protocol": "vmess",
+			"settings":       map[string]any{"vnext": []any{map[string]any{"address": sv.Host, "port": sv.Port, "users": []any{user}}}},
 			"streamSettings": stream,
 		}
 	}
@@ -221,6 +259,21 @@ func buildXrayConfig(servers map[string]Server, ports map[string]int) map[string
 			"settings": map[string]any{"auth": "noauth", "udp": true, "ip": "127.0.0.1"}})
 		out = append(out, xrayOutbound(servers[t], "out-"+t))
 		rules = append(rules, map[string]any{"type": "field", "inboundTag": []any{"in-" + t}, "outboundTag": "out-" + t})
+	}
+	// Маскировка начала соединения: выход с TLS отдаёт соединение через freedom, который режет
+	// приветствие TLS на части (как record_fragment / fragment у sing-box).
+	used := map[string]bool{}
+	for _, t := range tags {
+		used[xrayFragment(servers[t])] = true
+	}
+	for _, f := range []string{"frag-record", "frag-full"} {
+		if used[f] {
+			frag := map[string]any{"packets": "tlshello", "length": "100-200", "interval": "0"}
+			if f == "frag-full" {
+				frag = map[string]any{"packets": "tlshello", "length": "10-30", "interval": "5-10"}
+			}
+			out = append(out, map[string]any{"tag": f, "protocol": "freedom", "settings": map[string]any{"fragment": frag}})
+		}
 	}
 	return map[string]any{
 		"log":       map[string]any{"loglevel": "warning", "access": "none"}, // без записи о каждом соединении
@@ -328,7 +381,7 @@ func (x *Xray) start(cfgPath string, ports map[string]int) error {
 	return errors.New("Xray не открыл входы за 4 секунды")
 }
 
-// onCrash: Xray закрылся сам — серверы xHTTP перестали работать. Входы Xray получают
+// onCrash: Xray закрылся сам — серверы, которые идут через него, перестали работать. Входы Xray получают
 // новые порты, поэтому поднимаем его вместе с ядром.
 func (x *Xray) onCrash(werr error) {
 	msg := "Xray неожиданно закрылся"
@@ -339,7 +392,7 @@ func (x *Xray) onCrash(werr error) {
 		return
 	}
 	if !x.revives.allow(3, 10*time.Minute) {
-		x.a.mon.Event("error", msg+". Он падает раз за разом — серверы xHTTP не работают до переподключения. Подробности — в журнале", true)
+		x.a.mon.Event("error", msg+". Он падает раз за разом — серверы, которые идут через Xray, не работают до переподключения. Подробности — в журнале", true)
 		return
 	}
 	x.a.mon.Event("warn", msg+" — запускаю снова", false)

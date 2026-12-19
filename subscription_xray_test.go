@@ -62,7 +62,7 @@ func TestSubscriptionXrayTrojanAndShadowsocks(t *testing.T) {
 }
 func TestSubscriptionXrayRejectsUnsupportedAndBrokenFields(t *testing.T) {
 	for _, alter := range []func(map[string]any){
-		func(ob map[string]any) { ob["protocol"] = "vmess" },
+		func(ob map[string]any) { ob["protocol"] = "wireguard" },
 		func(ob map[string]any) { ob["proxySettings"] = map[string]any{"tag": "another"} },
 		func(ob map[string]any) { ob["streamSettings"].(map[string]any)["network"] = "kcp" },
 		func(ob map[string]any) { ob["streamSettings"].(map[string]any)["security"] = "xtls" },
@@ -92,5 +92,23 @@ func TestSubscriptionXrayRejectsUnsupportedAndBrokenFields(t *testing.T) {
 		if strings.Contains(e.Error(), "fixture-pin") || strings.Contains(e.Error(), "secret-header") {
 			t.Fatal("error leaks profile secrets")
 		}
+	}
+}
+
+func TestSubscriptionXrayVMessAndHTTPHeader(t *testing.T) {
+	text := `{"outbounds":[{"tag":"vm","protocol":"vmess","settings":{"vnext":[{"address":"1.2.3.4","port":443,"users":[{"id":"` + pcUUID + `","security":"aes-128-gcm","alterId":0}]}]},
+"streamSettings":{"network":"ws","security":"tls","tlsSettings":{"serverName":"a.com","fingerprint":"chrome"},"wsSettings":{"path":"/vm","headers":{"Host":"a.com"}}}},
+{"tag":"hdr","protocol":"vless","settings":{"vnext":[{"address":"1.2.3.5","port":80,"users":[{"id":"` + pcUUID + `","encryption":"none"}]}]},
+"streamSettings":{"network":"tcp","security":"none","tcpSettings":{"header":{"type":"http","request":{"path":["/a","/b"],"headers":{"Host":["x.com"],"User-Agent":["Mozilla"]}}}}}}]}`
+	list, skipped, err := parseSubscription(text)
+	if err != nil || skipped != 0 || len(list) != 2 {
+		t.Fatal(err, skipped, len(list))
+	}
+	vm, hdr := list[0], list[1]
+	if vm.Type != "vmess" || vm.Method != "aes-128-gcm" || vm.Transport != "ws" || vm.HostHeader != "a.com" || needsXray(vm) {
+		t.Fatalf("vmess: %+v", vm)
+	}
+	if hdr.HeaderType != "http" || hdr.Path != "/a,/b" || hdr.HostHeader != "x.com" || !needsXray(hdr) {
+		t.Fatalf("header: %+v", hdr)
 	}
 }

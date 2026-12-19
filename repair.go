@@ -35,6 +35,8 @@ type repairPlan struct {
 	candidates map[string]int
 	expires    time.Time
 	restore    bool
+	kind, why  string // для истории переключений: failover, back или repair
+	ms         int
 }
 type repairState struct {
 	mu        sync.Mutex
@@ -335,6 +337,16 @@ func (a *App) performRepair(ctx context.Context, id string, plan *repairPlan, ta
 	result = "SWITCHED"
 	if plan.restore {
 		result = "RESTORED"
+	}
+	kind, why := plan.kind, plan.why
+	if kind == "" {
+		kind, why = "repair", "проверка соединения: прежний сервер не прошёл проверку"
+		if plan.restore {
+			kind, why = "back", "основной сервер снова отвечает"
+		}
+	}
+	if a.switches != nil {
+		a.switches.add(kind, a.serverName(origin), a.serverName(target), why, plan.ms)
 	}
 	diagnosis = "CONTROL_PATH_CONFIRMED"
 }

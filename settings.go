@@ -23,7 +23,7 @@ import (
 type Server struct {
 	SubscriptionID string `json:"subscriptionId,omitempty"`
 	ID             string `json:"id"`
-	Type           string `json:"type"` // naive | vless | hysteria2 | tuic | trojan | shadowsocks | anytls
+	Type           string `json:"type"` // naive | vless | vmess | hysteria2 | tuic | trojan | shadowsocks | anytls
 	Name           string `json:"name"`
 	Host           string `json:"host"`
 	Port           int    `json:"port"`
@@ -57,6 +57,11 @@ type Server struct {
 	Insecure    bool   `json:"insecure"`    // не проверять сертификат TLS
 	XMode       string `json:"xmode"`       // xHTTP: auto | packet-up | stream-up | stream-one
 	XExtra      string `json:"xextra"`      // xHTTP: дополнительные настройки (JSON)
+	// HeaderType — маскировка обычного TCP под HTTP/1.1 (headerType=http): только через Xray.
+	HeaderType string `json:"headerType,omitempty"`
+
+	// VMess (UUID, TLS и транспорт — общие с VLESS; шифр — в Method)
+	AlterID int `json:"alterId,omitempty"` // старый VMess без AEAD; 0 — современный
 
 	// Hysteria2
 	Obfs         string `json:"obfs,omitempty"`         // salamander или пусто
@@ -69,7 +74,7 @@ type Server struct {
 	Congestion string `json:"congestion,omitempty"` // bbr | cubic | new_reno
 	UDPRelay   string `json:"udpRelay,omitempty"`   // native | quic
 
-	// Shadowsocks
+	// Shadowsocks; у VMess — шифр (auto, aes-128-gcm, chacha20-poly1305, none, zero)
 	Method string `json:"method,omitempty"`
 
 	// Hysteria2, TUIC, Trojan, AnyTLS: свой сертификат сервера, проверяемый по SHA-256 открытого ключа
@@ -108,12 +113,14 @@ type OwnHost struct {
 	SSHUser string `json:"sshUser"`
 	HostKey string `json:"hostKey"`
 	Added   int64  `json:"added"`
+	// PaidUntil — до какого дня оплачена аренда (ГГГГ-ММ-ДД, вводит человек): за неделю — напоминание.
+	PaidUntil string `json:"paidUntil,omitempty"`
 }
 
 // serverTypes — протоколы, которые Naivka умеет. udp — может ли передавать UDP (голос, игры).
 var serverTypes = map[string]struct{ udp bool }{
 	"naive": {false}, "vless": {true}, "hysteria2": {true}, "tuic": {true},
-	"trojan": {true}, "shadowsocks": {true}, "anytls": {false}, "mieru": {true},
+	"trojan": {true}, "shadowsocks": {true}, "anytls": {false}, "mieru": {true}, "vmess": {true},
 }
 
 // ssMethods — шифры Shadowsocks: ключ (байт) для 2022, 0 — пароль любой длины.
@@ -805,6 +812,24 @@ func (s *Settings) normalize() {
 			if sv.Fingerprint == "" {
 				sv.Fingerprint = "chrome"
 			}
+		case "vmess":
+			sv.UUID = strings.TrimSpace(sv.UUID)
+			if sv.Transport == "" || sv.Transport == "raw" {
+				sv.Transport = "tcp"
+			}
+			if sv.Transport == "h2" {
+				sv.Transport = "http"
+			}
+			if sv.Security == "" {
+				sv.Security = "none"
+			}
+			sv.Method = vmessCipher(sv.Method)
+			if sv.Fingerprint == "" && sv.Security == "tls" {
+				sv.Fingerprint = "chrome"
+			}
+		}
+		if sv.HeaderType == "none" || sv.Transport != "tcp" {
+			sv.HeaderType = ""
 		}
 		if sv.Type == "vless" {
 			sv.UUID = strings.TrimSpace(sv.UUID)
@@ -1123,6 +1148,27 @@ func validateServerProto(sv Server) error {
 		if sv.Password == "" {
 			return bad("не указан пароль")
 		}
+	case "vmess":
+		if !uuidRe.MatchString(sv.UUID) {
+			return bad("неверный UUID")
+		}
+		if !vmessCiphers[sv.Method] {
+			return bad(fmt.Sprintf("неизвестный шифр VMess %q", sv.Method))
+		}
+		if sv.AlterID < 0 || sv.AlterID > 65535 {
+			return bad("неверный alterId")
+		}
+		if sv.Security != "tls" && sv.Security != "none" {
+			return bad("VMess работает с TLS или без него")
+		}
+		switch sv.Transport {
+		case "tcp", "ws", "grpc", "httpupgrade", "http", "xhttp":
+		default:
+			return bad(fmt.Sprintf("транспорт %q не поддерживается", sv.Transport))
+		}
+	}
+	if sv.HeaderType != "" && sv.HeaderType != "http" {
+		return bad(fmt.Sprintf("маскировка TCP %q не поддерживается", sv.HeaderType))
 	}
 	return nil
 }
@@ -1130,12 +1176,19 @@ func validateServerProto(sv Server) error {
 // ParseShareLinks разбирает ссылки вида naive+https://user:pass@host:443#Имя
 // и naive+quic://user:pass@host:443#Имя (по одной в строке).
 func ParseShareLinks(text string) ([]Server, []string) {
+	servers, errs, _ := parseShareLinksNotes(text)
+	return servers, errs
+}
+
+// parseShareLinksNotes — то же и для каждой пропущенной строки заметка без секретов ссылки:
+// название, протокол и причина (для подписок, где ссылки показывать нельзя).
+func parseShareLinksNotes(text string) ([]Server, []string, []string) {
 	var out []Server
-	var errs []string
-	for _, line := range strings.Split(text, "\n") {
+	var errs, notes []string
+	parseLine := func(line string) {
 		line = strings.TrimSpace(line)
 		if line == "" {
-			continue
+			return
 		}
 		line = hy2PortList(fixStrayPercent(line))
 		if strings.HasPrefix(strings.ToLower(line), "mieru://") {
@@ -1145,7 +1198,16 @@ func ParseShareLinks(text string) ([]Server, []string) {
 			} else {
 				out = append(out, servers...)
 			}
-			continue
+			return
+		}
+		if strings.HasPrefix(strings.ToLower(line), "vmess://") {
+			sv, err := parseVMess(line)
+			if err != nil {
+				errs = append(errs, fmt.Sprintf("%s: %v", short(line), err))
+			} else {
+				out = append(out, sv)
+			}
+			return
 		}
 		if strings.HasPrefix(strings.ToLower(line), "ss://") {
 			sv, err := parseSS(line)
@@ -1154,12 +1216,12 @@ func ParseShareLinks(text string) ([]Server, []string) {
 			} else {
 				out = append(out, sv)
 			}
-			continue
+			return
 		}
 		u, err := url.Parse(line)
 		if err != nil {
 			errs = append(errs, fmt.Sprintf("%s: %v", short(line), err))
-			continue
+			return
 		}
 		var parse func(*url.URL) (Server, error)
 		switch strings.ToLower(u.Scheme) {
@@ -1181,7 +1243,7 @@ func ParseShareLinks(text string) ([]Server, []string) {
 			} else {
 				out = append(out, sv)
 			}
-			continue
+			return
 		}
 		var quic bool
 		switch strings.ToLower(u.Scheme) {
@@ -1195,21 +1257,21 @@ func ParseShareLinks(text string) ([]Server, []string) {
 			} else {
 				out = append(out, sv)
 			}
-			continue
+			return
 		default:
-			errs = append(errs, fmt.Sprintf("%s: ожидается naive+https://, naive+quic://, vless://, hysteria2://, tuic://, trojan://, ss://, anytls://, mieru:// или mierus://", short(line)))
-			continue
+			errs = append(errs, fmt.Sprintf("%s: ожидается naive+https://, naive+quic://, vless://, vmess://, hysteria2://, tuic://, trojan://, ss://, anytls://, mieru:// или mierus://", short(line)))
+			return
 		}
 		if u.Hostname() == "" {
 			errs = append(errs, fmt.Sprintf("%s: нет адреса сервера", short(line)))
-			continue
+			return
 		}
 		port := 443
 		if p := u.Port(); p != "" {
 			n, err := strconv.Atoi(p)
 			if err != nil || n < 1 || n > 65535 {
 				errs = append(errs, fmt.Sprintf("%s: неверный порт", short(line)))
-				continue
+				return
 			}
 			port = n
 		}
@@ -1224,9 +1286,15 @@ func ParseShareLinks(text string) ([]Server, []string) {
 		}
 		out = append(out, sv)
 	}
-	return out, errs
+	for _, line := range strings.Split(text, "\n") {
+		before := len(errs)
+		parseLine(line)
+		if len(errs) > before {
+			notes = append(notes, skipNote(strings.TrimSpace(line), errs[len(errs)-1]))
+		}
+	}
+	return out, errs, notes
 }
-
 func short(s string) string {
 	if len([]rune(s)) > 40 {
 		return string([]rune(s)[:40]) + "…"
@@ -1257,10 +1325,15 @@ func parseVLESS(u *url.URL) (Server, error) {
 		return Server{}, fmt.Errorf("шифрование %q не поддерживается", sec)
 	}
 	tr := q.Get("type")
+	header := ""
 	switch tr {
 	case "", "tcp", "raw":
 		tr = "tcp"
-		if ht := q.Get("headerType"); ht != "" && ht != "none" {
+		switch ht := q.Get("headerType"); ht {
+		case "", "none":
+		case "http":
+			header = "http" // маскировка под HTTP/1.1 — её умеет только Xray
+		default:
 			return Server{}, fmt.Errorf("TCP с маскировкой %q не поддерживается", ht)
 		}
 	case "ws", "grpc", "httpupgrade":
@@ -1281,7 +1354,8 @@ func parseVLESS(u *url.URL) (Server, error) {
 		PublicKey: q.Get("pbk"), ShortID: strings.ToLower(q.Get("sid")),
 		Flow: q.Get("flow"), Fingerprint: q.Get("fp"), Transport: tr,
 		Path: q.Get("path"), HostHeader: q.Get("host"), ServiceName: q.Get("serviceName"), ALPN: q.Get("alpn"),
-		Insecure: q.Get("allowInsecure") == "1" || q.Get("allowInsecure") == "true" || q.Get("insecure") == "1",
+		Insecure:   q.Get("allowInsecure") == "1" || q.Get("allowInsecure") == "true" || q.Get("insecure") == "1",
+		HeaderType: header,
 	}
 	if sv.SNI == "" {
 		sv.SNI = q.Get("peer")
@@ -1351,6 +1425,7 @@ func ShareLink(sv Server) string {
 		set("sid", sv.ShortID)
 		set("alpn", sv.ALPN)
 		q.Set("type", sv.Transport)
+		set("headerType", sv.HeaderType)
 		set("path", sv.Path)
 		set("host", sv.HostHeader)
 		set("serviceName", sv.ServiceName)

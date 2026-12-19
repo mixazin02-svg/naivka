@@ -20,6 +20,7 @@ type subscriptionXrayOutbound struct {
 				Flow       string `json:"flow"`
 				Encryption string `json:"encryption"`
 				Security   string `json:"security"`
+				AlterID    int    `json:"alterId"`
 			} `json:"users"`
 		} `json:"vnext"`
 		Servers []struct {
@@ -140,8 +141,38 @@ func xrayStreamServer(s *Server, stream map[string]json.RawMessage) bool {
 		if !ok {
 			return false
 		}
-		kind := xrayText(header, "type")
-		if kind != "" && kind != "none" {
+		switch kind := xrayText(header, "type"); kind {
+		case "", "none":
+		case "http":
+			// Маскировка под HTTP/1.1: серверу важны лишь путь и Host — остальные заголовки клиент выбирает сам.
+			s.HeaderType = "http"
+			req, ok := xrayObject(header["request"])
+			if !ok {
+				return false
+			}
+			var paths []string
+			if len(req["path"]) > 0 && json.Unmarshal(req["path"], &paths) != nil {
+				return false
+			}
+			s.Path = strings.Join(paths, ",")
+			headers, ok := xrayObject(req["headers"])
+			if !ok {
+				return false
+			}
+			for k, v := range headers {
+				if strings.EqualFold(k, "Host") {
+					var hosts []string
+					if json.Unmarshal(v, &hosts) != nil {
+						var one string
+						if json.Unmarshal(v, &one) != nil {
+							return false
+						}
+						hosts = []string{one}
+					}
+					s.HostHeader = strings.Join(hosts, ",")
+				}
+			}
+		default:
 			return false
 		}
 	case "ws", "httpupgrade":
@@ -202,7 +233,7 @@ func xrayStreamServer(s *Server, stream map[string]json.RawMessage) bool {
 			return false
 		}
 	case "xhttp":
-		if s.Type != "vless" {
+		if s.Type != "vless" && s.Type != "vmess" {
 			return false
 		}
 		raw := stream["xhttpSettings"]
@@ -257,18 +288,37 @@ func xrayNodeValid(s *Server) bool {
 	return true
 }
 func parseXrayOutbound(raw json.RawMessage, name string) ([]Server, int) {
+	return parseXrayOutboundNotes(raw, name, nil)
+}
+
+// xrayNote — заметка о пропущенном выходе Xray: тег, протокол и причина.
+func xrayNote(name, proto, why string) string {
+	if r := []rune(name); len(r) > 60 {
+		name = string(r[:60]) + "…"
+	}
+	if name == "" {
+		return proto + ": " + why
+	}
+	return "«" + name + "» (" + proto + "): " + why
+}
+
+func parseXrayOutboundNotes(raw json.RawMessage, name string, notes *[]string) ([]Server, int) {
 	var node subscriptionXrayOutbound
 	if json.Unmarshal(raw, &node) != nil {
+		addSkipNote(notes, xrayNote(name, "xray", "повреждённый JSON"))
 		return nil, 1
 	}
+	label := orDefault(name, node.Tag)
 	switch node.Protocol {
 	case "freedom", "blackhole", "dns":
 		return nil, 0
-	case "vless", "trojan", "shadowsocks":
+	case "vless", "vmess", "trojan", "shadowsocks":
 	default:
+		addSkipNote(notes, xrayNote(label, node.Protocol, "протокол не поддерживается"))
 		return nil, 1
 	}
 	if xrayNonempty(node.Proxy) {
+		addSkipNote(notes, xrayNote(label, node.Protocol, "цепочка через другой сервер не поддерживается"))
 		return nil, 1
 	}
 	if name == "" {
@@ -276,7 +326,15 @@ func parseXrayOutbound(raw json.RawMessage, name string) ([]Server, int) {
 	}
 	prototype := Server{Type: node.Protocol, Name: name}
 	if !xrayStreamServer(&prototype, node.Stream) {
+		addSkipNote(notes, xrayNote(label, node.Protocol, "транспорт или настройки TLS, которых нет ни в sing-box, ни в Xray-мосте Naivka"))
 		return nil, 1
+	}
+	bad := func(s Server) {
+		why := serverUnusable(s)
+		if why == "" {
+			why = "неверный UUID, пароль, шифр или flow"
+		}
+		addSkipNote(notes, xrayNote(label, node.Protocol, why))
 	}
 	var out []Server
 	skipped := 0
@@ -285,6 +343,7 @@ func parseXrayOutbound(raw json.RawMessage, name string) ([]Server, int) {
 			for _, user := range target.Users {
 				enc, err := vlessEncryption(user.Encryption)
 				if err != nil || !vlessFlowOK(user.Flow) {
+					addSkipNote(notes, xrayNote(label, node.Protocol, "шифрование или flow не поддерживается"))
 					skipped++
 					continue
 				}
@@ -300,6 +359,27 @@ func parseXrayOutbound(raw json.RawMessage, name string) ([]Server, int) {
 						return nil, 1
 					}
 				} else {
+					bad(s)
+					skipped++
+				}
+			}
+		}
+	} else if node.Protocol == "vmess" {
+		for _, target := range node.Settings.Vnext {
+			for _, user := range target.Users {
+				s := prototype
+				s.Host = target.Address
+				s.Port = target.Port
+				s.UUID = user.ID
+				s.Method = vmessCipher(user.Security)
+				s.AlterID = user.AlterID
+				if serverUnusable(s) == "" && xrayNodeValid(&s) {
+					out = append(out, s)
+					if len(out) > 500 {
+						return nil, 1
+					}
+				} else {
+					bad(s)
 					skipped++
 				}
 			}
@@ -317,6 +397,7 @@ func parseXrayOutbound(raw json.RawMessage, name string) ([]Server, int) {
 					return nil, 1
 				}
 			} else {
+				bad(s)
 				skipped++
 			}
 		}
@@ -327,6 +408,10 @@ func parseXrayOutbound(raw json.RawMessage, name string) ([]Server, int) {
 	return out, skipped
 }
 func parseXraySubscription(text string) ([]Server, int) {
+	return parseXraySubscriptionNotes(text, nil)
+}
+
+func parseXraySubscriptionNotes(text string, notes *[]string) ([]Server, int) {
 	raw := json.RawMessage(text)
 	var roots []json.RawMessage
 	if strings.HasPrefix(strings.TrimSpace(text), "[") {
@@ -369,7 +454,7 @@ func parseXraySubscription(text string) ([]Server, int) {
 			return nil, 1
 		}
 		for _, ob := range cfg.Outbounds {
-			nodes, bad := parseXrayOutbound(ob, name)
+			nodes, bad := parseXrayOutboundNotes(ob, name, notes)
 			out = append(out, nodes...)
 			skipped += bad
 			if len(out) > 500 {

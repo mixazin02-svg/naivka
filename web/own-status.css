@@ -108,3 +108,14 @@
 :root:is([data-skin="gold"], [data-skin="blocks"]) .os-up-bar i { border-radius: 0; }
 :root[data-effects="off"] .os-up-bar i { animation: none; }
 @media (prefers-reduced-motion: reduce) { .os-up-bar i { animation: none; } }
+/* Ранние предупреждения: UDP, сертификат, диск, оплата */
+.os-alerts { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0 2px; font-size: 12px; color: var(--muted); }
+.os-alerts > * { display: inline-flex; align-items: center; gap: 6px; }
+.os-alerts > *::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); opacity: .6; }
+.os-alerts > [data-q="good"]::before { background: var(--os-good); opacity: 1; }
+.os-alerts > [data-q="mid"] { color: var(--os-mid); }
+.os-alerts > [data-q="mid"]::before { background: var(--os-mid); opacity: 1; }
+.os-alerts > [data-q="bad"] { color: var(--os-bad); }
+.os-alerts > [data-q="bad"]::before { background: var(--os-bad); opacity: 1; }
+.os-paid { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.os-paid:hover { color: var(--ink); }

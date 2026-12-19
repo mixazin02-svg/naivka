@@ -98,12 +98,14 @@ func (a *App) apiSubscriptionPreviewUpdate(r *http.Request) (any, error) {
 	if sub == nil {
 		return nil, errors.New("Подписка не найдена")
 	}
-	servers, skipped, err := a.fetchUserSubscription(r.Context(), sub.URL, sub.Client)
+	var notes []string
+	servers, skipped, err := a.fetchUserSubscriptionNotes(r.Context(), sub.URL, sub.Client, &notes)
 	if err != nil {
 		return nil, err
 	}
-	if skipped > 0 {
-		return nil, errors.New("Есть неподдерживаемые строки; прежний список сохранён")
+	old := subscriptionServers(s, id)
+	if skipped > sub.Skipped && subscriptionLoses(old, servers) {
+		return nil, skippedError("Есть неподдерживаемые строки; прежний список сохранён", notes)
 	}
 	now := time.Now()
 	if a.subscriptions.previews == nil {
@@ -125,10 +127,11 @@ func (a *App) apiSubscriptionPreviewUpdate(r *http.Request) (any, error) {
 		}
 		delete(a.subscriptions.previews, oldest)
 	}
-	old := subscriptionServers(s, id)
 	token := randHex(24)
-	a.subscriptions.previews[token] = subscriptionPreview{sub: *sub, servers: servers, expires: now.Add(10 * time.Minute), base: subscriptionRevision(*sub, old)}
-	return map[string]any{"token": token, "changes": diffSubscription(old, servers), "count": len(servers)}, nil
+	next := *sub
+	next.Skipped = skipped
+	a.subscriptions.previews[token] = subscriptionPreview{sub: next, servers: servers, expires: now.Add(10 * time.Minute), base: subscriptionRevision(*sub, old)}
+	return map[string]any{"token": token, "changes": diffSubscription(old, servers), "count": len(servers), "skipped": skipped, "skippedWhy": notes}, nil
 }
 func (a *App) commitSubscriptionPreview(id, token string) (any, error) {
 	p, ok := a.subscriptions.previews[token]
@@ -151,6 +154,7 @@ func (a *App) commitSubscriptionPreview(id, token string) (any, error) {
 			sub.Updated = time.Now().Unix()
 			sub.Attempt = sub.Updated
 			sub.Error = ""
+			sub.Skipped = p.sub.Skipped
 			return nil
 		}
 		return errors.New("Подписка удалена после предпросмотра")

@@ -428,6 +428,7 @@ func (m *Monitor) checkAuto(cl *Clash) {
 	m.mu.Unlock()
 	if prev != "" && prev != px.AutoNow && px.Selected == tagAuto {
 		m.Event("info", fmt.Sprintf("Автовыбор переключился: %s → %s", m.a.serverName(prev), m.a.serverName(px.AutoNow)), true)
+		m.a.switches.add("auto", m.a.serverName(prev), m.a.serverName(px.AutoNow), "автовыбор нашёл сервер быстрее на 100 мс и больше", px.Delays[px.AutoNow])
 	}
 }
 
@@ -590,7 +591,7 @@ func (m *Monitor) healthCheck(s *Settings) {
 		if !current() {
 			return
 		}
-		m.Event("warn", "Нет связи через сервер — переподключаю соединения", true)
+		m.Event("warn", noLinkText(s, m.a.serverName), true)
 		_ = checkedCore.CloseAll()
 		if current() {
 			m.a.wl.engage()
@@ -678,4 +679,17 @@ func (m *Monitor) SinceWake() time.Duration {
 		return 24 * time.Hour
 	}
 	return time.Since(m.wakeAt)
+}
+
+// noLinkText — что сказать, когда связи через сервер нет, а интернет есть: если выбран конкретный
+// сервер и переход на другой выключен, Naivka сама его не сменит — так и говорим, с выходом.
+func noLinkText(s *Settings, name func(string) string) string {
+	tag := selectedServerTag(s)
+	switch {
+	case tag == "":
+		return "Нет связи через сервер — переподключаю соединения"
+	case !s.Failover:
+		return "Сервер «" + name(tag) + "» не отвечает — переподключаю соединения. Переход на другой сервер выключен: выберите другой сервер или Автовыбор либо включите «Переходить на рабочий сервер» в настройках"
+	}
+	return "Сервер «" + name(tag) + "» не отвечает, а проверенного резервного сервера сейчас нет — переподключаю соединения"
 }

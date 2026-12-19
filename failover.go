@@ -199,7 +199,8 @@ func (a *App) failover(s *Settings) bool {
 	a.repair.view.Phase = "RECHECKING"
 	a.repair.mu.Unlock()
 	performed = true
-	a.performRepair(ctx, id, &repairPlan{snap: snap, candidates: map[string]int{best: snap.ports[best]}}, best, appRepairIO{a})
+	a.performRepair(ctx, id, &repairPlan{snap: snap, candidates: map[string]int{best: snap.ports[best]}, kind: "failover",
+		why: "«" + a.serverName(snap.effective) + "» не отвечает; резерв выбран: " + why, ms: delays[best]}, best, appRepairIO{a})
 	v := a.repair.snapshot()
 	ok := v.OperationID == id && v.Result == "SWITCHED"
 	if ok {

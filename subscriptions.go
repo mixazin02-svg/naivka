@@ -79,7 +79,36 @@ type Subscription struct {
 	Updated int64  `json:"updated"`
 	Attempt int64  `json:"attempt"`
 	Error   string `json:"error,omitempty"`
+	// Skipped — сколько строк подписки не разобралось при последнем принятом списке.
+	Skipped int `json:"skipped,omitempty"`
 }
+
+// subscriptionLoses — пропал ли из нового списка хоть один прежний сервер: тогда пропущенная строка
+// может быть им самим, и прежний список сохраняется.
+func subscriptionLoses(old, next []Server) bool {
+	have := map[string]bool{}
+	for _, sv := range next {
+		have[subscriptionEndpoint(sv)] = true
+	}
+	for _, sv := range old {
+		if !have[subscriptionEndpoint(sv)] {
+			return true
+		}
+	}
+	return false
+}
+
+// skippedError — ошибка с первыми причинами пропуска.
+func skippedError(msg string, notes []string) error {
+	if len(notes) > 3 {
+		notes = append(notes[:3:3], "…")
+	}
+	if len(notes) > 0 {
+		msg += ". Не разобраны: " + strings.Join(notes, "; ")
+	}
+	return errors.New(msg)
+}
+
 type subscriptionPreview struct {
 	base    string
 	sub     Subscription
@@ -101,8 +130,13 @@ func subscriptionURL(raw string) (string, error) {
 	return u.String(), nil
 }
 
-// Parser errors can contain credentials; only their count leaves this boundary.
+// Parser errors can contain credentials; only their count and notes without
+// link contents (name, protocol, reason) leave this boundary.
 func parseSubscription(body string) ([]Server, int, error) {
+	return parseSubscriptionNotes(body, nil)
+}
+
+func parseSubscriptionNotes(body string, notes *[]string) ([]Server, int, error) {
 	text := strings.TrimSpace(strings.TrimPrefix(body, "\ufeff"))
 	if !strings.Contains(text, "://") {
 		compact := strings.Join(strings.Fields(text), "")
@@ -119,7 +153,9 @@ func parseSubscription(body string) ([]Server, int, error) {
 		var recognized bool
 		parsed, skipped, recognized = parseMieruJSON(text)
 		if !recognized {
-			parsed, skipped = parseXraySubscription(text)
+			parsed, skipped = parseXraySubscriptionNotes(text, notes)
+		} else if skipped > 0 {
+			addSkipNote(notes, fmt.Sprintf("Mieru: пропущено профилей — %d (параметры, которых Naivka не поддерживает)", skipped))
 		}
 	} else {
 		var lines []string
@@ -132,9 +168,12 @@ func parseSubscription(body string) ([]Server, int, error) {
 		if len(lines) > 2000 {
 			return nil, 0, errors.New("В подписке слишком много строк")
 		}
-		var errs []string
-		parsed, errs = ParseShareLinks(strings.Join(lines, "\n"))
+		var errs, why []string
+		parsed, errs, why = parseShareLinksNotes(strings.Join(lines, "\n"))
 		skipped = len(errs)
+		for _, n := range why {
+			addSkipNote(notes, n)
+		}
 	}
 	out := []Server{}
 	seen := map[string]bool{}
@@ -242,7 +281,10 @@ func requestSubscription(ctx context.Context, hc *http.Client, u, agent string, 
 	if len(b) > subscriptionLimit {
 		return nil, 0, errors.New("Подписка больше 4 МБ; прежние серверы сохранены")
 	}
-	return parseSubscription(string(b))
+	if opt.notes != nil {
+		*opt.notes = (*opt.notes)[:0] // повторный запрос с другим User-Agent — заметки заново
+	}
+	return parseSubscriptionNotes(string(b), opt.notes)
 }
 func fetchAvailableSubscription(ctx context.Context, clients []*http.Client, raw string, options ...subscriptionFetchOptions) ([]Server, int, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
@@ -264,10 +306,15 @@ func fetchAvailableSubscription(ctx context.Context, clients []*http.Client, raw
 	return nil, 0, last
 }
 func (a *App) fetchUserSubscription(ctx context.Context, raw, mode string) ([]Server, int, error) {
+	return a.fetchUserSubscriptionNotes(ctx, raw, mode, nil)
+}
+
+// fetchUserSubscriptionNotes — то же, и в notes — что пропущено и почему.
+func (a *App) fetchUserSubscriptionNotes(ctx context.Context, raw, mode string, notes *[]string) ([]Server, int, error) {
 	if !validSubscriptionClient(mode) {
 		return nil, 0, errors.New("Неизвестный режим подписки")
 	}
-	opt := subscriptionFetchOptions{client: mode}
+	opt := subscriptionFetchOptions{client: mode, notes: notes}
 	if mode != "" {
 		var e error
 		opt.deviceID, e = subscriptionDeviceID(a.dir, raw)
@@ -424,7 +471,8 @@ func (a *App) apiSubscriptionPreview(r *http.Request) (any, error) {
 	}
 	a.subscriptions.mu.Lock()
 	defer a.subscriptions.mu.Unlock()
-	servers, skipped, e := a.fetchUserSubscription(r.Context(), u, req.Client)
+	var notes []string
+	servers, skipped, e := a.fetchUserSubscriptionNotes(r.Context(), u, req.Client, &notes)
 	if e != nil {
 		return nil, e
 	}
@@ -449,12 +497,12 @@ func (a *App) apiSubscriptionPreview(r *http.Request) (any, error) {
 		a.subscriptions.previews = map[string]subscriptionPreview{}
 	}
 	token := randHex(24)
-	a.subscriptions.previews[token] = subscriptionPreview{sub: Subscription{ID: randHex(8), Name: name, URL: u, Auto: req.Auto, Client: req.Client}, servers: servers, expires: now.Add(10 * time.Minute)}
+	a.subscriptions.previews[token] = subscriptionPreview{sub: Subscription{ID: randHex(8), Name: name, URL: u, Auto: req.Auto, Client: req.Client, Skipped: skipped}, servers: servers, expires: now.Add(10 * time.Minute)}
 	names := []string{}
 	for _, sv := range servers {
 		names = append(names, sv.Name)
 	}
-	return map[string]any{"token": token, "names": names, "count": len(servers), "skipped": skipped}, nil
+	return map[string]any{"token": token, "names": names, "count": len(servers), "skipped": skipped, "skippedWhy": notes}, nil
 }
 func subscriptionRequestID(r *http.Request) (string, error) {
 	var req struct {
@@ -511,9 +559,12 @@ func (a *App) updateSubscription(ctx context.Context, id string) (*Settings, err
 	if sub == nil {
 		return nil, errors.New("Подписка не найдена")
 	}
-	servers, skipped, fetchErr := a.fetchUserSubscription(ctx, sub.URL, sub.Client)
-	if fetchErr == nil && skipped > 0 {
-		fetchErr = errors.New("Подписка содержит неподдерживаемые или повреждённые строки; прежний список сохранён")
+	var notes []string
+	servers, skipped, fetchErr := a.fetchUserSubscriptionNotes(ctx, sub.URL, sub.Client, &notes)
+	// Строки, которые не разбирались и при добавлении, обновлению не мешают; новые — значит,
+	// сервер в подписке сломался или сменил формат, и прежний список надёжнее.
+	if fetchErr == nil && skipped > sub.Skipped && subscriptionLoses(subscriptionServers(s, id), servers) {
+		fetchErr = skippedError("Подписка содержит неподдерживаемые или повреждённые строки; прежний список сохранён", notes)
 	}
 	connected := a.core.Running()
 	result, e := a.commitSubscriptions(func(s *Settings) error {
@@ -528,6 +579,7 @@ func (a *App) updateSubscription(ctx context.Context, id string) (*Settings, err
 				} else {
 					s.Subscriptions[i].Error = ""
 					s.Subscriptions[i].Updated = time.Now().Unix()
+					s.Subscriptions[i].Skipped = skipped
 				}
 				return nil
 			}
