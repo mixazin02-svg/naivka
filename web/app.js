@@ -141,16 +141,25 @@ const serverByTag = tag => {
   return null;
 };
 async function refreshWL() { try { WL = await api('/api/wl'); } catch (_) { /* не важно */ } }
-const TR_NAME = { ws: 'WS', grpc: 'gRPC', httpupgrade: 'HTTPUpgrade', xhttp: 'xHTTP' };
-const PROTO_TITLE = { mieru: 'Mieru', hysteria2: 'Hysteria2', tuic: 'TUIC', trojan: 'Trojan', shadowsocks: 'Shadowsocks', anytls: 'AnyTLS' };
+const TR_NAME = { ws: 'WS', grpc: 'gRPC', httpupgrade: 'HTTPUpgrade', xhttp: 'xHTTP', http: 'H2' };
+const PROTO_TITLE = { mieru: 'Mieru', hysteria2: 'Hysteria2', tuic: 'TUIC', trojan: 'Trojan', shadowsocks: 'Shadowsocks', anytls: 'AnyTLS', vmess: 'VMess' };
 const protoName = sv => sv.type === 'vless'
-  ? [sv.security === 'tls' ? 'TLS' : sv.security === 'none' ? 'VLESS' : 'Reality', TR_NAME[sv.transport]].filter(Boolean).join(' ')
-  : PROTO_TITLE[sv.type] ? [PROTO_TITLE[sv.type], sv.type === 'trojan' ? TR_NAME[sv.transport] : ''].filter(Boolean).join(' ')
+  ? [sv.security === 'tls' ? 'TLS' : sv.security === 'none' ? 'VLESS' : 'Reality', TR_NAME[sv.transport], sv.headerType === 'http' ? 'HTTP' : ''].filter(Boolean).join(' ')
+  : PROTO_TITLE[sv.type] ? [PROTO_TITLE[sv.type], sv.type === 'trojan' || sv.type === 'vmess' ? TR_NAME[sv.transport] : ''].filter(Boolean).join(' ')
   : (sv.quic ? 'Naive H3' : 'Naive');
 const externalReady = key => !!(AD && AD.updates && AD.updates[key] && AD.updates[key].installed);
 const xrayReady = () => !!(AD && AD.updates && AD.updates.xray && AD.updates.xray.installed);
 // Что Go сказал о сервере: "xray" — sing-box его не умеет (xHTTP, шифрование VLESS, редкий отпечаток),
 // иначе — почему он не запустится. Без состояния — по транспорту, как раньше.
+// skippedList — что не добавилось из ссылок или подписки и почему (Go присылает «Название» (протокол): причина).
+const skippedList = (notes, total) => {
+  const list = (notes || []).filter(Boolean);
+  if (!list.length && !total) return null;
+  const n = Math.max(total || 0, list.length);
+  return h('details', { class: 'skip-list', open: n <= 5 },
+    h('summary', null, `Не добавлено профилей: ${n}`),
+    list.length ? h('ul', null, list.map(x => h('li', null, x))) : h('p', { class: 'hint' }, 'Строки повреждены или в неизвестном формате.'));
+};
 const serverNote = sv => (ST && ST.serverNotes && ST.serverNotes[sv.id]) || (sv.transport === 'xhttp' ? 'xray' : '');
 
 function patch(id, sig, build) {
@@ -2232,6 +2241,26 @@ function ipColumn(title, res, note) {
     note && h('div', { class: 'cell-sub', style: 'margin-top:6px' }, note));
 }
 
+// История переключений серверов (switch_log.go): куда и почему уходил трафик.
+const SWITCH_KIND = { failover: 'Резерв', back: 'Возврат', auto: 'Автовыбор', smart: 'Умный выбор', wl: 'Белые списки', manual: 'Вручную', repair: 'Починка' };
+async function renderSwitches(box) {
+  if (!box) return;
+  let list;
+  try { list = await api('/api/switches'); } catch (_) { return; }
+  if (!list || !list.length) { box.replaceChildren(h('p', { class: 'empty' }, 'Переключений не было: трафик шёл через выбранный сервер.')); return; }
+  const when = t => { const d = new Date(t * 1000), today = new Date().toDateString() === d.toDateString();
+    const hm = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    return today ? hm : d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) + ' ' + hm; };
+  const row = e => h('li', { class: 'sw-row', 'data-kind': e.kind },
+    h('time', { class: 'num', datetime: new Date(e.t * 1000).toISOString() }, when(e.t)),
+    h('span', { class: 'sw-kind' }, SWITCH_KIND[e.kind] || e.kind),
+    h('span', { class: 'sw-path' }, e.from ? h('span', null, e.from) : null, e.from ? h('i', { 'aria-hidden': 'true' }, '→') : null, h('b', null, e.to), e.ms ? h('small', { class: 'num' }, ' ' + e.ms + ' мс') : null),
+    e.why ? h('small', { class: 'sw-why' }, e.why) : null);
+  const more = list.length > 8;
+  box.replaceChildren(h('ol', { class: 'sw-list' }, list.slice(0, 8).map(row)),
+    more ? h('details', { class: 'sw-more' }, h('summary', null, `Ещё ${list.length - 8}`), h('ol', { class: 'sw-list' }, list.slice(8).map(row))) : null);
+}
+
 function renderIP() {
   const card = $('#ipCard');
   if (!card || !S) return;
@@ -2321,12 +2350,16 @@ function viewDiag() {
             h('div', { class: 'facts', id: 'facts' })),
           h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h3', null, 'События')), h('div', { class: 'events', id: 'events' }))),
         h('section', { class: 'card ipcard mt', id: 'ipCard' }),
+        h('section', { class: 'card mt switch-card' },
+          h('div', { class: 'card-head' }, h('h3', null, 'Переключения'), h('small', null, 'за 30 дней')),
+          h('div', { id: 'switchList' })),
         h('section', { class: 'card globecard mt' },
           h('div', { class: 'card-head' }, h('h3', null, 'Куда идёт трафик'), h('small', { id: 'globeNote' })),
           h('div', { class: 'globe-box', id: 'globeBox' }),
           h('div', { class: 'globe-legend', id: 'globeLegend' })));
       renderOverviewLive();
       renderIP();
+      renderSwitches(body.querySelector('#switchList'));
     } else if (diagTab === 'conns') {
       body.replaceChildren(
         h('p', { class: 'sub' }, 'Что сейчас открыто и каким маршрутом идёт.'),
@@ -2717,7 +2750,7 @@ function renderServers(force) {
           h('div', { class: 'scard-title' }, h('b', null, 'Белые списки', h('span', { class: 'proto' }, 'подписка')), wlNowLine()))],
       { live: running && (PX && (PX.selected === 'wl' || (PX.selected || '').startsWith('w-'))) }));
     }
-    if (!S.servers.length && !S.wl.enabled) cards.push(h('div', { class: 'empty wide' }, 'Серверов пока нет. Добавьте вручную или вставьте ссылки naive+https://… или vless://…'));
+    if (!S.servers.length && !S.wl.enabled) cards.push(h('div', { class: 'empty wide' }, 'Серверов пока нет. Добавьте вручную или вставьте ссылки naive+https://…, vless://… или vmess://…'));
     return cards.length?cards:h('p',{class:'empty'},'Серверы не найдены');
   });
   const selectedCard=list.querySelector('.scard.sel');
@@ -2757,6 +2790,7 @@ function mobileLinkHelp(type) {
   if (type === 'mieru') return 'Для телефона нужен клиент с поддержкой Mieru, например актуальный Karing. Поддержка зависит от версии приложения.';
   if (type === 'naive') return 'NaiveProxy поддерживается не всеми клиентами телефона. Для первой проверки используйте ссылку VLESS Reality этого же VPS в приложении с поддержкой Reality. Установка Naive на ПК не означает поддержку Naive на телефоне.';
   if (type === 'hysteria2') return 'Hysteria2 использует UDP. Установленный Naivka сервер использует закрепление сертификата pubkey-sha256: клиент телефона должен поддерживать этот параметр. Для сравнения проверьте VLESS Reality; проверку сертификата отключать не нужно.';
+  if (type === 'vmess') return 'VMess понимают почти все клиенты для телефона: v2rayNG, Hiddify, Streisand, Karing. Импортируйте ссылку целиком.';
   if (type === 'vless') return 'На телефоне нужен клиент с поддержкой VLESS Reality. Импортируйте ссылку целиком: UUID, public key, short ID, SNI и flow. Если на ПК этот же сервер работает, сравните Wi-Fi и мобильную сеть. При Naive на VPS порт Reality обычно 8443 — он должен быть открыт в панели хостинга.';
   return 'Клиент телефона должен поддерживать выбранный протокол и параметры ссылки.';
 }
@@ -2769,6 +2803,7 @@ async function qrDialog(sv) {
     h('h2', null, `${sv.name}: QR-код`),
     h('p', { class: 'hint' }, 'Отсканируйте в приложении на телефоне. В коде пароль сервера — не показывайте его посторонним.'),
     h('p', { class:'hint' }, mobileLinkHelp(sv.type)),
+    serverNote(sv) === 'xray' ? h('p', { class: 'hint warn-text' }, 'Этому серверу нужен Xray: на телефоне он заработает в клиентах на Xray — v2rayNG, v2RayTun, Happ, Streisand. В sing-box, Hiddify и Karing он не подключится.') : null,
     h('div', { class: 'qr-box' }, qrSvg(link)),
     h('div', { class: 'link-box' }, link),
     h('div', { class: 'row end mt' },
@@ -2797,6 +2832,13 @@ function editServer(srv) {
     h('p', { class: 'hint' }, 'Если провайдер обрывает соединение с этим сервером. Лёгкая почти не замедляет; сильная — на крайний случай.'));
   const insecureBox = () => box('insecure', 'Не проверять сертификат', 'Только для своего сервера с самоподписанным сертификатом: иначе соединение можно перехватить.');
   const renderFields = () => {
+    if (d.type === 'vmess') {
+      fields.replaceChildren(
+        h('div', { class: 'grid2' }, inp('name', 'Название'), d.security === 'tls' ? inp('fingerprint', 'Отпечаток браузера', { placeholder: 'chrome' }) : null),
+        d.security === 'tls' ? fragSel() : null,
+        h('p', { class: 'hint mt' }, `${protoName(d)}, ${d.host}:${d.port}. Серверы VMess добавляются ссылкой vmess://. Чтобы поменять параметры, удалите сервер и вставьте новую ссылку.`));
+      return;
+    }
     if (d.type === 'trojan' && d.transport && d.transport !== 'tcp') {
       fields.replaceChildren(
         h('div', { class: 'grid2' }, inp('name', 'Название')),
@@ -2879,7 +2921,7 @@ function editServer(srv) {
       fields.replaceChildren(
         h('div', { class: 'grid2' }, inp('name', 'Название')),
         d.security !== 'none' ? h('div', { class: 'grid2' }, inp('fingerprint', 'Отпечаток браузера', { placeholder: 'chrome' })) : null,
-        d.security !== 'none' && serverNote(d) !== 'xray' ? fragSel() : null,
+        d.security !== 'none' ? fragSel() : null,
         h('p', { class: 'hint mt' }, `${protoName(d)}, ${d.host}:${d.port}. Такие серверы добавляются ссылкой vless://. Чтобы поменять параметры, удалите сервер и вставьте новую ссылку.`));
       return;
     }
@@ -3359,7 +3401,7 @@ function renewDialog(o, f) {
       h('button', { class: 'btn primary', onclick: () => { d.close(); friendsCall(o, { action: 'renew', fid: f.id, days: parseInt(days.value, 10) }, `${f.name}: срок обновлён`); } }, 'Продлить')));
 }
 
-const linkProto = l => l.startsWith('vless:') ? 'Reality' : l.startsWith('hysteria2:') ? 'Hysteria2' : l.startsWith('naive') ? 'NaiveProxy' : l.split(':')[0];
+const linkProto = l => l.startsWith('vless:') ? 'Reality' : l.startsWith('hysteria2:') ? 'Hysteria2' : l.startsWith('naive') ? 'NaiveProxy' : l.startsWith('vmess:') ? 'VMess' : l.split(':')[0];
 
 function friendLinks(o, f, fresh) {
   let cur = 0;
@@ -3367,7 +3409,7 @@ function friendLinks(o, f, fresh) {
   const tabs = h('div', { class: 'seg' });
   const show = () => {
     qr.replaceChildren(qrSvg(f.links[cur])); text.textContent = f.links[cur];
-    mobileHelp.textContent = mobileLinkHelp(f.links[cur].startsWith('naive') ? 'naive' : f.links[cur].startsWith('vless:') ? 'vless' : f.links[cur].startsWith('hysteria2:') ? 'hysteria2' : '');
+    mobileHelp.textContent = mobileLinkHelp(f.links[cur].startsWith('naive') ? 'naive' : (f.links[cur].match(/^([a-z0-9]+):/) || [])[1] || '');
     tabs.replaceChildren(...f.links.map((l, i) => h('button', { 'aria-pressed': String(i === cur), onclick: () => { cur = i; show(); } }, linkProto(l))));
   };
   const copy = async v => { try { await navigator.clipboard.writeText(v); toast('Скопировано'); } catch (_) { toast('Не удалось скопировать', true); } };
@@ -3479,7 +3521,7 @@ function importLinksDialog() {
   const err = h('div', { class: 'err-text' });
   const dlg = openDialog(
     h('h2', null, 'Вставить ссылки'),
-    h('p', { class: 'hint' }, 'По одной в строке: vless://, hysteria2://, naive+https://, mieru://, mierus:// и другие.'),
+    h('p', { class: 'hint' }, 'По одной в строке: vless://, vmess://, hysteria2://, trojan://, naive+https://, mieru:// и другие.'),
     ta, err,
     h('div', { class: 'row end mt' },
       h('button', { class: 'btn', onclick: () => dlg.close() }, 'Отмена'),
@@ -3489,7 +3531,8 @@ function importLinksDialog() {
           const res = await api('/api/import', { text: ta.value });
           S = res.settings;
           renderServers(); refreshServerGeo(false);
-          if (res.errors.length) err.textContent = `Добавлено: ${res.added}. Не разобраны:\n` + res.errors.join('\n');
+          if (res.errors.length) err.replaceChildren(h('span', null, `Добавлено: ${res.added}.`),
+            skippedList(res.errors.map((e, i) => (res.notes && res.notes[i] && res.notes[i].startsWith('«')) ? res.notes[i] : e), res.errors.length));
           else { dlg.close(); toast(`Добавлено серверов: ${res.added}`); }
         } catch (e) { err.textContent = e.message; }
       } }, 'Добавить')));

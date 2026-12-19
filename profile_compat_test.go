@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -30,7 +31,18 @@ var profileCompatLinks = map[string]string{
 	"h2":          "vless://" + pcUUID + "@1.2.3.4:443?security=tls&sni=a.com&type=http&host=a.com&path=%2Fh2#h2",
 	"trojan-fp":   "trojan://pass@1.2.3.4:443?sni=a.com&fp=hellochrome_131#trojan fp",
 	"hy2-no-obfs": "hy2://pass@1.2.3.4:443/?sni=a.com&obfs=none#hy2",
+	"vless-http":  "vless://" + pcUUID + "@1.2.3.4:80?security=none&type=tcp&headerType=http&host=a.com,b.com&path=%2Fx#http header",
+	"trojan-http": "trojan://pass@1.2.3.4:443?sni=a.com&type=tcp&headerType=http&host=a.com#trojan http",
+	"vmess-ws":    vmessLink(`{"v":"2","ps":"VM ws","add":"1.2.3.4","port":"443","id":"` + pcUUID + `","aid":"0","scy":"auto","net":"ws","type":"none","host":"cdn.example.com","path":"/vm?ed=2048","tls":"tls","sni":"","fp":"firefox"}`),
+	"vmess-tcp":   vmessLink(`{"v":2,"ps":"VM tcp","add":"1.2.3.4","port":10086,"id":"` + pcUUID + `","aid":0,"scy":"chacha20-poly1305","net":"tcp","type":"none","tls":""}`),
+	"vmess-grpc":  vmessLink(`{"v":"2","ps":"VM grpc","add":"1.2.3.4","port":"443","id":"` + pcUUID + `","aid":"0","net":"grpc","type":"gun","path":"svc","tls":"tls","sni":"a.com"}`),
+	"vmess-h2":    vmessLink(`{"v":"2","ps":"VM h2","add":"1.2.3.4","port":"443","id":"` + pcUUID + `","aid":"0","net":"h2","host":"a.com","path":"/h2","tls":"tls"}`),
+	"vmess-old":   vmessLink(`{"v":"2","ps":"VM legacy","add":"1.2.3.4","port":"443","id":"` + pcUUID + `","aid":"64","scy":"aes-128-ctr","net":"tcp","tls":""}`),
+	"vmess-http":  vmessLink(`{"v":"2","ps":"VM http","add":"1.2.3.4","port":"80","id":"` + pcUUID + `","aid":"0","net":"tcp","type":"http","host":"a.com","path":"/","tls":""}`),
+	"vmess-xhttp": vmessLink(`{"v":"2","ps":"VM xhttp","add":"1.2.3.4","port":"443","id":"` + pcUUID + `","aid":"0","net":"xhttp","type":"packet-up","path":"/x","tls":"tls","sni":"a.com"}`),
 }
+
+func vmessLink(js string) string { return "vmess://" + base64.StdEncoding.EncodeToString([]byte(js)) }
 
 func parseOne(t *testing.T, link string) Server {
 	t.Helper()
@@ -186,6 +198,9 @@ func TestProfileCompatWithCores(t *testing.T) {
 	}
 	for name, link := range profileCompatLinks {
 		sv := parseOne(t, link)
+		if sv.Security == "tls" || sv.Security == "reality" {
+			sv.Fragment = "full" // и маскировка начала соединения должна приниматься ядром
+		}
 		if needsXray(sv) {
 			run(name, buildXrayConfig(map[string]Server{"t": sv}, map[string]int{"t": 30001}), xr, "run", "-test", "-c")
 			continue
@@ -197,5 +212,77 @@ func TestProfileCompatWithCores(t *testing.T) {
 			ob = protoOutbound(sv, "t")
 		}
 		run(name, M{"outbounds": []any{ob}}, sb, "check", "-c")
+	}
+}
+
+func TestVMessLinks(t *testing.T) {
+	ws := parseOne(t, profileCompatLinks["vmess-ws"])
+	if ws.Type != "vmess" || ws.Transport != "ws" || ws.Security != "tls" || ws.Fingerprint != "firefox" || ws.Method != "auto" || needsXray(ws) {
+		t.Fatalf("ws: %+v", ws)
+	}
+	ob := protoOutbound(ws, "x")
+	if ob["type"] != "vmess" || ob["uuid"] != pcUUID || ob["security"] != "auto" || ob["tls"].(M)["server_name"] != "cdn.example.com" {
+		t.Fatalf("outbound: %v", ob)
+	}
+	if tr := ob["transport"].(M); tr["path"] != "/vm" || tr["max_early_data"] != 2048 {
+		t.Fatalf("transport: %v", tr)
+	}
+	tcp := parseOne(t, profileCompatLinks["vmess-tcp"])
+	if tcp.Port != 10086 || tcp.Method != "chacha20-poly1305" || tcp.Security != "none" || protoOutbound(tcp, "x")["tls"] != nil {
+		t.Fatalf("tcp: %+v", tcp)
+	}
+	grpc := parseOne(t, profileCompatLinks["vmess-grpc"])
+	if grpc.ServiceName != "svc" || grpc.Path != "" {
+		t.Fatalf("grpc: %+v", grpc)
+	}
+	old := parseOne(t, profileCompatLinks["vmess-old"])
+	if old.AlterID != 64 || old.Method != "auto" || needsXray(old) || protoOutbound(old, "x")["alter_id"] != 64 {
+		t.Fatalf("legacy: %+v", old)
+	}
+	for _, k := range []string{"vmess-http", "vmess-xhttp"} {
+		if sv := parseOne(t, profileCompatLinks[k]); !needsXray(sv) {
+			t.Fatalf("%s должен идти через Xray", k)
+		}
+	}
+	// Ссылка для телефона читается обратно в тот же сервер.
+	for _, k := range []string{"vmess-ws", "vmess-tcp", "vmess-grpc", "vmess-h2", "vmess-old", "vmess-http", "vmess-xhttp"} {
+		a := parseOne(t, profileCompatLinks[k])
+		b := parseOne(t, ShareLink(a))
+		a.ID, b.ID = "", ""
+		if a != b {
+			t.Fatalf("%s: ссылка не сохраняет сервер\n%+v\n%+v", k, a, b)
+		}
+	}
+	// Старый VMess с маскировкой TCP под HTTP не запустить ни там, ни там — ссылку не принимаем.
+	if _, errs := ParseShareLinks(vmessLink(`{"add":"1.2.3.4","port":"80","id":"` + pcUUID + `","aid":"4","net":"tcp","type":"http"}`)); len(errs) != 1 {
+		t.Fatal("старый VMess через Xray должен отклоняться:", errs)
+	}
+	for _, bad := range []string{"vmess://not-base64!!", vmessLink(`{"add":"1.2.3.4","port":"443","id":"x"}`), vmessLink(`{"add":"1.2.3.4","id":"` + pcUUID + `","net":"kcp"}`), vmessLink(`{"add":"1.2.3.4","id":"` + pcUUID + `","tls":"reality"}`)} {
+		if _, errs := ParseShareLinks(bad); len(errs) != 1 {
+			t.Fatalf("%s: ожидалась ошибка", bad)
+		}
+	}
+}
+
+func TestXrayHeaderAndFragment(t *testing.T) {
+	sv := parseOne(t, profileCompatLinks["vless-http"])
+	if sv.HeaderType != "http" || !needsXray(sv) {
+		t.Fatalf("%+v", sv)
+	}
+	ob := xrayOutbound(sv, "o")
+	req := ob["streamSettings"].(map[string]any)["tcpSettings"].(map[string]any)["header"].(map[string]any)["request"].(map[string]any)
+	if b, _ := json.Marshal(req); string(b) != `{"headers":{"Host":["a.com","b.com"]},"path":["/x"]}` {
+		t.Fatal(string(b))
+	}
+	x := parseOne(t, profileCompatLinks["xray-fp"])
+	x.Fragment = "record"
+	cfg := buildXrayConfig(map[string]Server{"t": x}, map[string]int{"t": 1})
+	b, _ := json.Marshal(cfg)
+	if !strings.Contains(string(b), `"dialerProxy":"frag-record"`) || !strings.Contains(string(b), `"tag":"frag-record"`) || strings.Contains(string(b), "frag-full") {
+		t.Fatal(string(b))
+	}
+	x.Fragment = ""
+	if b, _ := json.Marshal(buildXrayConfig(map[string]Server{"t": x}, map[string]int{"t": 1})); strings.Contains(string(b), "frag-") {
+		t.Fatal(string(b))
 	}
 }

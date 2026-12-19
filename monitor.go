@@ -428,6 +428,7 @@ func (m *Monitor) checkAuto(cl *Clash) {
 	m.mu.Unlock()
 	if prev != "" && prev != px.AutoNow && px.Selected == tagAuto {
 		m.Event("info", fmt.Sprintf("Автовыбор переключился: %s → %s", m.a.serverName(prev), m.a.serverName(px.AutoNow)), true)
+		m.a.switches.add("auto", m.a.serverName(prev), m.a.serverName(px.AutoNow), "автовыбор нашёл сервер быстрее на 100 мс и больше", px.Delays[px.AutoNow])
 	}
 }
 

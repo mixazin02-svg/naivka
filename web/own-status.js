@@ -75,13 +75,61 @@ window.OwnStatus = (() => {
       since ? h('small', null, since) : null);
   }
 
+  // Ранние предупреждения (own_alerts.go): UDP у Hysteria2/TUIC, срок сертификата, диск, оплата VPS.
+  const day = t => new Date(t * 1000).toLocaleDateString('ru-RU');
+  const daysLeft = t => Math.floor((t * 1000 - Date.now()) / 86400000);
+  function paidDialog(o) {
+    const input = h('input', { type: 'date', value: o.paidUntil || '', 'aria-label': 'Оплачен до' });
+    const err = h('div', { class: 'err-text' });
+    const save = async date => {
+      try { const r = await api('/api/own/paid', { host: o.id, date }); S.ownHosts = r.settings.ownHosts; dlg.close(); paint(true); }
+      catch (e) { err.textContent = e.message; }
+    };
+    const dlg = openDialog(h('h2', null, 'Оплата сервера «' + (o.name || o.host) + '»'),
+      h('p', { class: 'hint' }, 'Naivka напомнит за неделю, за три дня и за день до окончания. Дату видно только вам.'),
+      h('label', { class: 'field' }, h('span', null, 'Оплачен до'), input), err,
+      h('div', { class: 'row end mt' },
+        o.paidUntil ? h('button', { class: 'btn', onclick: () => save('') }, 'Не следить') : null,
+        h('span', { class: 'spacer' }),
+        h('button', { class: 'btn', onclick: () => dlg.close() }, 'Отмена'),
+        h('button', { class: 'btn primary', onclick: () => save(input.value) }, 'Сохранить')));
+    input.focus();
+  }
+  function alerts(o, H) {
+    const W = H.watch || {}, items = [];
+    const byId = new Map(H.list.map(x => [x.sv.id, x.sv]));
+    for (const [id, u] of Object.entries(W.udp || {})) {
+      const sv = byId.get(id); if (!sv) continue;
+      items.push(h('span', { 'data-q': u.ok ? 'good' : 'bad', title: 'Проверка UDP (QUIC) раз в 30 минут, без ключей' },
+        protoName(sv) + (u.ok ? ': UDP отвечает' : ': UDP не отвечает')));
+    }
+    const certs = Object.entries(W.certs || {}).filter(([id]) => byId.has(id)).sort((a, b) => a[1] - b[1]);
+    if (certs.length) {
+      const [id, t] = certs[0], left = daysLeft(t);
+      items.push(h('span', { 'data-q': left < 0 ? 'bad' : left <= 14 ? 'mid' : 'good', title: 'Сертификат «' + byId.get(id).name + '»' },
+        left < 0 ? 'сертификат истёк ' + day(t) : 'сертификат до ' + day(t)));
+    }
+    if (W.disk && W.disk.total > 0) {
+      const low = W.disk.free < 2 ** 30 || W.disk.free < 0.05 * W.disk.total;
+      if (low) items.push(h('span', { 'data-q': 'bad', title: 'По последнему замеру VPS' }, 'мало места: ' + (W.disk.free / 2 ** 30).toFixed(1).replace('.', ',') + ' ГиБ'));
+    }
+    if (o.paidUntil) {
+      const t = new Date(o.paidUntil + 'T23:59:59').getTime() / 1000, left = daysLeft(t);
+      items.push(h('button', { class: 'os-paid', 'data-q': left < 0 ? 'bad' : left <= 7 ? 'mid' : 'good', onclick: () => paidDialog(o), title: 'Изменить дату оплаты' },
+        left < 0 ? 'оплата закончилась ' + day(t) : 'оплачен до ' + day(t)));
+    } else {
+      items.push(h('button', { class: 'os-paid', onclick: () => paidDialog(o), title: 'Напомнить о продлении аренды' }, '+ срок оплаты'));
+    }
+    return h('div', { class: 'os-alerts' }, items);
+  }
+
   async function report(o, creds) {
     if (busy.has(o.id)) return;
     busy.add(o.id); paint(true);
     try {
       const r = await api('/api/vps/report', { host: o.id, ...(creds || {}) });
       if (r.needAuth) { busy.delete(o.id); paint(true); return sshAuthDialog(o, c => report(o, c)); }
-      vpsRemember(o.id, r); globalThis.VPSCenter?.observe(o, r);
+      vpsRemember(o.id, r); globalThis.VPSCenter?.observe(o, r); loadWatch();
     } catch (e) {
       globalThis.VPSCenter?.observe(o, null);
       if (creds) { busy.delete(o.id); paint(true); throw e; }
@@ -138,7 +186,7 @@ window.OwnStatus = (() => {
         list.filter(f => f.expired).length ? list.filter(f => f.expired).length + ' истекло' : ''].filter(Boolean).join(' · ') : 'доступы не загружены'),
       h('button', { class: 'btn small', disabled: fr && fr.busy, onclick: () => list ? inviteDialog(o) : friendsCall(o, { action: 'list' }) }, list ? '+ доступ' : 'Показать'));
 
-    return h('div', { class: 'os-body' }, head, upbar(H.watch), chips, h('div', { class: 'os-grid' }, load, people));
+    return h('div', { class: 'os-body' }, head, upbar(H.watch), alerts(o, H), chips, h('div', { class: 'os-grid' }, load, people));
   }
 
   function summary() {
@@ -162,7 +210,7 @@ window.OwnStatus = (() => {
     return JSON.stringify([o, H.state, H.list.map(x => [x.sv.id, x.d && x.d.ms, x.d && x.d.error, x.d && x.d.pending]), H.inUse, H.hist.length,
       r && r.checkedAt, (S.panels || []).length, fr && fr.list && fr.list.length, fr && fr.busy, busy.has(o.id), ST && ST.install,
       r ? Math.floor((Date.now() / 1000 - r.checkedAt) / 60) : 0,
-      H.watch ? [H.watch.samples.length, (H.watch.samples.at(-1) || {}).t, H.watch.down, H.watch.uptime] : 0, Math.floor(Date.now() / 1000 / SLOT)]);
+      H.watch ? [H.watch.samples.length, (H.watch.samples.at(-1) || {}).t, H.watch.down, H.watch.uptime, H.watch.udp, H.watch.certs, H.watch.disk] : 0, Math.floor(Date.now() / 1000 / SLOT)]);
   };
   function paint(force) {
     for (const el of document.querySelectorAll('.own-status[data-host]')) {

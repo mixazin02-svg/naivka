@@ -42,7 +42,8 @@ type App struct {
 	tgws         *TgWs
 	wl           *WL
 	xray         *Xray
-	own          *OwnWatch // наблюдение за своими серверами
+	own          *OwnWatch  // наблюдение за своими серверами
+	switches     *switchLog // история переключений серверов
 	naive, mieru *ExternalProxy
 	lists        *listCache
 	traffic      *trafficStore
@@ -190,6 +191,7 @@ func main() {
 	a.tgws = newTgWs(a)
 	a.wl = newWL(a)
 	a.own = newOwnWatch(a)
+	a.switches = newSwitchLog(a.dir)
 	a.smart = newSmart(a)
 	a.xray = newXray(a)
 	a.naive = newExternalProxy(a, "naive", "klzgrad/naiveproxy")

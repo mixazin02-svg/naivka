@@ -168,6 +168,9 @@ func (a *App) addOwnHost(h OwnHost) (string, error) {
 			if h.Name == "" {
 				h.Name = old.Name
 			}
+			if h.PaidUntil == "" {
+				h.PaidUntil = old.PaidUntil
+			}
 			ns.OwnHosts[i] = h
 			replaced = true
 		}

@@ -315,6 +315,9 @@ func (a *App) vpsRoutes(api func(method, path string, f apiFunc)) {
 			a.friends.drop(host.ID, cl)
 			return nil, err
 		}
+		if a.own != nil {
+			a.own.noteReport(host, report.Metrics)
+		}
 		return report, nil
 	})
 }

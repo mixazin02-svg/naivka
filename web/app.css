@@ -1565,3 +1565,16 @@ body[data-state="err"] .home-led, body[data-state="blocked"] .home-led { backgro
 /* Floating surfaces must remain opaque over Mica. Keep custom/skin palettes. */
 :root.mica:not([data-solid]) { --popup: #2E3237; }
 :root.mica:not([data-solid]) dialog { --bg: #171A1E; --surface: #222529; --raised: #2E3237; }
+/* История переключений */
+.sw-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.sw-row { display: grid; grid-template-columns: 82px 104px 1fr; gap: 2px 12px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.sw-row:last-child { border-bottom: 0; }
+.sw-row time { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.sw-kind { font-size: 12px; font-weight: 600; color: var(--muted); }
+.sw-row[data-kind="failover"] .sw-kind, .sw-row[data-kind="wl"] .sw-kind { color: var(--warn); }
+.sw-row[data-kind="back"] .sw-kind { color: var(--tunnel); }
+.sw-path { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: baseline; min-width: 0; overflow-wrap: anywhere; }
+.sw-path i { font-style: normal; color: var(--muted); }
+.sw-path small { color: var(--muted); }
+.sw-why { grid-column: 3; color: var(--muted); font-size: 12px; }
+.sw-more summary { cursor: pointer; color: var(--muted); font-size: 12.5px; padding-top: 6px; }

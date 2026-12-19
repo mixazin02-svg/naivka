@@ -124,3 +124,4 @@ dialog[open].vps-manager{display:flex;flex-direction:column;overflow:hidden;max-
   gap:12px;
 }
 .stage-inner.home-idle:not(.home-custom)>*{flex:none}
+.skip-list{margin-top:8px;font-size:12.5px;color:var(--muted)}.skip-list>summary{cursor:pointer;font-weight:600;color:var(--warn,inherit)}.skip-list ul{margin:6px 0 0;padding-left:18px;max-height:180px;overflow:auto;overflow-wrap:anywhere}.skip-list li{margin:2px 0}

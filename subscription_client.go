@@ -46,6 +46,7 @@ func subscriptionDeviceID(dir, rawURL string) (string, error) {
 type subscriptionFetchOptions struct {
 	client   string
 	deviceID string
+	notes    *[]string // что пропущено и почему (без содержимого ссылок)
 }
 
 func subscriptionProviderError(h http.Header) error {

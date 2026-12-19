@@ -371,6 +371,7 @@ func (a *App) scoreTick(cl *Clash) {
 		a.selectionRev++
 		a.scores.commit(epoch, next, now)
 		a.mon.Event("info", "Умный выбор: «"+a.serverName(actual)+"» → «"+a.serverName(next)+"»: "+why, false)
+		a.switches.add("smart", a.serverName(actual), a.serverName(next), why, px.Delays[next])
 		return true
 	})
 }

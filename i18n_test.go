@@ -15,6 +15,10 @@ func TestTranslator(t *testing.T) {
 		"zapret включён: стратегия «general (ALT)»": "zapret on: strategy “general (ALT)”",
 		"Ядро упало: exit status 1":                 "The core crashed: exit status 1",
 		"no cyrillic here":                          "no cyrillic here",
+		"Оплата своего сервера «VPS» заканчивается 24.12.2026 (через 3 дня) — продлите аренду у хостера": "Payment for your server “VPS” ends on 24.12.2026 (in 3 days) — renew the rental with your host",
+		"«NL» (vless): неверный UUID": "“NL” (vless): invalid UUID",
+		"Свой сервер «VPS» отвечает, но Hysteria2 не отвечает по UDP — провайдер мог начать резать UDP или служба на сервере остановилась. Пока подключайтесь через Reality": "Your server “VPS” is up, but Hysteria2 doesn't answer over UDP — your ISP may have started blocking UDP, or the service on the server stopped. Use Reality for now",
+		"Xray неожиданно закрылся: exit status 2. Он падает раз за разом — серверы, которые идут через Xray, не работают до переподключения. Подробности — в журнале":        "Xray closed unexpectedly: exit status 2. It keeps crashing — servers routed through Xray won't work until you reconnect. Details are in the log",
 	}
 	for in, want := range cases {
 		if got := tr.translate(in); got != want {

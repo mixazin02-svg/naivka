@@ -242,6 +242,7 @@ func (w *WL) engage() {
 	}
 	w.setActive(true)
 	w.a.mon.Event("warn", "Свои серверы не отвечают — временно работаю через подписку «белые списки». Вернусь, когда они оживут", true)
+	w.a.switches.add("wl", w.a.selectionName(s.Selected), "Белые списки", "свои серверы не отвечают", 0)
 	if w.stale(s) {
 		w.a.restartCore()
 		return
@@ -270,6 +271,7 @@ func (w *WL) checkOwn(cl *Clash) {
 			w.a.applySelection()
 			_ = cl.CloseAll()
 			w.a.mon.Event("ok", "Свои серверы снова отвечают — вернулся с подписки на «"+sv.Name+"»", true)
+			w.a.switches.add("back", "Белые списки", w.a.selectionName(s.Selected), "свои серверы снова отвечают", ms)
 			return
 		}
 	}

@@ -50,21 +50,23 @@ func usesUTLS(sv Server) bool {
 	switch sv.Type {
 	case "vless":
 		return sv.Security != "none"
+	case "vmess":
+		return sv.Security == "tls"
 	case "trojan", "anytls":
 		return true
 	}
 	return false
 }
 
-// needsXray — сервер, который sing-box не умеет, а Xray умеет: xHTTP, шифрование VLESS (ML-KEM)
-// и отпечатки браузера, которых нет в sing-box. Такие серверы идут через локальный мост к Xray.
+// needsXray — сервер, который sing-box не умеет, а Xray умеет: xHTTP, шифрование VLESS (ML-KEM),
+// TCP с маскировкой под HTTP и отпечатки браузера, которых нет в sing-box. Такие серверы идут
+// через локальный мост к Xray.
 func needsXray(sv Server) bool {
 	switch sv.Type {
-	case "vless":
-		if sv.Transport == "xhttp" || sv.Encryption != "" {
+	case "vless", "vmess", "trojan":
+		if sv.Transport == "xhttp" || sv.Encryption != "" || (sv.Transport == "tcp" && sv.HeaderType == "http") {
 			return true
 		}
-	case "trojan":
 	default:
 		return false
 	}
@@ -79,6 +81,12 @@ func serverUnusable(sv Server) string {
 	}
 	if needsXray(sv) && sv.Transport == "http" {
 		return "транспорт HTTP/2 не сочетается с шифрованием VLESS и отпечатками, которые есть только в Xray"
+	}
+	if needsXray(sv) && sv.PinSHA256 != "" {
+		return "закрепление сертификата не сочетается с параметрами, которые есть только в Xray"
+	}
+	if needsXray(sv) && sv.Type == "vmess" && sv.AlterID > 0 {
+		return "старый VMess (alterId больше 0) не работает через Xray, а этому серверу Xray нужен"
 	}
 	return ""
 }

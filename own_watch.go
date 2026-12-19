@@ -38,6 +38,14 @@ type ownHostWatch struct {
 	Down    bool        `json:"down"`  // сбой подтверждён (уведомление отправлено)
 	Since   int64       `json:"since"` // с какого момента в нынешнем состоянии
 	fails   int
+
+	// Ранние предупреждения (own_alerts.go).
+	UDP     map[string]*ownUDP `json:"udp,omitempty"`     // id сервера Hysteria2/TUIC → ответ по QUIC
+	UDPAt   int64              `json:"udpAt,omitempty"`   // когда проверяли UDP
+	Certs   map[string]int64   `json:"certs,omitempty"`   // id сервера → срок сертификата (unix)
+	CertsAt int64              `json:"certsAt,omitempty"` // когда проверяли сертификаты
+	Disk    *ownDisk           `json:"disk,omitempty"`    // из последнего отчёта VPS
+	Alerted map[string]int64   `json:"alerted,omitempty"` // какие предупреждения уже показаны
 }
 
 type OwnWatch struct {
@@ -49,12 +57,16 @@ type OwnWatch struct {
 	// dial и internet подменяются в тестах.
 	dial     func(ctx context.Context, addr string) error
 	internet func(ctx context.Context) bool
+	quic     func(addr string) error
+	cert     func(sv Server) (time.Time, error)
 }
 
 func newOwnWatch(a *App) *OwnWatch {
 	w := &OwnWatch{a: a, hosts: map[string]*ownHostWatch{}, kick: make(chan struct{}, 1), now: time.Now}
 	w.dial = w.dialTCP
 	w.internet = w.internetDirect
+	w.quic = w.quicProbe
+	w.cert = w.certExpiry
 	if a != nil {
 		if b, err := os.ReadFile(w.path()); err == nil {
 			_ = json.Unmarshal(b, &w.hosts)
@@ -157,6 +169,7 @@ func (w *OwnWatch) round() bool {
 		if w.record(o, state) {
 			recheck = true
 		}
+		w.alerts(o, s.Servers, state)
 	}
 	w.mu.Lock()
 	for id := range w.hosts {
@@ -254,10 +267,13 @@ func shortDur(d time.Duration) string {
 
 // ownWatchView — то, что видит интерфейс.
 type ownWatchView struct {
-	Samples []ownSample `json:"samples"`
-	Down    bool        `json:"down"`
-	Since   int64       `json:"since"`
-	Uptime  float64     `json:"uptime"` // доля ответов за сутки, 0–100; -1 — не было проверок
+	Samples []ownSample        `json:"samples"`
+	Down    bool               `json:"down"`
+	Since   int64              `json:"since"`
+	Uptime  float64            `json:"uptime"` // доля ответов за сутки, 0–100; -1 — не было проверок
+	UDP     map[string]*ownUDP `json:"udp,omitempty"`
+	Certs   map[string]int64   `json:"certs,omitempty"`
+	Disk    *ownDisk           `json:"disk,omitempty"`
 }
 
 func (w *OwnWatch) View() map[string]ownWatchView {
@@ -265,7 +281,15 @@ func (w *OwnWatch) View() map[string]ownWatchView {
 	defer w.mu.Unlock()
 	out := map[string]ownWatchView{}
 	for id, h := range w.hosts {
-		v := ownWatchView{Samples: append([]ownSample{}, h.Samples...), Down: h.Down, Since: h.Since, Uptime: -1}
+		v := ownWatchView{Samples: append([]ownSample{}, h.Samples...), Down: h.Down, Since: h.Since, Uptime: -1,
+			Certs: cloneMap(h.Certs), Disk: h.Disk}
+		if len(h.UDP) > 0 {
+			v.UDP = map[string]*ownUDP{}
+			for k, u := range h.UDP {
+				c := *u
+				v.UDP[k] = &c
+			}
+		}
 		up, all := 0, 0
 		for _, s := range h.Samples {
 			if s.S >= 0 {
@@ -287,23 +311,39 @@ func (w *OwnWatch) View() map[string]ownWatchView {
 // «напрямую» (SOCKS5): иначе в режиме TUN проверка ушла бы через VPN и сервер «отвечал» бы через
 // самого себя.
 func (w *OwnWatch) dialTCP(ctx context.Context, addr string) error {
-	d := net.Dialer{Timeout: ownDialTimeout}
-	if w.a != nil && w.a.core != nil {
-		if port, _ := w.a.core.ProbePorts(); port > 0 {
-			c, err := d.DialContext(ctx, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
-			if err != nil {
-				return err
-			}
-			defer c.Close()
-			_ = c.SetDeadline(time.Now().Add(ownDialTimeout))
-			return socks5Connect(c, addr)
-		}
-	}
-	c, err := d.DialContext(ctx, "tcp", addr)
+	c, err := w.dialConn(ctx, addr)
 	if err == nil {
 		c.Close()
 	}
 	return err
+}
+
+// dialConn — соединение с addr тем же прямым путём, что и dialTCP (для проверки сертификата).
+func (w *OwnWatch) dialConn(ctx context.Context, addr string) (net.Conn, error) {
+	d := net.Dialer{Timeout: ownDialTimeout}
+	if port := w.directPort(); port > 0 {
+		c, err := d.DialContext(ctx, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+		if err != nil {
+			return nil, err
+		}
+		_ = c.SetDeadline(time.Now().Add(ownDialTimeout))
+		if err := socks5Connect(c, addr); err != nil {
+			c.Close()
+			return nil, err
+		}
+		_ = c.SetDeadline(time.Time{})
+		return c, nil
+	}
+	return d.DialContext(ctx, "tcp", addr)
+}
+
+// directPort — служебный вход ядра «напрямую» (0 — ядро не запущено).
+func (w *OwnWatch) directPort() int {
+	if w.a != nil && w.a.core != nil {
+		port, _ := w.a.core.ProbePorts()
+		return port
+	}
+	return 0
 }
 
 // internetDirect — открывается ли что-то известное (Cloudflare или Яндекс) тем же путём.

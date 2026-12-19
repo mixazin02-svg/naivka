@@ -34,7 +34,7 @@ const SubscriptionsUI=(()=>{
    if(await saveNow()===false)throw new Error('Сначала сохраните изменения настроек');
    const r=await api('/api/subscriptions/preview-update',{id:sub.id});if(!dialog.isConnected)return;
    token=r.token;status.textContent='После обновления: '+r.count+' серверов. Без изменений: '+r.changes.unchanged+'.';
-   body.replaceChildren(...[['added','Добавятся'],['removed','Удалятся'],['changed','Изменятся']].map(([key,label])=>h('details',{open:!!r.changes[key].length},h('summary',null,label+': '+r.changes[key].length),h('ul',null,...r.changes[key].map(n=>h('li',null,n))))));apply.disabled=false;
+   body.replaceChildren(...[['added','Добавятся'],['removed','Удалятся'],['changed','Изменятся']].map(([key,label])=>h('details',{open:!!r.changes[key].length},h('summary',null,label+': '+r.changes[key].length),h('ul',null,...r.changes[key].map(n=>h('li',null,n))))),...[skippedList(r.skippedWhy,r.skipped)].filter(Boolean));apply.disabled=false;
   }catch(e){status.textContent=e.message;status.className='err-text';}
   finally{busy.delete(sub.id);render();}
  }
@@ -77,7 +77,7 @@ const SubscriptionsUI=(()=>{
      if(!dialog.open)return;
      token=result.token;
      preview.replaceChildren(h('b',null,'Найдено серверов: '+result.count),h('ul',null,result.names.slice(0,8).map(n=>h('li',null,n))),result.count>8?h('p',{class:'hint'},'Ещё '+(result.count-8)):null);
-     error.textContent=result.skipped?'Пропущено неподдерживаемых строк: '+result.skipped:'';
+     error.textContent='';const skipped=skippedList(result.skippedWhy,result.skipped);if(skipped)preview.append(skipped);
     }
     if(!commit)return;
     if(await saveNow()===false)throw new Error('Сначала сохраните изменения настроек');

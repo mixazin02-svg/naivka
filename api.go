@@ -137,6 +137,8 @@ func (a *App) routes() http.Handler {
 	api("GET", "/api/state", a.apiState)
 	api("GET", "/api/own/watch", func(*http.Request) (any, error) { return a.own.View(), nil })
 	api("POST", "/api/own/watch/check", func(*http.Request) (any, error) { a.own.Check(); return nil, nil })
+	api("POST", "/api/own/paid", a.apiOwnPaid)
+	api("GET", "/api/switches", func(*http.Request) (any, error) { return a.switches.view(), nil })
 	api("GET", "/api/performance", func(*http.Request) (any, error) { return reliabilityStats(), nil })
 	api("GET", "/api/settings", func(*http.Request) (any, error) {
 		a.mu.Lock()
@@ -728,7 +730,7 @@ func (a *App) apiImport(r *http.Request) (any, error) {
 	if err := decode(r, &req); err != nil {
 		return nil, err
 	}
-	servers, errs := ParseShareLinks(req.Text)
+	servers, errs, notes := parseShareLinksNotes(req.Text)
 	if len(servers) == 0 && len(errs) == 0 {
 		return nil, errors.New("Не найдено ни одной ссылки")
 	}
@@ -750,9 +752,10 @@ func (a *App) apiImport(r *http.Request) (any, error) {
 		a.applySelectionNowLocked()
 	}
 	if errs == nil {
-		errs = []string{}
+		errs, notes = []string{}, []string{}
 	}
-	return map[string]any{"added": len(servers), "errors": errs, "settings": ns}, nil
+	// notes — по строке на каждую ошибку: «Название» (протокол): причина.
+	return map[string]any{"added": len(servers), "errors": errs, "notes": notes, "settings": ns}, nil
 }
 
 func (a *App) apiSelect(r *http.Request) (any, error) {
@@ -771,6 +774,7 @@ func (a *App) selectServer(id string) error {
 	defer a.selectionMu.Unlock()
 	a.mu.Lock()
 	ns := a.settings.clone()
+	prev := ns.Selected
 	ns.Selected = id
 	ns.normalize()
 	if err := SaveSettings(a.dir, ns); err != nil {
@@ -779,6 +783,9 @@ func (a *App) selectServer(id string) error {
 	}
 	a.settings = ns
 	a.mu.Unlock()
+	if prev != ns.Selected {
+		a.switches.add("manual", a.selectionName(prev), a.selectionName(ns.Selected), "", 0)
+	}
 	a.wl.setActive(false)
 	a.selectionRev++
 	a.scores.reset()
@@ -902,7 +909,7 @@ func offlineProbeKind(sv Server) string {
 	if sv.QUIC || sv.Type == "hysteria2" || sv.Type == "tuic" {
 		return "unavailable"
 	}
-	if sv.Type == "shadowsocks" || (sv.Type == "vless" && (sv.Security == "none" || sv.Security == "reality" || sv.Security == "")) {
+	if sv.Type == "shadowsocks" || ((sv.Type == "vless" || sv.Type == "vmess") && (sv.Security == "none" || sv.Security == "reality" || sv.Security == "")) {
 		return "tcp"
 	}
 	return "tls"

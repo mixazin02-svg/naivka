@@ -32,12 +32,28 @@ func (a *App) serverName(tag string) string {
 	if tag == tagAuto {
 		return "Автовыбор"
 	}
+	if a.settings == nil {
+		return tag
+	}
 	for _, sv := range a.settings.Servers {
 		if serverTag(sv) == tag {
 			return sv.Name
 		}
 	}
 	return tag
+}
+
+// selectionName — название выбора из настроек (id сервера, auto, wl или w-…).
+func (a *App) selectionName(id string) string {
+	switch {
+	case id == "auto":
+		return "Автовыбор"
+	case id == "wl":
+		return "Белые списки"
+	case strings.HasPrefix(id, "w-"):
+		return "Белые списки"
+	}
+	return a.serverName("s-" + id)
 }
 
 func (a *App) notify(text string, warn bool) {
