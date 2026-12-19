@@ -387,6 +387,8 @@ func protoTitle(sv Server) string {
 		return "Shadowsocks"
 	case "anytls":
 		return "AnyTLS"
+	case "mieru":
+		return "Mieru"
 	}
 	return "Naive"
 }

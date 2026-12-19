@@ -160,11 +160,21 @@ func replaceFold(s, old, repl string) string {
 // reportLogLines — журнал без строк автоопределения: в них по сайту на строку, то есть история посещений.
 func reportLogLines(text string) string {
 	var b strings.Builder
+	ipv6 := 0
 	for _, l := range strings.SplitAfter(text, "\n") {
 		if strings.Contains(l, "] автоопределение: ") && !strings.Contains(l, "не удалось") {
 			continue
 		}
+		// Telegram Desktop через системный прокси просит адрес IPv6 без квадратных скобок —
+		// ядро такой запрос не разбирает, Telegram тут же идёт по IPv4. Это шум, не причина сбоя.
+		if strings.Contains(l, "read http request: parse \"http://") && strings.Contains(l, "invalid port") {
+			ipv6++
+			continue
+		}
 		b.WriteString(l)
+	}
+	if ipv6 > 0 {
+		fmt.Fprintf(&b, "[naivka] опущено строк: %d — программа (обычно Telegram) передала прокси адрес IPv6 без скобок и сама повторила по IPv4; на работу не влияет\n", ipv6)
 	}
 	return b.String()
 }
@@ -262,13 +272,7 @@ func (a *App) buildReport() string {
 	}
 	line("")
 	line("== Серверы ==")
-	for _, sv := range s.Servers {
-		if sv.Transport != "" {
-			line("- %s (%s, %s)", protoTitle(sv), sv.Type, sv.Transport)
-		} else {
-			line("- %s (%s)", protoTitle(sv), sv.Type)
-		}
-	}
+	reportServers(line, s, a.reportProxies(), a.xray != nil && a.xray.Present())
 	line("")
 	line("== Настройки (без паролей, адресов и списков сайтов) ==")
 	var raw any
@@ -304,4 +308,88 @@ func (a *App) buildReport() string {
 	line("== Журнал (последние 400 строк, без адресов сайтов и IP) ==")
 	b.WriteString(redactReport(reportLogLines(a.core.logs.Tail(400)), labels))
 	return b.String()
+}
+
+// reportProxies — что сейчас выбрано в ядре и последние замеры (nil, если ядро не запущено).
+func (a *App) reportProxies() *ProxyView {
+	cl := a.core.Clash()
+	if cl == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	px, err := cl.proxiesContext(ctx)
+	if err != nil {
+		return nil
+	}
+	return px
+}
+
+// reportServers: серверы по номерам (имена и адреса не попадают в отчёт), какой выбран в настройках,
+// через какой реально идёт трафик, последний замер и почему сервер не попал в конфиг.
+func reportServers(line func(string, ...any), s *Settings, px *ProxyView, xray bool) {
+	label := func(tag string) string {
+		switch tag {
+		case "":
+			return "—"
+		case tagAuto:
+			return "Автовыбор"
+		case "wl":
+			return "подписка «белые списки»"
+		}
+		for i, sv := range s.Servers {
+			if serverTag(sv) == tag {
+				return fmt.Sprintf("сервер-%d", i+1)
+			}
+		}
+		if strings.HasPrefix(tag, "w-") {
+			return "сервер подписки"
+		}
+		return "другой"
+	}
+	selected := s.Selected
+	for _, sv := range s.Servers {
+		if sv.ID == s.Selected {
+			selected = serverTag(sv)
+		}
+	}
+	line("Выбран в настройках: %s; переход на рабочий сервер: %v; умный автовыбор: %v", label(selected), s.Failover, s.SmartSelect)
+	if px != nil {
+		now := label(px.Selected)
+		if px.Selected == tagAuto && px.AutoNow != "" {
+			now += " → " + label(px.AutoNow)
+		}
+		line("Трафик сейчас идёт через: %s", now)
+	}
+	for i, sv := range s.Servers {
+		title := fmt.Sprintf("сервер-%d: %s (%s", i+1, protoTitle(sv), sv.Type)
+		if sv.Transport != "" {
+			title += ", " + sv.Transport
+		}
+		title += ")"
+		var notes []string
+		if sv.ID == s.Selected {
+			notes = append(notes, "выбран")
+		}
+		if why := serverUnusable(sv); why != "" {
+			notes = append(notes, "не в конфиге: "+why)
+		} else if needsXray(sv) && !xray {
+			notes = append(notes, "не в конфиге: нужен Xray")
+		} else if needsXray(sv) {
+			notes = append(notes, "через Xray")
+		}
+		if px != nil {
+			if ms, ok := px.Delays[serverTag(sv)]; ok {
+				if ms > 0 {
+					notes = append(notes, fmt.Sprintf("%d мс", ms))
+				} else {
+					notes = append(notes, "не ответил на проверку")
+				}
+			}
+		}
+		if len(notes) > 0 {
+			title += " — " + strings.Join(notes, ", ")
+		}
+		line("- %s", title)
+	}
 }
