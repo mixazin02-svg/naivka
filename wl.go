@@ -76,7 +76,7 @@ func (w *WL) Servers(s *Settings) []Server {
 		if !s.WL.IncludeRU && strings.HasPrefix(sv.Name, ruFlag) {
 			continue
 		}
-		if sv.Transport == "xhttp" && (w.a.xray == nil || !w.a.xray.Present()) {
+		if serverUnusable(sv) != "" || (needsXray(sv) && (w.a.xray == nil || !w.a.xray.Present())) {
 			continue
 		}
 		out = append(out, sv)
@@ -323,14 +323,16 @@ func (w *WL) View() WLView {
 	for _, sv := range w.data.Servers {
 		it := WLItem{Tag: "w-" + sv.ID, Name: sv.Name, Security: sv.Security, Transport: sv.Transport,
 			RU: strings.HasPrefix(sv.Name, ruFlag), Used: inUse[sv.ID]}
-		if sv.Transport == "xhttp" {
+		if needsXray(sv) {
 			v.XHTTP++
 		}
 		switch {
 		case it.Used:
 		case it.RU && !s.WL.IncludeRU:
 			it.Why = "российский"
-		case sv.Transport == "xhttp" && !xrayOK:
+		case serverUnusable(sv) != "":
+			it.Why = "не поддерживается"
+		case needsXray(sv) && !xrayOK:
 			it.Why = "нужен Xray"
 		default:
 			it.Why = "сверх лимита"

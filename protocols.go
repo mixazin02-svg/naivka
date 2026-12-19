@@ -63,6 +63,14 @@ func parseHysteria2(u *url.URL) (Server, error) {
 	if v, err := strconv.Atoi(q.Get("downmbps")); err == nil {
 		sv.DownMbps = v
 	}
+	if sv.Obfs == "none" {
+		sv.Obfs = ""
+	}
+	ports, err := normalizePorts(orDefault(q.Get("mport"), q.Get("ports")))
+	if err != nil {
+		return Server{}, err
+	}
+	sv.Ports = ports
 	sv.Name = linkName(u, sv.Host)
 	return sv, validateServerProto(sv)
 }
@@ -99,8 +107,11 @@ func parseTrojan(u *url.URL) (Server, error) {
 		return Server{}, fmt.Errorf("Trojan с шифрованием %q не поддерживается — только TLS", sec)
 	}
 	tr := orDefault(q.Get("type"), "tcp")
-	if tr == "raw" {
+	switch tr {
+	case "raw":
 		tr = "tcp"
+	case "h2":
+		tr = "http"
 	}
 	sv := Server{ID: newID(), Type: "trojan", Host: u.Hostname(), Port: port, Password: userSecret(u), Security: "tls",
 		SNI: orDefault(q.Get("sni"), q.Get("peer")), Fingerprint: orDefault(q.Get("fp"), "chrome"), ALPN: q.Get("alpn"),
@@ -227,6 +238,7 @@ func shareLinkProto(sv Server) string {
 		if sv.DownMbps > 0 {
 			q.Set("downmbps", strconv.Itoa(sv.DownMbps))
 		}
+		set("mport", sv.Ports)
 		return "hysteria2://" + secret(sv.Password) + "@" + host + "/" + enc() + "#" + name
 	case "tuic":
 		set("sni", sv.SNI)
@@ -268,7 +280,7 @@ func shareLinkProto(sv Server) string {
 
 // protoTLS — TLS для новых протоколов (у Hysteria2 и TUIC это TLS внутри QUIC: без uTLS).
 func protoTLS(sv Server, utls bool, defaultALPN []string) M {
-	t := M{"enabled": true, "server_name": orDefault(sv.SNI, sv.Host)}
+	t := M{"enabled": true, "server_name": tlsServerName(sv)}
 	if utls {
 		t["utls"] = M{"enabled": true, "fingerprint": singboxFingerprint(sv.Fingerprint)}
 	}
@@ -305,9 +317,9 @@ func withFragment(t M, sv Server) M {
 func fragmentSupported(sv Server) bool {
 	switch sv.Type {
 	case "trojan", "anytls":
-		return true
+		return !needsXray(sv)
 	case "vless":
-		return sv.Security != "none" && sv.Transport != "xhttp"
+		return sv.Security != "none" && !needsXray(sv)
 	}
 	return false
 }
@@ -326,6 +338,11 @@ func protoOutbound(sv Server, tag string) M {
 		}
 		if sv.Obfs == "salamander" {
 			ob["obfs"] = M{"type": "salamander", "password": sv.ObfsPassword}
+		}
+		if sv.Ports != "" {
+			if ports, err := normalizePorts(sv.Ports); err == nil {
+				ob["server_ports"] = singboxPorts(ports)
+			}
 		}
 		ob["tls"] = protoTLS(sv, false, nil)
 	case "tuic":

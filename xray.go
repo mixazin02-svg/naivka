@@ -137,31 +137,44 @@ func (x *Xray) install() error {
 	return nil
 }
 
-// xrayOutbound — сервер VLESS + xHTTP в формате Xray.
+// xrayOutbound — сервер в формате Xray: VLESS (xHTTP, шифрование ML-KEM, отпечатки, которых нет
+// в sing-box) или Trojan с таким отпечатком.
 func xrayOutbound(sv Server, tag string) map[string]any {
-	user := map[string]any{"id": sv.UUID, "encryption": "none"}
-	if sv.Flow != "" {
-		user["flow"] = sv.Flow
+	sni := tlsServerName(sv)
+	network := sv.Transport
+	if network == "" {
+		network = "tcp"
 	}
-	sni := sv.SNI
-	if sni == "" {
-		sni = sv.Host
-	}
-	xh := map[string]any{"path": orDefault(sv.Path, "/")}
-	if sv.HostHeader != "" {
-		xh["host"] = sv.HostHeader
-	}
-	if sv.XMode != "" {
-		xh["mode"] = sv.XMode
-	}
-	if sv.XExtra != "" {
-		// Только объект: остаётся внутри xhttpSettings и не трогает остальной конфиг Xray.
-		var extra map[string]any
-		if json.Unmarshal([]byte(sv.XExtra), &extra) == nil && extra != nil {
-			xh["extra"] = extra
+	stream := map[string]any{"network": network, "security": sv.Security}
+	switch network {
+	case "xhttp":
+		xh := map[string]any{"path": orDefault(sv.Path, "/")}
+		if sv.HostHeader != "" {
+			xh["host"] = sv.HostHeader
 		}
+		if sv.XMode != "" {
+			xh["mode"] = sv.XMode
+		}
+		if sv.XExtra != "" {
+			// Только объект: остаётся внутри xhttpSettings и не трогает остальной конфиг Xray.
+			var extra map[string]any
+			if json.Unmarshal([]byte(sv.XExtra), &extra) == nil && extra != nil {
+				xh["extra"] = extra
+			}
+		}
+		stream["xhttpSettings"] = xh
+	case "ws", "httpupgrade":
+		// Ранние данные Xray понимает сам из пути (?ed=2048).
+		w := map[string]any{"path": orDefault(sv.Path, "/")}
+		if h := firstHost(sv.HostHeader); h != "" {
+			w["host"] = h
+		}
+		stream[network+"Settings"] = w
+	case "grpc":
+		stream["grpcSettings"] = map[string]any{"serviceName": sv.ServiceName}
+	default:
+		stream["network"] = "tcp"
 	}
-	stream := map[string]any{"network": "xhttp", "xhttpSettings": xh, "security": sv.Security}
 	switch sv.Security {
 	case "reality":
 		stream["realitySettings"] = map[string]any{"serverName": sni, "fingerprint": orDefault(sv.Fingerprint, "chrome"),
@@ -177,6 +190,17 @@ func xrayOutbound(sv Server, tag string) map[string]any {
 		stream["tlsSettings"] = t
 	default:
 		stream["security"] = "none"
+	}
+	if sv.Type == "trojan" {
+		return map[string]any{
+			"tag": tag, "protocol": "trojan",
+			"settings":       map[string]any{"servers": []any{map[string]any{"address": sv.Host, "port": sv.Port, "password": sv.Password}}},
+			"streamSettings": stream,
+		}
+	}
+	user := map[string]any{"id": sv.UUID, "encryption": orDefault(sv.Encryption, "none")}
+	if sv.Flow != "" {
+		user["flow"] = sv.Flow
 	}
 	return map[string]any{
 		"tag": tag, "protocol": "vless",
@@ -206,7 +230,7 @@ func buildXrayConfig(servers map[string]Server, ports map[string]int) map[string
 	}
 }
 
-// Sync приводит запущенный Xray к нужному набору серверов xHTTP (тег → сервер).
+// Sync приводит запущенный Xray к нужному набору серверов (тег → сервер), которые sing-box не умеет.
 // Если набор не изменился — Xray не перезапускается.
 func (x *Xray) Sync(servers map[string]Server) map[string]int {
 	if len(servers) == 0 || !x.Present() {
@@ -236,7 +260,7 @@ func (x *Xray) Sync(servers map[string]Server) map[string]int {
 		return nil
 	}
 	if err := x.start(cfgPath, ports); err != nil {
-		x.a.mon.Event("error", "Xray не запустился: "+firstLine(err.Error())+" — серверы xHTTP пропущены", false)
+		x.a.mon.Event("error", "Xray не запустился: "+firstLine(err.Error())+" — серверы, которым он нужен, пропущены", false)
 		return nil
 	}
 	x.pmu.Lock()

@@ -165,6 +165,26 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 		if sv.Type == "naive" && env.NoNaive {
 			continue
 		}
+		// Один неподходящий выход не даёт ядру запуститься вообще, поэтому такой сервер пропускается,
+		// а если выбран именно он — понятная ошибка вместо «sing-box не запустился».
+		if why := serverUnusable(sv); why != "" {
+			if sv.ID == s.Selected {
+				return nil, fmt.Errorf("Сервер «%s»: %s", sv.Name, why)
+			}
+			continue
+		}
+		if needsXray(sv) {
+			p := env.XrayPorts[serverTag(sv)]
+			if p == 0 {
+				continue // нет Xray — сервер не может работать
+			}
+			outbounds = append(outbounds, xrayBridge(serverTag(sv), p))
+			serverTags = append(serverTags, serverTag(sv))
+			if sv.ID == s.Selected {
+				selected = serverTag(sv)
+			}
+			continue
+		}
 		if ob := protoOutbound(sv, serverTag(sv)); ob != nil {
 			outbounds = append(outbounds, ob)
 			serverTags = append(serverTags, serverTag(sv))
@@ -178,15 +198,7 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 			sni = sv.Host
 		}
 		if sv.Type == "vless" {
-			if sv.Transport == "xhttp" {
-				p := env.XrayPorts[serverTag(sv)]
-				if p == 0 {
-					continue // нет Xray — сервер xHTTP не может работать
-				}
-				outbounds = append(outbounds, xrayBridge(serverTag(sv), p))
-			} else {
-				outbounds = append(outbounds, vlessOutbound(sv, serverTag(sv)))
-			}
+			outbounds = append(outbounds, vlessOutbound(sv, serverTag(sv)))
 			serverTags = append(serverTags, serverTag(sv))
 			if sv.ID == s.Selected {
 				selected = serverTag(sv)
@@ -221,7 +233,10 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 	var wlTags []any
 	for _, sv := range env.WLServers {
 		tag := "w-" + sv.ID
-		if sv.Transport == "xhttp" {
+		if serverUnusable(sv) != "" {
+			continue
+		}
+		if needsXray(sv) {
 			p := env.XrayPorts[tag]
 			if p == 0 {
 				continue
@@ -273,7 +288,7 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 	if s.UDPProxy {
 		var vl []any
 		for _, sv := range s.Servers {
-			if serverTypes[sv.Type].udp && (sv.Type != "mieru" || env.ExternalPorts[serverTag(sv)] > 0) && (sv.Transport != "xhttp" || env.XrayPorts[serverTag(sv)] > 0) {
+			if serverTypes[sv.Type].udp && (sv.Type != "mieru" || env.ExternalPorts[serverTag(sv)] > 0) && (!needsXray(sv) || env.XrayPorts[serverTag(sv)] > 0) && serverUnusable(sv) == "" {
 				vl = append(vl, serverTag(sv))
 			}
 		}
@@ -747,13 +762,10 @@ func deepMerge(dst, src M) {
 // vlessOutbound — VLESS с Reality, TLS или без шифрования, поверх TCP, WebSocket, gRPC или HTTPUpgrade.
 func vlessOutbound(sv Server, tag string) M {
 	ob := M{"type": "vless", "tag": tag, "server": sv.Host, "server_port": sv.Port, "uuid": sv.UUID}
-	if sv.Flow != "" {
-		ob["flow"] = sv.Flow
+	if f := singboxFlow(sv.Flow); f != "" {
+		ob["flow"] = f
 	}
-	sni := sv.SNI
-	if sni == "" {
-		sni = sv.Host
-	}
+	sni := tlsServerName(sv)
 	switch sv.Security {
 	case "reality", "":
 		ob["tls"] = withFragment(M{"enabled": true, "server_name": sni,
@@ -775,19 +787,40 @@ func vlessOutbound(sv Server, tag string) M {
 	return ob
 }
 
-// transportFor — транспорт V2Ray (WebSocket, HTTPUpgrade, gRPC) для VLESS и Trojan; nil — обычный TCP.
+// transportFor — транспорт V2Ray (WebSocket, HTTPUpgrade, gRPC, HTTP/2) для VLESS и Trojan; nil — обычный TCP.
 func transportFor(sv Server) M {
 	switch sv.Transport {
 	case "ws":
-		tr := M{"type": "ws", "path": orDefault(sv.Path, "/")}
+		path, ed := wsEarlyData(orDefault(sv.Path, "/"))
+		tr := M{"type": "ws", "path": orDefault(path, "/")}
 		if sv.HostHeader != "" {
-			tr["headers"] = M{"Host": sv.HostHeader}
+			tr["headers"] = M{"Host": firstHost(sv.HostHeader)}
+		}
+		if ed > 0 {
+			// Как у Xray: начало данных уходит в заголовке Sec-WebSocket-Protocol.
+			tr["max_early_data"] = ed
+			tr["early_data_header_name"] = "Sec-WebSocket-Protocol"
+		}
+		return tr
+	case "http":
+		tr := M{"type": "http"}
+		if sv.Path != "" {
+			tr["path"] = sv.Path
+		}
+		var hosts []string
+		for _, h := range strings.Split(sv.HostHeader, ",") {
+			if h = strings.TrimSpace(h); h != "" {
+				hosts = append(hosts, h)
+			}
+		}
+		if len(hosts) > 0 {
+			tr["host"] = strs(hosts)
 		}
 		return tr
 	case "httpupgrade":
 		tr := M{"type": "httpupgrade", "path": orDefault(sv.Path, "/")}
 		if sv.HostHeader != "" {
-			tr["host"] = sv.HostHeader
+			tr["host"] = firstHost(sv.HostHeader)
 		}
 		return tr
 	case "grpc":

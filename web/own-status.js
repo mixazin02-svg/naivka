@@ -14,6 +14,11 @@ window.OwnStatus = (() => {
   };
   const pct = (m, k) => m && m[k + '_total'] > 0 && Number.isFinite(m[k + '_used']) ? Math.round(100 * m[k + '_used'] / m[k + '_total']) : null;
   const check = (r, id) => (r && r.checks || []).find(c => c.id === id);
+  // Фоновое наблюдение (own_watch.go): раз в 5 минут — открывается ли хоть один порт сервера.
+  let WATCH = {};
+  async function loadWatch() {
+    try { WATCH = (await api('/api/own/watch')) || {}; paint(); } catch (_) { /* окно ещё не готово */ }
+  }
 
   // Состояние по пингам протоколов: хоть один ответил — сервер жив.
   function health(o) {
@@ -28,10 +33,13 @@ window.OwnStatus = (() => {
     if (pending) { state = 'pending'; word = 'Проверяю'; }
     else if (live.length) { state = live.length === list.length ? 'ok' : 'part'; word = live.length === list.length ? 'Работает' : 'Работает частично'; }
     else if (dead.length) { state = 'down'; word = 'Не отвечает'; }
-    else if (report) { state = 'ssh'; word = 'SSH доступен'; }
+    const W = WATCH[o.id], lastW = W && W.samples && W.samples.at(-1);
+    if (state === 'unknown' && W && W.down) { state = 'down'; word = 'Не отвечает'; }
+    else if (state === 'unknown' && lastW && lastW.s === 1) { state = 'ok'; word = 'Отвечает'; }
+    else if (state === 'unknown' && report) { state = 'ssh'; word = 'SSH доступен'; }
     const best = live.sort((a, b) => a.d.ms - b.d.ms)[0];
     const hist = (best || list.find(x => x.hist.length) || {}).hist || [];
-    return { list, live, dead, inUse, state, word, best, hist, report };
+    return { list, live, dead, inUse, state, word, best, hist, report, watch: W };
   }
 
   function gauge(label, n, title) {
@@ -42,6 +50,29 @@ window.OwnStatus = (() => {
       h('b', null, v === null ? '—' : v + '%'));
     el.querySelector('i').style.setProperty('--v', (v || 0) / 100);
     return el;
+  }
+
+  // Сутки по получасам: зелёный — отвечал всё время, жёлтый — с перебоями, красный — не отвечал.
+  const SLOTS = 48, SLOT = 1800;
+  function upbar(W) {
+    if (!W || !W.samples || !W.samples.length) return null;
+    const end = Math.floor(Date.now() / 1000 / SLOT) * SLOT + SLOT;
+    const slots = Array.from({ length: SLOTS }, () => [0, 0]);
+    for (const x of W.samples) {
+      const i = SLOTS - 1 - Math.floor((end - 1 - x.t) / SLOT);
+      if (i >= 0 && i < SLOTS && x.s >= 0) { slots[i][1]++; if (x.s === 1) slots[i][0]++; }
+    }
+    const hhmm = t => new Date(t * 1000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    const bar = h('div', { class: 'os-up-bar', role: 'img', 'aria-label': 'Доступность за сутки' },
+      slots.map(([up, all], i) => h('i', {
+        'data-q': !all ? 'none' : up === all ? 'good' : up ? 'mid' : 'bad',
+        title: hhmm(end - (SLOTS - i) * SLOT) + (all ? ` — ответил ${up} из ${all}` : ' — не проверялся'),
+      })));
+    const since = W.down && W.since ? 'не отвечает с ' + hhmm(W.since) : '';
+    return h('div', { class: 'os-up', 'data-down': W.down ? '1' : '' },
+      h('span', { class: 'os-up-k' }, '24 ч'), bar,
+      h('b', { class: 'num' }, W.uptime >= 0 ? String(W.uptime).replace('.', ',') + '%' : '—'),
+      since ? h('small', null, since) : null);
   }
 
   async function report(o, creds) {
@@ -58,6 +89,7 @@ window.OwnStatus = (() => {
     } finally { busy.delete(o.id); paint(true); }
   }
   async function ping(o) {
+    api('/api/own/watch/check', {}).then(() => setTimeout(loadWatch, 9000)).catch(() => {});
     for (const sv of serversOf(o)) await testServers(sv.id);
     paint(true);
   }
@@ -72,7 +104,7 @@ window.OwnStatus = (() => {
           H.best ? H.best.d.ms + ' мс · ' + protoName(H.best.sv) : '',
           H.list.length ? H.live.length + ' из ' + H.list.length + ' протоколов' : 'протоколов в списке нет'].filter(Boolean).join(' · '))),
       H.hist.length > 1 ? h('div', { class: 'os-spark', title: 'Задержка за сеанс' }, spark(H.hist.slice(-30), 120, 28)) : null,
-      h('button', { class: 'btn small', disabled: !H.list.length || H.state === 'pending', onclick: () => ping(o), title: 'Проверить, отвечают ли протоколы' }, 'Пинг'));
+      h('button', { class: 'btn small', disabled: H.state === 'pending', onclick: () => ping(o), title: 'Проверить, отвечают ли протоколы' }, 'Пинг'));
 
     const chips = h('div', { class: 'os-chips', role: 'list', 'aria-label': 'Установлено на сервере' },
       H.list.map(({ sv, d }) => h('button', {
@@ -106,7 +138,7 @@ window.OwnStatus = (() => {
         list.filter(f => f.expired).length ? list.filter(f => f.expired).length + ' истекло' : ''].filter(Boolean).join(' · ') : 'доступы не загружены'),
       h('button', { class: 'btn small', disabled: fr && fr.busy, onclick: () => list ? inviteDialog(o) : friendsCall(o, { action: 'list' }) }, list ? '+ доступ' : 'Показать'));
 
-    return h('div', { class: 'os-body' }, head, chips, h('div', { class: 'os-grid' }, load, people));
+    return h('div', { class: 'os-body' }, head, upbar(H.watch), chips, h('div', { class: 'os-grid' }, load, people));
   }
 
   function summary() {
@@ -129,7 +161,8 @@ window.OwnStatus = (() => {
     const H = health(o), r = H.report, fr = FRIENDS[o.id];
     return JSON.stringify([o, H.state, H.list.map(x => [x.sv.id, x.d && x.d.ms, x.d && x.d.error, x.d && x.d.pending]), H.inUse, H.hist.length,
       r && r.checkedAt, (S.panels || []).length, fr && fr.list && fr.list.length, fr && fr.busy, busy.has(o.id), ST && ST.install,
-      r ? Math.floor((Date.now() / 1000 - r.checkedAt) / 60) : 0]);
+      r ? Math.floor((Date.now() / 1000 - r.checkedAt) / 60) : 0,
+      H.watch ? [H.watch.samples.length, (H.watch.samples.at(-1) || {}).t, H.watch.down, H.watch.uptime] : 0, Math.floor(Date.now() / 1000 / SLOT)]);
   };
   function paint(force) {
     for (const el of document.querySelectorAll('.own-status[data-host]')) {
@@ -148,7 +181,9 @@ window.OwnStatus = (() => {
     if (hero) hero.classList.toggle('has-hosts', !!(S.ownHosts || []).length);
   }
   setInterval(() => { if (document.querySelector('.own-status, #ownSummary') && !document.hidden) paint(); }, 1200);
+  setInterval(() => { if ((S.ownHosts || []).length && !document.hidden) loadWatch(); }, 60000);
+  setTimeout(loadWatch, 1500);
   new MutationObserver(() => { if (document.querySelector('.own-status:not([data-sig]), #ownSummary:not([data-sig])')) paint(); })
     .observe(document.getElementById('main') || document.body, { childList: true, subtree: true });
-  return { paint, health };
+  return { paint, health, loadWatch, _setWatch: w => { WATCH = w || {}; paint(true); } };
 })();

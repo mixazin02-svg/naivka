@@ -77,7 +77,7 @@ func TestSubscriptionXrayRejectsUnsupportedAndBrokenFields(t *testing.T) {
 			ob["settings"].(map[string]any)["vnext"].([]any)[0].(map[string]any)["users"].([]any)[0].(map[string]any)["encryption"] = "unsupported"
 		},
 		func(ob map[string]any) {
-			ob["settings"].(map[string]any)["vnext"].([]any)[0].(map[string]any)["users"].([]any)[0].(map[string]any)["id"] = "not-an-uuid"
+			ob["settings"].(map[string]any)["vnext"].([]any)[0].(map[string]any)["users"].([]any)[0].(map[string]any)["id"] = "6f1c2e1a-1b2c-4d3e-8f9a-0b1c2d3e4fzz"
 		},
 	} {
 		var root []map[string]any

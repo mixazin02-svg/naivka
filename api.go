@@ -135,6 +135,8 @@ func (a *App) routes() http.Handler {
 		return nil, a.repair.stop(req.OperationID)
 	})
 	api("GET", "/api/state", a.apiState)
+	api("GET", "/api/own/watch", func(*http.Request) (any, error) { return a.own.View(), nil })
+	api("POST", "/api/own/watch/check", func(*http.Request) (any, error) { a.own.Check(); return nil, nil })
 	api("GET", "/api/performance", func(*http.Request) (any, error) { return reliabilityStats(), nil })
 	api("GET", "/api/settings", func(*http.Request) (any, error) {
 		a.mu.Lock()
@@ -498,21 +500,34 @@ type stateResp struct {
 	Conflicts []ConflictInfo `json:"conflicts"`          // мешающие программы
 	Reviving  bool           `json:"reviving"`           // ядро упало, сторож поднимает его снова
 	Failover  *failoverView  `json:"failover,omitempty"` // временно работаем через другой сервер
+	// ServerNotes — id сервера → "xray" (sing-box его не умеет, нужен Xray) или почему он не запустится.
+	ServerNotes map[string]string `json:"serverNotes,omitempty"`
 }
 
 // uiLogLimit — не больше 20 ошибок окна за 10 минут: зациклившаяся ошибка не забьёт журнал.
 var uiLogLimit crashBudget
 
 type failoverView struct {
-	From string `json:"from"`
-	To   string `json:"to"`
+	From  string `json:"from"`
+	To    string `json:"to"`
+	ToID  string `json:"toId,omitempty"` // свой сервер, на котором можно остаться
+	Why   string `json:"why,omitempty"`  // чем проверен резервный сервер
+	Since int64  `json:"since,omitempty"`
+	ToMs  int    `json:"toMs,omitempty"`
 }
 
 func (a *App) apiState(*http.Request) (any, error) {
 	st := a.core.Status()
 	var fo *failoverView
 	if from, to := a.fo.get(); from != "" && st.Running {
-		fo = &failoverView{From: a.serverName(from), To: a.serverName(to)}
+		why, since, ms := a.fo.explanation()
+		fo = &failoverView{From: a.serverName(from), To: a.serverName(to), Why: why, ToMs: ms}
+		if !since.IsZero() {
+			fo.Since = since.Unix()
+		}
+		if strings.HasPrefix(to, "s-") {
+			fo.ToID = strings.TrimPrefix(to, "s-")
+		}
 	}
 	conflicts := a.conflicts()
 	if conflicts == nil {
@@ -523,7 +538,21 @@ func (a *App) apiState(*http.Request) (any, error) {
 	zapretSince := a.zapret.Since()
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	var notes map[string]string
+	for _, sv := range a.settings.Servers {
+		note := serverUnusable(sv)
+		if note == "" && needsXray(sv) {
+			note = "xray"
+		}
+		if note != "" {
+			if notes == nil {
+				notes = map[string]string{}
+			}
+			notes[sv.ID] = note
+		}
+	}
 	return stateResp{
+		ServerNotes:  notes,
 		Conflicts:    conflicts,
 		Reviving:     reviving,
 		Failover:     fo,

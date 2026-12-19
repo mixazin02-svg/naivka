@@ -17,6 +17,23 @@ type failoverState struct {
 	repair  bool
 	retryAt time.Time
 	oks     int // сколько проверок подряд выбранный сервер снова отвечает
+	// Объяснение для окна: почему перешли, когда и как проверен резервный сервер.
+	why   string
+	since time.Time
+	toMs  int
+}
+
+// explain запоминает, почему перешли; время — с первого перехода от этого сервера.
+func (f *failoverState) explain(why string, toMs int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.why, f.toMs = why, toMs
+}
+
+func (f *failoverState) explanation() (why string, since time.Time, toMs int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.why, f.since, f.toMs
 }
 
 func (f *failoverState) get() (from, to string) {
@@ -27,6 +44,7 @@ func (f *failoverState) get() (from, to string) {
 
 func (f *failoverState) set(from, to string) {
 	f.mu.Lock()
+	f.mark(from)
 	f.from, f.to, f.oks = from, to, 0
 	f.retryAt = time.Time{}
 	f.restore = from
@@ -38,10 +56,21 @@ func (f *failoverState) set(from, to string) {
 func (f *failoverState) setRepair(from, to, restore string, auto bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.mark(from)
 	f.from, f.to, f.restore, f.auto, f.oks = from, to, restore, auto, 0
 	f.repair = true
 	f.retryAt = time.Time{}
 }
+
+// mark — новый сервер, от которого ушли: время с этого момента и без старого объяснения.
+func (f *failoverState) mark(from string) {
+	if from == "" {
+		f.why, f.since, f.toMs = "", time.Time{}, 0
+	} else if from != f.from {
+		f.why, f.since, f.toMs = "", time.Now(), 0
+	}
+}
+
 func (f *failoverState) restoreTag() string { f.mu.Lock(); defer f.mu.Unlock(); return f.restore }
 func (f *failoverState) autoRoute() bool    { f.mu.Lock(); defer f.mu.Unlock(); return f.auto }
 func (f *failoverState) isRepair() bool     { f.mu.Lock(); defer f.mu.Unlock(); return f.repair }
@@ -174,6 +203,7 @@ func (a *App) failover(s *Settings) bool {
 	v := a.repair.snapshot()
 	ok := v.OperationID == id && v.Result == "SWITCHED"
 	if ok {
+		a.fo.explain(why, delays[best])
 		a.mon.Event("warn", "Сервер «"+a.serverName(snap.effective)+"» не отвечает — временно работаю через «"+a.serverName(best)+"»: "+why, true)
 	}
 	return ok

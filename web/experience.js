@@ -3,7 +3,8 @@
 window.NaivkaExperience = (() => {
   const events = new EventTarget(), motion = new EventTarget();
   const system = matchMedia('(prefers-reduced-motion: reduce)');
-  let prefs = {}, level = 'balanced', previous = null;
+  let prefs = {}, level = 'balanced', chosen = 'balanced', previous = null;
+  const ORDER = ['off', 'low', 'balanced', 'full'];
   const on = (name, fn) => { events.addEventListener(name, fn); return () => events.removeEventListener(name, fn); };
   const emit = (name, detail) => events.dispatchEvent(new CustomEvent(name, { detail }));
   Object.defineProperty(motion, 'matches', { get: () => system.matches || document.hidden || level === 'off' });
@@ -20,9 +21,10 @@ window.NaivkaExperience = (() => {
     root.dataset.landscape = p.landscape || 'default';
     root.dataset.weather = p.weather || 'default';
     root.toggleAttribute('data-economy', !!p.economy);
-    prefs = { effects: p.economy ? 'off' : p.effects || 'balanced', sound: p.sound || 'off', volume: Number.isFinite(p.volume) ? p.volume : 20, atmosphere: p.atmosphere || 'off' };
-    level = ['off', 'low', 'balanced', 'full'].includes(prefs.effects) ? prefs.effects : 'balanced';
-    if (JSON.stringify(prefs) !== before) { stopSound(); changed(); atmosphere(); }
+    prefs = { effects: p.economy ? 'off' : p.effects || 'balanced', sound: p.sound || 'off', volume: Number.isFinite(p.volume) ? p.volume : 20, atmosphere: p.atmosphere || 'off', keep: !!p.keepEffects };
+    chosen = ORDER.includes(prefs.effects) ? prefs.effects : 'balanced';
+    level = capped(chosen);
+    if (JSON.stringify(prefs) !== before) { stopSound(); changed(); atmosphere(); governor.schedule(); }
   }
   // Initial snapshot is silent. Repeated API polling emits no duplicate event.
   function observe(state, server) {
@@ -113,5 +115,57 @@ window.NaivkaExperience = (() => {
   const atmosphereTimer = setInterval(() => { if (!document.hidden && prefs.atmosphere === 'auto') atmosphere(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopSound(); else atmosphere(); });
   window.addEventListener('pagehide', () => { clearInterval(atmosphereTimer); stopSeason(); stopSound(); audio?.close(); }, { once: true });
-  return { configure, observe, on, emit, motion, atmosphere, get level() { return level; }, get scale() { return motion.matches ? 0 : ({ low:.3, balanced:.65, full:1 }[level] || 0); } };
+  // Регулятор: если компьютер не успевает рисовать декоративное движение (на слабых ПК
+  // и в удалённом рабочем столе), эффекты снижаются на ступень — до «Минимума», не до нуля.
+  // Замер — короткими окнами по 3 с раз в 20 с, только пока окно видно; потолок помнится неделю.
+  const CAP_KEY = 'naivka-fx-cap', CAP_TTL = 7 * 864e5;
+  let cap = null;
+  try { const c = JSON.parse(localStorage.getItem(CAP_KEY) || 'null'); if (c && ORDER.includes(c.level) && Date.now() - c.at < CAP_TTL) cap = c; } catch (_) { /* без памяти */ }
+  function capped(want) {
+    if (prefs.keep || !cap) return want;
+    return ORDER.indexOf(want) > ORDER.indexOf(cap.level) ? cap.level : want;
+  }
+  const governor = (() => {
+    let timer = 0, slow = 0, frame = 0;
+    const idle = () => motion.matches || prefs.keep || level === 'off' || level === 'low' || document.body?.classList.contains('mini-mode');
+    function measure() {
+      timer = 0;
+      if (idle()) return;
+      const times = [];
+      const tick = t => {
+        times.push(t);
+        if (t - times[0] < 3000 && !document.hidden) { frame = requestAnimationFrame(tick); return; }
+        frame = 0;
+        if (document.hidden || times.length < 3) return schedule();
+        const gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
+        const fps = 1000 / gaps[Math.floor(gaps.length / 2)];
+        const long = gaps.filter(g => g > 50).length / gaps.length;
+        // Медиана ниже 24 кадров/с или каждый пятый кадр дольше 50 мс — заметные рывки.
+        slow = fps < 24 || long > .2 ? slow + 1 : 0;
+        if (slow >= 3) { slow = 0; reduce(Math.round(fps)); }
+        schedule();
+      };
+      frame = requestAnimationFrame(tick);
+    }
+    function schedule(delay = 20000) {
+      clearTimeout(timer); cancelAnimationFrame(frame); frame = 0;
+      if (!idle()) timer = setTimeout(measure, delay);
+    }
+    function reduce(fps) {
+      const next = ORDER[Math.max(1, ORDER.indexOf(level) - 1)];
+      if (next === level) return;
+      cap = { level: next, at: Date.now(), fps };
+      try { localStorage.setItem(CAP_KEY, JSON.stringify(cap)); } catch (_) { /* только на сеанс */ }
+      level = next; changed();
+      emit('effects.reduced', { level, fps });
+    }
+    document.addEventListener('visibilitychange', () => schedule(document.hidden ? 0 : 5000));
+    return { schedule };
+  })();
+  function restore() {
+    cap = null;
+    try { localStorage.removeItem(CAP_KEY); } catch (_) { /* не важно */ }
+    level = chosen; changed(); governor.schedule();
+  }
+  return { configure, observe, on, emit, motion, atmosphere, restore, get reduced() { return cap && !prefs.keep && ORDER.indexOf(chosen) > ORDER.indexOf(cap.level) ? { ...cap, chosen } : null; }, get level() { return level; }, get scale() { return motion.matches ? 0 : ({ low:.3, balanced:.65, full:1 }[level] || 0); } };
 })();
