@@ -149,6 +149,9 @@ const protoName = sv => sv.type === 'vless'
   : (sv.quic ? 'Naive H3' : 'Naive');
 const externalReady = key => !!(AD && AD.updates && AD.updates[key] && AD.updates[key].installed);
 const xrayReady = () => !!(AD && AD.updates && AD.updates.xray && AD.updates.xray.installed);
+// Что Go сказал о сервере: "xray" — sing-box его не умеет (xHTTP, шифрование VLESS, редкий отпечаток),
+// иначе — почему он не запустится. Без состояния — по транспорту, как раньше.
+const serverNote = sv => (ST && ST.serverNotes && ST.serverNotes[sv.id]) || (sv.transport === 'xhttp' ? 'xray' : '');
 
 function patch(id, sig, build) {
   const el = document.getElementById(id);
@@ -736,6 +739,20 @@ function notice(kind, text, action) {
   return h('div', { class: 'notice ' + kind }, h('div', { class: 'grow' }, text), action);
 }
 
+// Аварийный переход: что случилось, чем проверен резерв, что будет дальше и что можно сделать.
+function failoverNotice(f) {
+  const at = f.since ? new Date(f.since * 1000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
+  const facts = [at ? `не отвечает с ${at}` : '', f.toMs ? `«${f.to}» отвечает за ${f.toMs} мс` : '', f.why ? `проверено: ${f.why}` : ''].filter(Boolean)
+    .flatMap((t, i) => i ? [' · ', h('span', null, t)] : [h('span', null, t)]);
+  const stay = f.toId && S.servers.some(x => x.id === f.toId)
+    ? h('button', { class: 'btn small', title: 'Сделать резервный сервер выбранным', onclick: async () => { if (await selectServer(f.toId)) toast(`Теперь выбран «${f.to}»`); } }, 'Остаться на нём') : null;
+  return h('div', { class: 'notice warn failover-note' }, h('div', { class: 'grow' },
+      h('b', null, `Сервер «${f.from}» не отвечает — временно работаю через «${f.to}»`),
+      h('p', { class: 'hint' }, 'Проверки связи через выбранный сервер не проходили, а интернет при этом есть. Вернусь сама, когда он ответит на две проверки подряд; выбор в настройках не менялся.'),
+      facts.length ? h('p', { class: 'hint num' }, facts) : null),
+    stay);
+}
+
 function buildNotices() {
   const out = [];
   const up = appUpdateNotice();
@@ -746,7 +763,7 @@ function buildNotices() {
     out.push(notice('warn', 'Эта сборка ядра не поддерживает Naive (так бывает на Windows 7) — будут работать серверы остальных протоколов (Reality, Hysteria2 и другие).'));
   }
   if (S.mode === 'tun' && !ST.admin && ST.os === 'windows') out.push(notice('warn', 'Для режима TUN нужны права администратора.', h('button', { class: 'btn small', onclick: elevate }, 'Перезапустить с правами')));
-  if (ST.failover) out.push(notice('warn', `Сервер «${ST.failover.from}» не отвечает — временно работаю через «${ST.failover.to}». Вернусь, когда он оживёт.`));
+  if (ST.failover) out.push(failoverNotice(ST.failover));
   for (const c of ST.conflicts || []) out.push(notice('warn', h('span', null, h('b', null, `Запущен ${c.name}. `), c.hint)));
   if (ST.needsRestart) out.push(S.autoApply
     ? notice('info', 'Настройки изменены — Naivka сейчас переподключится сама.')
@@ -2667,7 +2684,8 @@ function renderServers(force) {
       const off = noNaive && sv.type === 'naive' && (sv.uot || !externalReady('naive'));
       const d = delayFor(sv.id);
       const note = off ? 'Naive не поддерживается этим ядром'
-        : sv.type === 'mieru' && !externalReady('mieru') ? 'нужен Mieru — установите его в настройках' : sv.transport === 'xhttp' && !xr ? 'нужен Xray — установите его в «Настройках» → «О программе»' : where;
+        : sv.type === 'mieru' && !externalReady('mieru') ? 'нужен Mieru — установите его в настройках' : serverNote(sv) === 'xray' && !xr ? 'нужен Xray — установите его в «Настройках» → «О программе»'
+        : serverNote(sv) && serverNote(sv) !== 'xray' ? serverNote(sv) : where;
       const star = h('button', {
         class: 'star' + (sv.fav ? ' on' : ''), type: 'button', title: sv.fav ? 'Убрать из избранного' : 'В избранное',
         'aria-label': sv.fav ? 'Убрать из избранного' : 'В избранное', 'aria-pressed': sv.fav ? 'true' : 'false',
@@ -2798,7 +2816,7 @@ function editServer(srv) {
             inp('sni', 'SNI', { placeholder: 'как домен' }),
             sel('obfs', 'Маскировка', [['', 'нет'], ['salamander', 'salamander']]),
             inp('obfsPassword', 'Пароль маскировки'),
-            h('span'),
+            inp('ports', 'Смена портов', { placeholder: '20000-30000' }),
             num('upMbps', 'Отдача, Мбит/с', 'авто (BBR)'),
             num('downMbps', 'Загрузка, Мбит/с', 'авто (BBR)')),
           h('p', { class: 'hint' }, 'Скорость указывайте, только если знаете свой канал: завышенная хуже, чем автоматическая.'),
@@ -2860,7 +2878,8 @@ function editServer(srv) {
     } else if (d.type === 'vless' && ((d.security && d.security !== 'reality') || (d.transport && d.transport !== 'tcp'))) {
       fields.replaceChildren(
         h('div', { class: 'grid2' }, inp('name', 'Название')),
-        d.security !== 'none' && d.transport !== 'xhttp' ? fragSel() : null,
+        d.security !== 'none' ? h('div', { class: 'grid2' }, inp('fingerprint', 'Отпечаток браузера', { placeholder: 'chrome' })) : null,
+        d.security !== 'none' && serverNote(d) !== 'xray' ? fragSel() : null,
         h('p', { class: 'hint mt' }, `${protoName(d)}, ${d.host}:${d.port}. Такие серверы добавляются ссылкой vless://. Чтобы поменять параметры, удалите сервер и вставьте новую ссылку.`));
       return;
     }
@@ -4202,6 +4221,22 @@ function petGamesSettings(){
     h('p',{class:'hint'},'Короткие игры: Esc или щелчок завершает игру. Котёнок запоминает любимые места, но не требует ухода.'));
 }
 
+// Пояснение, когда регулятор сам снизил эффекты (см. experience.js).
+const FX_NAMES = { off: 'Выкл.', low: 'Минимум', balanced: 'Баланс', full: 'Полный' };
+function fxNote() {
+  const r = window.NaivkaExperience?.reduced;
+  if (!r) return h('div', { id: 'fxNote' });
+  return h('div', { id: 'fxNote', class: 'notice info' }, h('div', { class: 'grow' },
+      h('b', null, `Сейчас эффекты: «${FX_NAMES[r.level]}» вместо «${FX_NAMES[r.chosen]}»`),
+      h('p', { class: 'hint' }, `Окно рисовало около ${r.fps} кадров/с — анимация шла рывками, и Naivka её упростила.`)),
+    h('button', { class: 'btn small', onclick: () => { window.NaivkaExperience.restore(); rerenderFxNote(); } }, 'Вернуть'));
+}
+function rerenderFxNote() { document.getElementById('fxNote')?.replaceWith(fxNote()); }
+window.NaivkaExperience?.on('effects.reduced', ({ detail }) => {
+  toast(`Анимация упрощена до «${FX_NAMES[detail.level]}»: компьютер не успевал её рисовать. Вернуть — в «Настройках» → «Эффекты и звуки»`);
+  rerenderFxNote();
+});
+
 function experienceSettings() {
   S.experience ||= { effects: 'balanced', sound: 'off', volume: 20, atmosphere: 'off' };
   const choose = (key, title, values) => h('label', { class: 'field' }, h('span', null, title),
@@ -4213,6 +4248,10 @@ function experienceSettings() {
     choose('diagram', 'Схема маршрутов', [['branches','Ветви'],['orbit','Орбита'],['tree','Дерево']]),
     choose('labels', 'Подписи', [['minimal','Минимум: значки'],['full','Полностью']]),
     choose('effects', 'Интенсивность эффектов', [['off','Выкл.'],['low','Минимум'],['balanced','Баланс'],['full','Полный']]),
+    h('label', { class: 'check' },
+      h('input', { type: 'checkbox', checked: !S.experience.keepEffects, onchange: e => { S.experience.keepEffects = !e.target.checked; window.NaivkaExperience.configure(S.experience); save(); rerenderFxNote(); } }),
+      h('span', null, h('b', null, 'Снижать эффекты, если компьютер не успевает'), h('small', null, 'Naivka изредка замеряет плавность окна и при заметных рывках убирает часть анимации.'))),
+    fxNote(),
     choose('sound', 'Звуковая тема', [['off','Без звука'],['quiet','Тихий'],['digital','Цифровой'],['retro','Ретро']]),
     h('label', { class: 'field' }, h('span', null, 'Громкость'), h('input', { type:'range', min:0, max:100, value:S.experience.volume, 'aria-label':'Громкость', oninput:e=>{ S.experience.volume=Number(e.target.value); window.NaivkaExperience.configure(S.experience); save(); } })),
     choose('atmosphere', 'Атмосфера', [['off','Выключена'],['auto','По времени суток'],['morning','Утро'],['day','День'],['evening','Вечер'],['night','Ночь']]),
@@ -5269,10 +5308,10 @@ function xrayBlock(w) {
   const x = (AD && AD.updates && AD.updates.xray) || w.xray || {};
   if (!w.xhttp) return null;
   if (x.installed) {
-    return h('p', { class: 'hint mt' }, `Серверы xHTTP (${w.xhttp}) работают через Xray ${x.installed}` + (w.xray && w.xray.running ? `, сейчас через него ${count(w.xray.servers, 'сервер', 'сервера', 'серверов')}.` : '.'));
+    return h('p', { class: 'hint mt' }, `Серверы для Xray (${w.xhttp}) работают через Xray ${x.installed}` + (w.xray && w.xray.running ? `, сейчас через него ${count(w.xray.servers, 'сервер', 'сервера', 'серверов')}.` : '.'));
   }
   return h('div', { class: 'notice info' }, h('div', { class: 'grow' },
-      h('b', null, `${w.xhttp} серверов подписки — на транспорте xHTTP`),
+      h('b', null, `${w.xhttp} серверов подписки работают только через Xray`),
       h('p', { style: 'margin:4px 0 0' }, 'Для них Naivka поставит рядом ядро Xray (около 10 МБ).'),
       x.busy ? h('p', { class: 'hint num' }, `Скачиваю… ${fmtBytes(x.done)}` + (x.total > 0 ? ` из ${fmtBytes(x.total)}` : '')) : null,
       x.error ? h('p', { class: 'err-text' }, x.error) : null),

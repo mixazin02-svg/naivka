@@ -42,6 +42,7 @@ type App struct {
 	tgws         *TgWs
 	wl           *WL
 	xray         *Xray
+	own          *OwnWatch // наблюдение за своими серверами
 	naive, mieru *ExternalProxy
 	lists        *listCache
 	traffic      *trafficStore
@@ -188,6 +189,7 @@ func main() {
 	a.zapret = newZapret(a)
 	a.tgws = newTgWs(a)
 	a.wl = newWL(a)
+	a.own = newOwnWatch(a)
 	a.smart = newSmart(a)
 	a.xray = newXray(a)
 	a.naive = newExternalProxy(a, "naive", "klzgrad/naiveproxy")
@@ -263,6 +265,7 @@ func main() {
 	go a.subscriptionLoop()
 	go a.updatesLoop()
 	go a.wl.loop()
+	go a.own.loop()
 	go fixUnsafeAutostart(s.clone())
 	a.watchPower()
 	go a.startAddons()

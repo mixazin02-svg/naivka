@@ -164,7 +164,7 @@ Naivka предложит скачать новую версию вручную.
 
 | Команда | Что получится |
 |---|---|
-| `build.bat` | `Naivka.exe` для Windows 10/11, 64 бита. Нужен Go 1.24+ |
+| `build.bat` | `Naivka.exe` для Windows 10/11, 64 бита. Нужен Go 1.26+ |
 | `build.bat debug` | то же с консолью — если что-то падает на старте |
 | `build.bat win7` | `Naivka-win7.exe` и `Naivka-win7-32.exe` для Windows 7/8. Нужен Go 1.20.x, путь в переменной `GO120` |
 

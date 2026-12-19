@@ -39,11 +39,12 @@ type Server struct {
 
 	// VLESS
 	UUID        string `json:"uuid"`
-	Security    string `json:"security"`    // reality | tls | none
-	PublicKey   string `json:"publicKey"`   // Reality
-	ShortID     string `json:"shortId"`     // Reality
-	Flow        string `json:"flow"`        // xtls-rprx-vision или пусто
-	Fingerprint string `json:"fingerprint"` // chrome
+	Security    string `json:"security"`             // reality | tls | none
+	PublicKey   string `json:"publicKey"`            // Reality
+	ShortID     string `json:"shortId"`              // Reality
+	Flow        string `json:"flow"`                 // xtls-rprx-vision (-udp443) или пусто
+	Encryption  string `json:"encryption,omitempty"` // mlkem768x25519plus.… — только через Xray; пусто — none
+	Fingerprint string `json:"fingerprint"`          // chrome
 	// Fragment — маскировка начала соединения с сервером (TLS): "" — нет, record — разбить
 	// приветствие на несколько записей TLS, full — ещё и на отдельные пакеты. Помогает, когда
 	// провайдер режет соединение с сервером по имени сайта в первом пакете.
@@ -62,6 +63,7 @@ type Server struct {
 	ObfsPassword string `json:"obfsPassword,omitempty"` // пароль obfs
 	UpMbps       int    `json:"upMbps,omitempty"`       // 0 — пусть решает BBR
 	DownMbps     int    `json:"downMbps,omitempty"`
+	Ports        string `json:"ports,omitempty"` // смена портов (port hopping): 20000-30000 или 443,20000-30000
 
 	// TUIC
 	Congestion string `json:"congestion,omitempty"` // bbr | cubic | new_reno
@@ -180,6 +182,7 @@ type ExperienceSettings struct {
 	Expanded       bool     `json:"expanded"`
 	Diagram        string   `json:"diagram"`
 	Effects        string   `json:"effects"`
+	KeepEffects    bool     `json:"keepEffects,omitempty"` // не снижать эффекты, даже если компьютер не успевает
 	Sound          string   `json:"sound"`
 	Volume         int      `json:"volume"`
 	Atmosphere     string   `json:"atmosphere"`
@@ -773,6 +776,10 @@ func (s *Settings) normalize() {
 			sv.Type = "naive"
 		}
 		switch sv.Type {
+		case "hysteria2":
+			if p, err := normalizePorts(sv.Ports); err == nil {
+				sv.Ports = p
+			}
 		case "tuic":
 			sv.UUID = strings.TrimSpace(sv.UUID)
 			if sv.Congestion == "" {
@@ -784,6 +791,9 @@ func (s *Settings) normalize() {
 		case "trojan":
 			if sv.Transport == "" || sv.Transport == "raw" {
 				sv.Transport = "tcp"
+			}
+			if sv.Transport == "h2" {
+				sv.Transport = "http"
 			}
 			if sv.Security == "" {
 				sv.Security = "tls"
@@ -856,8 +866,14 @@ func (s *Settings) Validate() error {
 			return err
 		}
 		if sv.Type == "vless" {
-			if !uuidRe.MatchString(sv.UUID) {
+			if !vlessIDOK(sv.UUID) {
 				return fmt.Errorf("У сервера «%s» неверный UUID", sv.Name)
+			}
+			if !vlessFlowOK(sv.Flow) {
+				return fmt.Errorf("У сервера «%s» неизвестный flow %q", sv.Name, sv.Flow)
+			}
+			if _, err := vlessEncryption(sv.Encryption); err != nil {
+				return fmt.Errorf("У сервера «%s» %v", sv.Name, err)
 			}
 			if sv.Security == "reality" && !keyRe.MatchString(sv.PublicKey) {
 				return fmt.Errorf("У сервера «%s» неверный публичный ключ Reality", sv.Name)
@@ -1054,6 +1070,11 @@ func validateServerProto(sv Server) error {
 		if sv.UpMbps < 0 || sv.DownMbps < 0 {
 			return bad("скорость не может быть отрицательной")
 		}
+		if sv.Ports != "" {
+			if _, err := normalizePorts(sv.Ports); err != nil {
+				return bad(err.Error())
+			}
+		}
 	case "tuic":
 		if !uuidRe.MatchString(sv.UUID) {
 			return bad("неверный UUID")
@@ -1077,7 +1098,7 @@ func validateServerProto(sv Server) error {
 			return bad("Trojan работает только с TLS")
 		}
 		switch sv.Transport {
-		case "tcp", "ws", "grpc", "httpupgrade":
+		case "tcp", "ws", "grpc", "httpupgrade", "http":
 		default:
 			return bad(fmt.Sprintf("транспорт %q не поддерживается", sv.Transport))
 		}
@@ -1116,6 +1137,7 @@ func ParseShareLinks(text string) ([]Server, []string) {
 		if line == "" {
 			continue
 		}
+		line = hy2PortList(fixStrayPercent(line))
 		if strings.HasPrefix(strings.ToLower(line), "mieru://") {
 			servers, err := parseMieruFull(line)
 			if err != nil {
@@ -1212,7 +1234,7 @@ func short(s string) string {
 	return s
 }
 
-// parseVLESS: vless://UUID@host:port?security=reality|tls|none&type=tcp|ws|grpc|httpupgrade&…#Имя
+// parseVLESS: vless://UUID@host:port?security=reality|tls|none&type=tcp|ws|grpc|httpupgrade|http|xhttp&…#Имя
 func parseVLESS(u *url.URL) (Server, error) {
 	q := u.Query()
 	if u.User == nil || u.Hostname() == "" {
@@ -1242,18 +1264,27 @@ func parseVLESS(u *url.URL) (Server, error) {
 			return Server{}, fmt.Errorf("TCP с маскировкой %q не поддерживается", ht)
 		}
 	case "ws", "grpc", "httpupgrade":
+	case "http", "h2":
+		tr = "http" // HTTP/2: его умеет sing-box (в Xray этот транспорт убран)
 	case "xhttp", "splithttp":
 		tr = "xhttp" // sing-box его не умеет — такие серверы работают через Xray
 	default:
 		return Server{}, fmt.Errorf("транспорт %q не поддерживается", tr)
 	}
+	enc, err := vlessEncryption(q.Get("encryption"))
+	if err != nil {
+		return Server{}, err
+	}
 	sv := Server{
 		ID: newID(), Type: "vless", Host: u.Hostname(), Port: port,
-		UUID: u.User.Username(), Security: sec, SNI: q.Get("sni"),
+		UUID: u.User.Username(), Security: sec, SNI: q.Get("sni"), Encryption: enc,
 		PublicKey: q.Get("pbk"), ShortID: strings.ToLower(q.Get("sid")),
 		Flow: q.Get("flow"), Fingerprint: q.Get("fp"), Transport: tr,
 		Path: q.Get("path"), HostHeader: q.Get("host"), ServiceName: q.Get("serviceName"), ALPN: q.Get("alpn"),
 		Insecure: q.Get("allowInsecure") == "1" || q.Get("allowInsecure") == "true" || q.Get("insecure") == "1",
+	}
+	if sv.SNI == "" {
+		sv.SNI = q.Get("peer")
 	}
 	if tr == "xhttp" {
 		sv.XMode = q.Get("mode")
@@ -1265,7 +1296,7 @@ func parseVLESS(u *url.URL) (Server, error) {
 			sv.XExtra = ex
 		}
 	}
-	if sv.Flow != "" && sv.Flow != "xtls-rprx-vision" {
+	if !vlessFlowOK(sv.Flow) {
 		return Server{}, fmt.Errorf("flow %q не поддерживается", sv.Flow)
 	}
 	if tr != "tcp" {
@@ -1278,11 +1309,14 @@ func parseVLESS(u *url.URL) (Server, error) {
 	if sv.Name == "" {
 		sv.Name = sv.Host
 	}
-	if !uuidRe.MatchString(sv.UUID) {
+	if !vlessIDOK(sv.UUID) {
 		return Server{}, errors.New("неверный UUID")
 	}
 	if sec == "reality" && (!keyRe.MatchString(sv.PublicKey) || !shortIDRe.MatchString(sv.ShortID)) {
 		return Server{}, errors.New("неверный ключ (pbk) или short id (sid) Reality")
+	}
+	if why := serverUnusable(sv); why != "" && tr == "http" {
+		return Server{}, errors.New(why)
 	}
 	return sv, nil
 }
@@ -1299,7 +1333,7 @@ func ShareLink(sv Server) string {
 	host := net.JoinHostPort(sv.Host, strconv.Itoa(sv.Port))
 	if sv.Type == "vless" {
 		q := url.Values{}
-		q.Set("encryption", "none")
+		q.Set("encryption", orDefault(sv.Encryption, "none"))
 		set := func(k, v string) {
 			if v != "" {
 				q.Set(k, v)
@@ -1309,7 +1343,7 @@ func ShareLink(sv Server) string {
 		q.Set("security", sv.Security)
 		sni := sv.SNI
 		if sni == "" && sv.Security != "none" {
-			sni = sv.Host
+			sni = tlsServerName(sv)
 		}
 		set("sni", sni)
 		set("fp", sv.Fingerprint)

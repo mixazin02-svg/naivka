@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 )
 
@@ -169,7 +170,25 @@ func xrayStreamServer(s *Server, stream map[string]json.RawMessage) bool {
 				return false
 			}
 		}
-		if xrayNonempty(tr["maxEarlyData"]) || xrayNonempty(tr["earlyDataHeaderName"]) {
+		// Ранние данные в старом виде (v2fly): переводим в договорённость Xray — ?ed= в пути.
+		if xrayNonempty(tr["maxEarlyData"]) {
+			var ed int
+			if json.Unmarshal(tr["maxEarlyData"], &ed) != nil || ed < 0 || network != "ws" {
+				return false
+			}
+			if h := xrayText(tr, "earlyDataHeaderName"); h != "" && !strings.EqualFold(h, "Sec-WebSocket-Protocol") {
+				return false
+			}
+			if ed > 0 {
+				if _, have := wsEarlyData(s.Path); have == 0 {
+					sep := "?"
+					if strings.Contains(s.Path, "?") {
+						sep = "&"
+					}
+					s.Path = orDefault(s.Path, "/") + sep + "ed=" + strconv.Itoa(ed)
+				}
+			}
+		} else if xrayNonempty(tr["earlyDataHeaderName"]) {
 			return false
 		}
 	case "grpc":
@@ -178,7 +197,8 @@ func xrayStreamServer(s *Server, stream map[string]json.RawMessage) bool {
 			return false
 		}
 		s.ServiceName = xrayText(tr, "serviceName")
-		if xrayNonempty(tr["authority"]) || xrayNonempty(tr["multiMode"]) {
+		// multiMode — только способ упаковки на стороне клиента: сервер Xray принимает и обычный.
+		if xrayNonempty(tr["authority"]) {
 			return false
 		}
 	case "xhttp":
@@ -263,7 +283,8 @@ func parseXrayOutbound(raw json.RawMessage, name string) ([]Server, int) {
 	if node.Protocol == "vless" {
 		for _, target := range node.Settings.Vnext {
 			for _, user := range target.Users {
-				if (user.Encryption != "" && user.Encryption != "none") || (user.Flow != "" && user.Flow != "xtls-rprx-vision") {
+				enc, err := vlessEncryption(user.Encryption)
+				if err != nil || !vlessFlowOK(user.Flow) {
 					skipped++
 					continue
 				}
@@ -272,6 +293,7 @@ func parseXrayOutbound(raw json.RawMessage, name string) ([]Server, int) {
 				s.Port = target.Port
 				s.UUID = user.ID
 				s.Flow = user.Flow
+				s.Encryption = enc
 				if xrayNodeValid(&s) {
 					out = append(out, s)
 					if len(out) > 500 {

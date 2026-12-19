@@ -150,15 +150,15 @@ func (a *App) fillEnv(s *Settings, env *ConfigEnv) {
 			}
 		}
 	}
-	// серверы xHTTP (свои и из подписки) работают через Xray
+	// серверы, которые sing-box не умеет (xHTTP, шифрование VLESS, редкие отпечатки), работают через Xray
 	xs := map[string]Server{}
 	for _, sv := range s.Servers {
-		if sv.Type == "vless" && sv.Transport == "xhttp" {
+		if needsXray(sv) && serverUnusable(sv) == "" {
 			xs[serverTag(sv)] = sv
 		}
 	}
 	for _, sv := range env.WLServers {
-		if sv.Transport == "xhttp" {
+		if needsXray(sv) && serverUnusable(sv) == "" {
 			xs["w-"+sv.ID] = sv
 		}
 	}
