@@ -27,10 +27,15 @@ func (a *App) trayMenu() []menuItem {
 	switch {
 	case st.Starting:
 		items = append(items, menuItem{Text: a.tr("Подключение…"), ID: cmdToggle, Disabled: true})
-	case st.Running || st.Blocked || a.life.trying.Load() > 0:
+	case a.trayOn(s):
 		items = append(items, menuItem{Text: a.tr("Отключить"), ID: cmdToggle})
 	default:
-		items = append(items, menuItem{Text: a.tr("Подключить"), ID: cmdToggle, Disabled: len(s.Servers) == 0})
+		// «Только zapret» сервер не нужен.
+		items = append(items, menuItem{Text: a.tr("Подключить"), ID: cmdToggle, Disabled: len(s.Servers) == 0 && !s.ZapretOnly})
+	}
+	// Простой режим: выбор сервера и zapret решает Naivka — в меню только кнопка.
+	if s.Simple.Enabled {
+		return append(items, menuItem{Sep: true}, menuItem{Text: a.tr("Выход"), ID: cmdQuit})
 	}
 	if len(s.Servers) > 0 {
 		sub := []menuItem{{Text: a.tr("Автовыбор"), ID: cmdAuto, Checked: s.Selected == "auto"}, {Sep: true}}
@@ -49,6 +54,12 @@ func (a *App) trayMenu() []menuItem {
 		items = append(items, menuItem{Text: a.tr("Telegram без сервера"), ID: cmdTg, Checked: s.Telegram.Enabled && a.tgws.Running()})
 	}
 	return append(items, menuItem{Sep: true}, menuItem{Text: a.tr("Выход"), ID: cmdQuit})
+}
+
+// trayOn — подключено ли сейчас (в «Только zapret» — работает ли zapret).
+func (a *App) trayOn(s *Settings) bool {
+	st := a.core.Status()
+	return st.Running || st.Blocked || a.life.trying.Load() > 0 || (s.ZapretOnly && a.zapret.Running())
 }
 
 func (a *App) trayCommand(id int) {
@@ -74,7 +85,7 @@ func (a *App) trayCommand(id int) {
 		}
 		a.ui.Refresh()
 	case id == cmdToggle:
-		if st := a.core.Status(); st.Running || st.Blocked || st.Starting || a.life.trying.Load() > 0 {
+		if a.trayOn(a.settingsCopy()) || a.core.Status().Starting {
 			a.disconnect()
 			a.mon.Event("info", "Отключено", false)
 		} else if err := a.connect(); err != nil {

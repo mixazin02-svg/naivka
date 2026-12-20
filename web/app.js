@@ -683,7 +683,8 @@ function updateStatusNow() {
   const sp0 = lastSpeeds();
   const kb = (p === 'on' ? sp0.pd + sp0.pu : 0) / 1024;
   // Котёнок переселён на панель задач (своё окно Windows) — в меню его нет.
-  if (S.mascot === true && !(S.petTaskbar === true && window.NAIVKA_HOST)) { Pet.mount(document.querySelector('.side-foot'), { memory:S.petMemory, onMemory:value=>{S.petMemory=value;save();}, say: petSay, onPurr: () => unlockAchv('pet'), spot: S.petSpot, onMove: spot => { S.petSpot = spot || null; save(); }, exit: window.NAIVKA_HOST ? PET_EXIT : null }); Pet.update(p, kb * 1024, STATS && STATS.health); }
+  window.NaivkaSimple?.update();
+  if (S.mascot === true && !(S.petTaskbar === true && window.NAIVKA_HOST) && !window.NaivkaSimple?.active()) { Pet.mount(document.querySelector('.side-foot'), { memory:S.petMemory, onMemory:value=>{S.petMemory=value;save();}, say: petSay, onPurr: () => unlockAchv('pet'), spot: S.petSpot, onMove: spot => { S.petSpot = spot || null; save(); }, exit: window.NAIVKA_HOST ? PET_EXIT : null }); Pet.update(p, kb * 1024, STATS && STATS.health); }
   else Pet.unmount();
   checkAchv();
   document.body.style.setProperty('--energy', Math.min(1, Math.log10(kb + 1) / 3.5).toFixed(2));
@@ -4313,6 +4314,9 @@ function viewSettings() {
         action('Своя тема', 'Собственные цвета, шрифт и готовые палитры.', editCustomTheme)),
       page('Фон', wallBox()),
       page('Эффекты и звуки', experienceSettings()),
+      page('Простой режим', h('div', { class: 'settings-action' },
+        h('div', null, h('b', null, 'Простой режим'), h('p', { class: 'hint' }, 'Одна кнопка и выбор: обход блокировок, VPN или оба. Сервер, маршрут и переход на рабочий сервер Naivka выбирает сама. Ваши настройки сохранятся и вернутся, когда выйдете из простого режима.')),
+        h('button', { class: 'btn small primary', onclick: () => NaivkaSimple.enter() }, 'Включить'))),
       page('Главный экран', window.Companion && h('button',{class:'btn',onclick:Companion.preferences},'Пейзаж и нагрузка'), h('button', {class:'btn',onclick:()=>HomeLayout.edit()}, 'Настроить экран'), h('p',{class:'hint'},'Порядок, ширина и видимость карточек. Отдельные раскладки для широкого и узкого окна.')),
       page('Цвета', h('p', { class: 'hint gold-only' }, 'У этой темы свои цвета.'),
         h('p', { class: 'hint blocks-only' }, 'У этой темы свои цвета.'), accentPicker(),
@@ -4663,6 +4667,7 @@ async function boot() {
   }
   applyTheme();
   applySections();
+  window.NaivkaSimple?.apply();
   // Сервер могли сменить в мини-окне или меню трея — подтягиваем настройки, когда окно снова на экране.
   const resync = async () => {
     if (savePending || document.hidden) return;
@@ -4672,7 +4677,7 @@ async function boot() {
       // Ничего не изменилось — оставляем прежний объект: на него ссылаются кнопки открытого раздела.
       if (savePending || revision !== editRevision || JSON.stringify(fresh) === JSON.stringify(S)) return;
       S = fresh;
-      applyTheme(); applySections(); updateStatus();
+      applyTheme(); applySections(); window.NaivkaSimple?.apply(); updateStatus();
       // Раздел пересобираем с новыми настройками (экран настроек и прокрутка других разделов сохраняются),
       // иначе его кнопки меняли бы уже ненужную копию настроек.
       if (view !== 'overview' && VIEWS[view] && !drawerBody.contains(document.activeElement)) {
@@ -4688,6 +4693,11 @@ async function boot() {
   // Клавиши: 1–7 — разделы по порядку в меню, Ctrl+Enter — подключить или отключить.
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented || document.querySelector('dialog[open]')) return;
+    // Простой режим: разделов нет, Ctrl+Enter — та же большая кнопка.
+    if (window.NaivkaSimple?.active()) {
+      if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); NaivkaSimple.press(); }
+      return;
+    }
     if (e.key === 'Escape' && view !== 'overview') { e.preventDefault(); go('overview'); return; }
     const t = e.target;
     const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -4709,8 +4719,9 @@ async function boot() {
   refreshAppUpdate();
   let seen = true;
   try { seen = !!localStorage.getItem('naivka-guide'); } catch (_) { /* не показываем */ }
-  if (!seen && !S.servers.length && !zapretOnly()) setTimeout(openOnboarding, 300);
+  if (!seen && !S.servers.length && !zapretOnly() && !window.NaivkaSimple?.active()) setTimeout(openOnboarding, 300);
   autoCoreDownload();
+  window.NaivkaSimple?.resume();
 }
 
 // Без ядра Naivka не подключится — при первом запуске качаем его сразу, не отправляя человека в настройки.
@@ -4739,6 +4750,7 @@ async function refreshAddons() {
   if (badge) badge.hidden = !(newer(u.zapret) || newer(u.telegram) || newer(u.core) || newer(u.naive) || newer(u.mieru) || newer(u.xray) || (AD.zapret.degraded));
   if (view === 'bypass') renderBypass();
   if (view === 'settings') renderVersions();
+  window.NaivkaSimple?.update();
 }
 
 function verLabel(st) {
@@ -5486,7 +5498,11 @@ function openOnboarding() {
     if (n === 0) box.replaceChildren(dots(0), s('svg', { class: 'onb-logo', viewBox: '0 0 32 32', 'aria-hidden': 'true' }, s('rect', { class: 'logo-bg', width: 32, height: 32, rx: 8 }), s('path', { class: 'logo-ink', d: 'M9 23.5V9l14 14.5V12.5' }), s('circle', { class: 'logo-dot', cx: 23, cy: 9.3, r: 3 })),
       h('h2', null, 'Привет, это Naivka'),
       h('p', null, 'Открывает заблокированное через ваш сервер, а российские сайты оставляет напрямую — быстро и без лишнего трафика.'),
-      h('button', { class: 'btn primary', onclick: () => step(1) }, 'Начать'), zapretLink);
+      h('div', { class: 'onb-ways' },
+        h('button', { class: 'btn primary', onclick: () => step(1) }, 'Начать'),
+        h('button', { class: 'btn', onclick: () => { close(); NaivkaSimple.enter(); } }, 'Простой режим')),
+      h('p', { class: 'hint onb-way-hint' }, 'Простой режим — одна кнопка: обход блокировок, VPN или оба. Остальное Naivka решит сама.'),
+      zapretLink);
     if (n === 1) {
       const ta = h('textarea', { class: 'onb-paste', placeholder: 'Вставьте сюда ссылку (Ctrl+V): naive+https://…, vless://…, hysteria2://…', spellcheck: 'false' });
       const err = h('p', { class: 'err-text' });

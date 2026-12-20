@@ -343,6 +343,7 @@ type Settings struct {
 	LogLevel        string           `json:"logLevel"`
 	AutoConnect     bool             `json:"autoConnect"`
 	ExitWithWindow  bool             `json:"exitWithWindow"`
+	Simple          SimpleSettings   `json:"simple"` // простой режим: одна кнопка, см. simple_mode.go
 }
 
 func DefaultSettings() *Settings {
@@ -592,6 +593,7 @@ func (s *Settings) clone() *Settings {
 	c.Achv = cloneSettingsMap(s.Achv)
 	c.PetMemory.Events = cloneSettingsMap(s.PetMemory.Events)
 	c.PetMemory.Visits = cloneSettingsMap(s.PetMemory.Visits)
+	c.Simple.Saved = cloneSimpleSaved(s.Simple.Saved)
 	if s.Window != nil {
 		w := *s.Window
 		c.Window = &w
@@ -622,6 +624,7 @@ func (s *Settings) fingerprint() string {
 	c.Wall = WallSettings{}
 	c.Custom = CustomTheme{}
 	c.Mascot, c.PetTaskbar, c.PetHopOff, c.Achievements, c.Achv, c.PetSpot = false, false, false, false, nil, nil
+	c.Simple = SimpleSettings{} // сам простой режим на ядро не влияет — только настройки, которые он выставил
 	// Порядок и «избранное» на ядро не влияют: автовыбор всё равно берёт самый быстрый.
 	for i := range c.Servers {
 		c.Servers[i].SubscriptionID = ""
@@ -645,6 +648,7 @@ func (s *Settings) fingerprint() string {
 
 func (s *Settings) normalize() {
 	d := DefaultSettings()
+	defer s.normalizeSimple()
 	s.PetMemory.normalize()
 	s.Layout.normalize()
 	s.Experience.normalize()

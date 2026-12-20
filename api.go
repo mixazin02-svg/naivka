@@ -596,6 +596,7 @@ func (a *App) apiSaveSettings(r *http.Request) (any, error) {
 	}
 	a.mu.Lock()
 	mergeSubscriptionSettings(ns, a.settings)
+	simpleTransition(a.settings, ns)
 	a.mu.Unlock()
 	ns.normalize()
 	if err := ns.Validate(); err != nil {
