@@ -157,9 +157,11 @@ const server = http.createServer(async (req, res) => {
     assert.ok(await fits(), 'окно zapret шире экрана');
     await q.selectOption('dialog[open] select', 'general (ALT)');
     await q.locator('dialog[open] .check', { hasText: 'Режим для игр' }).click();
+    await q.locator('dialog[open] .check', { hasText: 'Подстраховка сервером' }).click();
     await q.waitForTimeout(300);
     assert.equal(settings.zapret.strategy, 'general (ALT)');
     assert.equal(settings.zapret.gameFilter, 'all');
+    assert.equal(settings.zapret.fallback, false, 'подстраховку можно выключить');
     await q.locator('dialog[open] button', { hasText: 'Готово' }).click();
     await q.waitForFunction(() => /general \(ALT\)/.test(document.querySelector('#simpleInfo').textContent));
 
@@ -185,9 +187,20 @@ const server = http.createServer(async (req, res) => {
     assert.ok(calls.some(([u, b]) => u === '/api/elevate' && b.connect === true), 'нет перезапуска с правами');
     assert.ok(!calls.some(([u]) => u === '/api/connect'), 'без прав не подключаемся');
     state.admin = true;
+
+    // zapret не справляется и сайты ушли на сервер — их можно вернуть одной кнопкой.
+    await q.evaluate(() => { S.zapret.fallback = true; });
+    state.running = true; Object.assign(addons.zapret, { running: true, degraded: true }); calls.length = 0;
+    await q.evaluate(async () => { await refreshState(); await refreshAddons(); });
+    const back = q.locator('#simpleInfo button', { hasText: 'Вернуть на zapret' });
+    await back.waitFor();
+    await back.click();
+    await q.waitForTimeout(300);
+    assert.ok(calls.some(([u]) => u === '/api/zapret/restore'), 'нет запроса «вернуть на zapret»');
+    Object.assign(addons.zapret, { running: false, degraded: false }); state.running = false;
     assert.deepEqual(qErrors, []);
     await q.close();
-    console.log('Simple mode: hidden full UI, three uses, power, reconnect on switch, trouble steps, exit/enter, narrow window, no server, server pick, zapret setup, settings, elevation: OK');
+    console.log('Simple mode: hidden full UI, three uses, power, reconnect on switch, trouble steps, exit/enter, narrow window, no server, server pick, zapret setup, settings, elevation, return to zapret: OK');
   } finally {
     await browser.close();
     server.close();

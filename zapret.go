@@ -1019,14 +1019,76 @@ func zapretFailLine(l string) bool {
 	return false
 }
 
+// zapretFailHostRe — куда шло оборвавшееся соединение: домен или IP из строки журнала ядра.
+var zapretFailHostRe = regexp.MustCompile(`open connection to (\S+?):\d+ using outbound/selector\[` + regexp.QuoteMeta(tagZapretOut) + `\]`)
+
+func zapretFailHost(l string) string {
+	if m := zapretFailHostRe.FindStringSubmatch(l); m != nil {
+		return strings.Trim(m[1], "[]")
+	}
+	return "?"
+}
+
+// topFailHosts — до n адресов, где обрывов больше всего: «host (k)».
+func topFailHosts(hits []zapretFail, n int) []string {
+	count := map[string]int{}
+	for _, h := range hits {
+		count[h.host]++
+	}
+	hosts := make([]string, 0, len(count))
+	for h := range count {
+		hosts = append(hosts, h)
+	}
+	sort.Slice(hosts, func(i, j int) bool {
+		if count[hosts[i]] != count[hosts[j]] {
+			return count[hosts[i]] > count[hosts[j]]
+		}
+		return hosts[i] < hosts[j]
+	})
+	if len(hosts) > n {
+		hosts = hosts[:n]
+	}
+	for i, h := range hosts {
+		hosts[i] = fmt.Sprintf("%s (%d)", h, count[h])
+	}
+	return hosts
+}
+
+type zapretFail struct {
+	at   time.Time
+	host string
+}
+
+// mainTargetsOpen — YouTube, Discord и свои сайты «Через zapret» открываются напрямую. Не открылся
+// какой-то с первого раза — проверяем его ещё раз через 5 секунд: одна случайная неудача не в счёт.
+func (z *Zapret) mainTargetsOpen() bool {
+	ts := z.targets()
+	ok, _, sites := z.probeTargets(ts, 8*time.Second)
+	if ok == len(ts) {
+		return true
+	}
+	var again []target
+	for i, r := range sites {
+		if !r.OK {
+			again = append(again, ts[i])
+		}
+	}
+	time.Sleep(5 * time.Second)
+	ok, _, _ = z.probeTargets(again, 8*time.Second)
+	return ok == len(again)
+}
+
 // failWatch: проверка zapret раз в 3 минуты смотрит только YouTube и Discord, а остальные сайты
 // из его списков могут не открываться. Поэтому смотрим и в журнал ядра: если за 3 минуты
-// соединения с сайтами zapret напрямую оборвались много раз, пускаем их через сервер и не
-// возвращаемся как минимум полчаса.
+// соединения с сайтами zapret напрямую оборвались много раз, проверяем YouTube, Discord и свои
+// сайты «Через zapret». Не открываются — пускаем сайты zapret через сервер и не возвращаемся
+// как минимум полчаса. Открываются — маршрут не трогаем: обрывы дают отдельные сайты из списков
+// (заблокированные по IP или нерабочие), и переводить из-за них YouTube на сервер незачем.
 func (z *Zapret) failWatch() {
 	const window, limit = 3 * time.Minute, 8
 	var seq int64
-	var fails []time.Time
+	var fails []zapretFail
+	var noted time.Time
 	for {
 		time.Sleep(20 * time.Second)
 		lines := z.a.core.logs.After(seq)
@@ -1047,30 +1109,58 @@ func (z *Zapret) failWatch() {
 		now := time.Now()
 		for _, l := range lines {
 			if zapretFailLine(l.Text) {
-				fails = append(fails, now)
+				fails = append(fails, zapretFail{now, zapretFailHost(l.Text)})
 			}
 		}
 		keep := fails[:0]
-		for _, t := range fails {
-			if now.Sub(t) < window {
-				keep = append(keep, t)
+		for _, f := range fails {
+			if now.Sub(f.at) < window {
+				keep = append(keep, f)
 			}
 		}
 		fails = keep
 		if len(fails) < limit {
 			continue
 		}
-		n := len(fails)
+		n, hosts := len(fails), strings.Join(topFailHosts(fails, 3), ", ")
 		fails = nil
 		if !z.a.internetUp() {
 			continue // пропал сам интернет — zapret тут ни при чём
 		}
+		if z.mainTargetsOpen() {
+			z.a.core.logs.Add(fmt.Sprintf("[naivka] обрывы у сайтов zapret (%d за 3 минуты: %s), но YouTube и Discord открываются — маршрут не меняю", n, hosts))
+			if now.Sub(noted) > 30*time.Minute {
+				noted = now
+				z.a.mon.Event("info", "Часть сайтов из списков zapret не открывается напрямую: "+hosts+". YouTube и Discord через zapret работают — их маршрут не меняю", false)
+			}
+			continue
+		}
 		z.pmu.Lock()
-		z.holdUntil = now.Add(30 * time.Minute)
+		busy, degraded = z.pick.Active || z.trial.Active, z.degraded
+		if !busy && !degraded {
+			z.holdUntil = time.Now().Add(30 * time.Minute)
+		}
 		z.pmu.Unlock()
+		if busy || degraded {
+			continue // за время проверки начался подбор или zapret уже признан не справляющимся
+		}
 		z.setDegraded(true)
-		z.a.mon.Event("warn", fmt.Sprintf("zapret не справляется с частью своих сайтов (%d обрывов за 3 минуты) — пока они идут через сервер. Попробуйте подобрать стратегию заново", n), true)
+		z.a.mon.Event("warn", fmt.Sprintf("zapret не справляется: %d обрывов за 3 минуты (%s), YouTube или Discord не открываются — пока сайты zapret идут через сервер. Попробуйте подобрать стратегию заново", n, hosts), true)
 	}
+}
+
+// Restore — человек сам вернул сайты zapret напрямую: снимаем «не справляется» и паузу.
+// Если zapret правда не справляется, проверка раз в 3 минуты снова это заметит.
+func (z *Zapret) Restore() {
+	z.pmu.Lock()
+	z.fails, z.holdUntil = 0, time.Time{}
+	degraded := z.degraded
+	z.pmu.Unlock()
+	if !degraded {
+		return
+	}
+	z.setDegraded(false)
+	z.a.mon.Event("ok", "Сайты zapret снова идут напрямую", false)
 }
 
 func (z *Zapret) setDegraded(v bool) {

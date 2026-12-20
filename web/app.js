@@ -4815,7 +4815,8 @@ function zapretCard(z) {
   const status = !installed ? null
     : z.pick.active ? h('div', { class: 'addon-status' }, h('span', { class: 'k warn' }), 'Подбираю стратегию…')
     : z.trial.active ? h('div', { class: 'addon-status' }, h('span', { class: 'k warn' }), 'Идёт ручная проверка — выбранная стратегия не меняется, пока вы не нажмёте «Работает».')
-    : z.running && z.degraded ? h('div', { class: 'addon-status' }, h('span', { class: 'k warn' }), 'Работает, но YouTube и Discord не открываются — подберите стратегию заново.' + (zs.fallback ? ' Пока они идут через сервер.' : ''))
+    : z.running && z.degraded ? h('div', { class: 'addon-status' }, h('span', { class: 'k warn' }), 'Работает, но YouTube и Discord не открываются — подберите стратегию заново.' + (zs.fallback ? ' Пока они идут через сервер.' : ''),
+        zs.fallback ? h('button', { class: 'btn small', title: 'Снова пустить сайты zapret напрямую. Если zapret правда не справляется, Naivka заметит это за несколько минут', onclick: () => act('/api/zapret/restore', 'Сайты zapret снова идут напрямую') }, 'Вернуть на zapret') : null)
     : z.running ? h('div', { class: 'addon-status' }, h('span', { class: 'k on' }), `Работает: «${z.strategy}», ${fmtDur(Date.now() / 1000 - z.since)}. В списках ${count(z.domains, 'домен', 'домена', 'доменов')}.`)
     : z.lastError ? h('div', { class: 'addon-status' }, h('span', { class: 'k err' }), z.lastError)
     : h('div', { class: 'addon-status' }, h('span', { class: 'k' }), 'Выключен.');
