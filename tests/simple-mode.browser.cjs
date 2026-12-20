@@ -82,7 +82,9 @@ const server = http.createServer(async (req, res) => {
       calls.length = 0;
       await p.click('#simpleUses button[data-v="vpn"]');
       await p.waitForFunction(() => document.querySelector('#simpleUses button[data-v="vpn"]').getAttribute('aria-pressed') === 'true' && document.querySelector('#simpleTitle').textContent === 'Работает');
-      assert.deepEqual(calls.map(([u]) => u).filter(u => u !== '/api/uilog'), ['/api/disconnect', '/api/settings', '/api/connect']);
+      // Фоновые запросы окна (журнал, логотип) могут вклиниться — проверяем только порядок самих действий.
+      const flow = new Set(['/api/disconnect', '/api/settings', '/api/connect']);
+      assert.deepEqual(calls.map(([u]) => u).filter(u => flow.has(u)), ['/api/disconnect', '/api/settings', '/api/connect']);
       assert.equal(settings.simple.use, 'vpn');
 
       // «Не работает?» — понятные шаги, без настроек.
