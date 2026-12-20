@@ -580,6 +580,22 @@ func sudoFailed(lines []string) bool {
 }
 
 // addInstalledServers добавляет серверы; повторная установка на тот же адрес и порт заменяет прежние.
+// sameInstalledServer — это тот же сервер, что поставлен раньше? Тот же адрес и порт или,
+// если порт сменился (Reality с 8443 переехал на 443), те же ключи входа: их установщик сохраняет.
+func sameInstalledServer(old, sv Server) bool {
+	if old.Type != sv.Type || old.Host != sv.Host {
+		return false
+	}
+	if old.Port == sv.Port {
+		return true
+	}
+	switch sv.Type {
+	case "vless", "vmess":
+		return sv.UUID != "" && old.UUID == sv.UUID
+	}
+	return sv.Password != "" && old.Password == sv.Password && old.Username == sv.Username
+}
+
 func (a *App) addInstalledServers(servers []Server) ([]string, error) {
 	a.selectionMu.Lock()
 	defer a.selectionMu.Unlock()
@@ -589,7 +605,7 @@ func (a *App) addInstalledServers(servers []Server) ([]string, error) {
 	for _, sv := range servers {
 		replaced := false
 		for i, old := range ns.Servers {
-			if old.Type == sv.Type && old.Host == sv.Host && old.Port == sv.Port {
+			if sameInstalledServer(old, sv) {
 				sv.ID = old.ID
 				ns.Servers[i] = sv
 				replaced = true
