@@ -96,6 +96,33 @@ func TestAddInstalledServersReplaces(t *testing.T) {
 	}
 }
 
+// Переустановка перенесла Reality с 8443 на 443: это тот же сервер (те же ключи), а не новый.
+func TestAddInstalledServersFollowsPortMove(t *testing.T) {
+	a := &App{dir: t.TempDir(), settings: DefaultSettings()}
+	link := func(port, uuid string) []Server {
+		sv, _ := ParseShareLinks("vless://" + uuid + "@203.0.113.10:" + port + "?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.example.com&fp=chrome&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sid=0123456789abcdef&type=tcp#R")
+		return sv
+	}
+	if _, err := a.addInstalledServers(link("8443", "11111111-1111-4111-8111-111111111111")); err != nil {
+		t.Fatal(err)
+	}
+	id := a.settings.Servers[0].ID
+	a.settings.Selected = id
+	if _, err := a.addInstalledServers(link("443", "11111111-1111-4111-8111-111111111111")); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.settings.Servers) != 1 || a.settings.Servers[0].ID != id || a.settings.Servers[0].Port != 443 || a.settings.Selected != id {
+		t.Fatalf("сервер не заменён: %+v", a.settings.Servers)
+	}
+	// Другие ключи на другом порту того же адреса — другой сервер, его не трогаем.
+	if _, err := a.addInstalledServers(link("2053", "22222222-2222-4222-8222-222222222222")); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.settings.Servers) != 2 {
+		t.Fatalf("другой сервер заменил прежний: %+v", a.settings.Servers)
+	}
+}
+
 // Скрипт для сервера встроен в Naivka и проходит проверку синтаксиса bash.
 func TestInstallScriptEmbedded(t *testing.T) {
 	for name, sc := range map[string]string{"install-server.sh": installScript, "install-panel.sh": panelScript, "friends.sh": friendsScript} {
