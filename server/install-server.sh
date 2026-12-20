@@ -8,6 +8,8 @@
 # С NaiveProxy оба протокола делят порт 443: его слушает Reality, а всех, кто не знает ключа
 # Reality (клиентов Naive, браузеры, сканеры), пересылает в Caddy с вашим сайтом-заглушкой и
 # сертификатом Let's Encrypt — Caddy слушает только 127.0.0.1:7443. Посторонний видит обычный сайт.
+# Установки прежних версий держали Reality на 8443: при повторном запуске он переезжает на 443, а 8443
+# остаётся открытым и пересылает туда же — уже выданные ссылки (телефон, друзья) продолжают работать.
 #
 # Обычно скрипт запускает Naivka по SSH: «Серверы» → «Свой сервер». Можно и вручную, от root:
 #   SERVER_ADDR=1.2.3.4 REALITY_SNI=www.example.com bash install-server.sh
@@ -82,6 +84,7 @@ if [[ "${1:-}" == "--remove" ]]; then
   fi
   if command -v ufw >/dev/null; then
     [[ -n "${REALITY_PORT:-}" ]] && ufw delete allow "${REALITY_PORT}/tcp" >/dev/null 2>&1 || true
+    [[ -n "${LEGACY_REALITY_PORT:-}" ]] && ufw delete allow "${LEGACY_REALITY_PORT}/tcp" >/dev/null 2>&1 || true
     [[ -n "${HY2_PORT:-}" ]] && ufw delete allow "${HY2_PORT}/udp" >/dev/null 2>&1 || true
   fi
   rm -rf "$DROPIN_DIR" "$SYSCTL_FILE"
@@ -220,6 +223,8 @@ flock -n 8 || die "Установка для этого сервера уже в
 begin_transaction
 
 # Повторный запуск: те же ключи и порты.
+OLD_REALITY_PORT=""
+LEGACY_REALITY_PORT="" # прежний порт Reality: остаётся открытым и пересылает на новый
 if [[ -r "$STATE_FILE" ]]; then
   WANT_DOMAIN="$DOMAIN"
   # shellcheck disable=SC1090
@@ -231,6 +236,7 @@ if [[ -r "$STATE_FILE" ]]; then
   [[ "$HY2" == 1 && -z "${HY2_PASS:-}" ]] && HY2_PORT=auto
   # С NaiveProxy Reality встаёт на 443 перед Caddy. Прежние установки держали его на 8443:
   # на нестандартном порту часть провайдеров душит соединения — переезжаем, если порт не задан явно.
+  # Старый порт при этом не закрываем: ссылки на него уже стоят на телефонах и у друзей.
   OLD_REALITY_PORT="${REALITY_PORT:-}"
   [[ "$NAIVE" == 1 && "$WANT_REALITY_PORT" == auto ]] && REALITY_PORT=auto
 fi
@@ -248,6 +254,13 @@ pick_port() { # pick_port tcp|udp значение
   die "Не нашлось свободного порта $proto (443, 8443, 2053, 2083) — укажите свой."
 }
 REALITY_PORT="$(pick_port tcp "$REALITY_PORT")"
+# Reality переехал — прежний порт остаётся и пересылает соединения на новый (те же ключи и друзья).
+if [[ -n "$OLD_REALITY_PORT" && "$OLD_REALITY_PORT" != "$REALITY_PORT" ]]; then LEGACY_REALITY_PORT="$OLD_REALITY_PORT"; fi
+if [[ "$LEGACY_REALITY_PORT" == "$REALITY_PORT" || "$LEGACY_REALITY_PORT" == 80 || "$LEGACY_REALITY_PORT" == 443 ]]; then LEGACY_REALITY_PORT=""; fi
+if [[ -n "$LEGACY_REALITY_PORT" ]] && tcp_busy "$LEGACY_REALITY_PORT"; then
+  warn "Прежний порт Reality ${LEGACY_REALITY_PORT}/tcp занят другой программой — старые ссылки на него работать не будут."
+  LEGACY_REALITY_PORT=""
+fi
 [[ "$HY2" == 1 ]] && HY2_PORT="$(pick_port udp "$HY2_PORT")"
 if tcp_busy "$REALITY_PORT"; then die "Порт ${REALITY_PORT}/tcp занят другой программой."; fi
 if [[ "$HY2" == 1 ]] && udp_busy "$HY2_PORT"; then die "Порт ${HY2_PORT}/udp занят другой программой."; fi
@@ -262,6 +275,7 @@ if [[ "$NAIVE" == 1 ]]; then
   fi
 fi
 log "Reality: порт ${REALITY_PORT}/tcp, маскировка под ${REALITY_SNI}"
+[[ -n "$LEGACY_REALITY_PORT" ]] && log "Прежний порт Reality ${LEGACY_REALITY_PORT}/tcp остаётся: старые ссылки работают как раньше."
 [[ "$HY2" == 1 ]] && log "Hysteria2: порт ${HY2_PORT}/udp"
 if [[ "$NAIVE" == 1 && "$CADDY_PORT" != 443 ]]; then
   log "NaiveProxy: ${DOMAIN}:443/tcp — через Reality (Caddy за ним на 127.0.0.1:${CADDY_PORT})"
@@ -571,6 +585,7 @@ PRIVATE_KEY=$PRIVATE_KEY
 PUBLIC_KEY=$PUBLIC_KEY
 SHORT_ID=$SHORT_ID
 REALITY_PORT=$REALITY_PORT
+LEGACY_REALITY_PORT=$LEGACY_REALITY_PORT
 HY2_PASS=${HY2_PASS:-}
 OBFS_PASS=${OBFS_PASS:-}
 HY2_PORT=${HY2_PORT:-}
@@ -613,6 +628,15 @@ fi
 # Сервер не пускает к адресам своей сети (защита от доступа к соседям по хостингу).
 PRIVATE_RULE=',{ "ip_is_private": true, "action": "reject" }'
 [[ "$TEST" == 1 ]] && PRIVATE_RULE=""
+# Прежний порт Reality: соединения как есть уходят на новый порт этого же сервера — ключи, друзья
+# и их сроки остаются в одном месте. Правило стоит до запрета внутренних адресов.
+LEGACY_INBOUND=""
+LEGACY_RULE=""
+if [[ -n "$LEGACY_REALITY_PORT" ]]; then
+  LEGACY_INBOUND=",{ \"type\": \"direct\", \"tag\": \"naivka-reality-old\", \"listen\": \"::\", \"listen_port\": ${LEGACY_REALITY_PORT}, \"network\": \"tcp\",
+      \"override_address\": \"127.0.0.1\", \"override_port\": ${REALITY_PORT} }"
+  LEGACY_RULE=',{ "inbound": [ "naivka-reality-old" ], "action": "route", "outbound": "direct" }'
+fi
 NEW_CONFIG="$(mktemp)"
 cat > "$NEW_CONFIG" <<EOF
 {
@@ -636,11 +660,13 @@ cat > "$NEW_CONFIG" <<EOF
       }
     }
     ${HY2_INBOUND}
+    ${LEGACY_INBOUND}
   ],
   "outbounds": [ { "type": "direct", "tag": "direct" } ],
   "route": {
     "rules": [
       { "action": "resolve" }
+      ${LEGACY_RULE}
       ${PRIVATE_RULE}
     ],
     "final": "direct"
@@ -700,10 +726,7 @@ EOF
     ufw allow "${REALITY_PORT}/tcp" >/dev/null
     [[ "$HY2" == 1 ]] && ufw allow "${HY2_PORT}/udp" >/dev/null
     if [[ "$NAIVE" == 1 ]]; then ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; fi
-    # Reality переехал (8443 → 443) — прежний порт больше не нужен.
-    if [[ -n "${OLD_REALITY_PORT:-}" && "$OLD_REALITY_PORT" != "$REALITY_PORT" && "$OLD_REALITY_PORT" != 443 && "$OLD_REALITY_PORT" != 80 ]]; then
-      ufw delete allow "${OLD_REALITY_PORT}/tcp" >/dev/null 2>&1 || true
-    fi
+    [[ -n "$LEGACY_REALITY_PORT" ]] && ufw allow "${LEGACY_REALITY_PORT}/tcp" >/dev/null
     log "ufw: открыты порты."
   else
     warn "ufw не включён. Если у хостера есть файрвол в панели — откройте там ${REALITY_PORT}/tcp$([[ "$HY2" == 1 ]] && echo " и ${HY2_PORT}/udp")."
@@ -747,6 +770,11 @@ EOF
 selftest Reality "{ \"type\": \"vless\", \"server\": \"127.0.0.1\", \"server_port\": ${REALITY_PORT}, \"uuid\": \"${UUID}\", \"flow\": \"xtls-rprx-vision\",
   \"tls\": { \"enabled\": true, \"server_name\": \"${REALITY_SNI}\", \"utls\": { \"enabled\": true, \"fingerprint\": \"chrome\" },
   \"reality\": { \"enabled\": true, \"public_key\": \"${PUBLIC_KEY}\", \"short_id\": \"${SHORT_ID}\" } } }"
+if [[ -n "$LEGACY_REALITY_PORT" ]]; then
+  selftest "Reality (прежний порт ${LEGACY_REALITY_PORT})" "{ \"type\": \"vless\", \"server\": \"127.0.0.1\", \"server_port\": ${LEGACY_REALITY_PORT}, \"uuid\": \"${UUID}\", \"flow\": \"xtls-rprx-vision\",
+  \"tls\": { \"enabled\": true, \"server_name\": \"${REALITY_SNI}\", \"utls\": { \"enabled\": true, \"fingerprint\": \"chrome\" },
+  \"reality\": { \"enabled\": true, \"public_key\": \"${PUBLIC_KEY}\", \"short_id\": \"${SHORT_ID}\" } } }"
+fi
 if [[ "$HY2" == 1 ]]; then
   selftest Hysteria2 "{ \"type\": \"hysteria2\", \"server\": \"127.0.0.1\", \"server_port\": ${HY2_PORT}, \"password\": \"${HY2_PASS}\",
     \"obfs\": { \"type\": \"salamander\", \"password\": \"${OBFS_PASS}\" },
