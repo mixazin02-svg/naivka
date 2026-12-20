@@ -842,16 +842,18 @@ function needElevation() {
 
 // elevateFor включает функцию, которой нужны права: настройка сохраняется, Naivka перезапускается
 // с правами (Windows спросит разрешение) и сама подключается снова, если была подключена.
-async function elevateFor(what) {
+// connect — подключиться после перезапуска, даже если сейчас не подключено (кнопка простого режима).
+async function elevateFor(what, connect) {
   toast(what === 'zapret' ? 'Windows спросит разрешение: zapret нужны права администратора' : 'Windows спросит разрешение');
-  await elevate();
+  await elevate(connect === true);
   // Отказ в окне Windows: функция остаётся включённой и заработает при следующем запуске с правами.
 }
 
-async function elevate() {
+// elevate бывает обработчиком кнопки: тогда аргумент — событие, а не «подключиться».
+async function elevate(connect) {
   if (!await saveNow()) return;
   elevating = true;
-  try { await api('/api/elevate', {}); }
+  try { await api('/api/elevate', connect === true ? { connect: true } : {}); }
   catch (e) { elevating = false; toast(e.message, true); }
 }
 
@@ -4315,7 +4317,7 @@ function viewSettings() {
       page('Фон', wallBox()),
       page('Эффекты и звуки', experienceSettings()),
       page('Простой режим', h('div', { class: 'settings-action' },
-        h('div', null, h('b', null, 'Простой режим'), h('p', { class: 'hint' }, 'Одна кнопка и выбор: обход блокировок, VPN или оба. Сервер, маршрут и переход на рабочий сервер Naivka выбирает сама. Ваши настройки сохранятся и вернутся, когда выйдете из простого режима.')),
+        h('div', null, h('b', null, 'Простой режим'), h('p', { class: 'hint' }, 'Одна кнопка и выбор: обход блокировок, VPN или оба. Маршрут и переход на рабочий сервер Naivka выбирает сама, сервер можно выбрать или оставить автовыбор. Ваши настройки сохранятся и вернутся, когда выйдете из простого режима.')),
         h('button', { class: 'btn small primary', onclick: () => NaivkaSimple.enter() }, 'Включить'))),
       page('Главный экран', window.Companion && h('button',{class:'btn',onclick:Companion.preferences},'Пейзаж и нагрузка'), h('button', {class:'btn',onclick:()=>HomeLayout.edit()}, 'Настроить экран'), h('p',{class:'hint'},'Порядок, ширина и видимость карточек. Отдельные раскладки для широкого и узкого окна.')),
       page('Цвета', h('p', { class: 'hint gold-only' }, 'У этой темы свои цвета.'),

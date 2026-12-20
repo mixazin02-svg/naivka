@@ -28,9 +28,10 @@ const server = http.createServer(async (req, res) => {
     const body = raw ? JSON.parse(raw) : {};
     if (req.method === 'POST') calls.push([url.pathname, body]);
     if (url.pathname === '/api/settings' && req.method === 'POST') settings = body;
+    if (url.pathname === '/api/select') settings.selected = body.id;
     if (url.pathname === '/api/connect') state.running = true;
     if (url.pathname === '/api/disconnect') state.running = false;
-    const result = { '/api/settings': settings, '/api/state': state, '/api/addons': addons, '/api/proxies': { running: state.running, selected: 'auto', autoNow: 's-a1', delays: { 's-a1': 42 } } }[url.pathname] || {};
+    const result = { '/api/settings': settings, '/api/state': state, '/api/addons': addons, '/api/proxies': { running: state.running, selected: settings.selected === 'auto' ? 'auto' : 's-' + settings.selected, autoNow: 's-a1', delays: { 's-a1': 42, 's-b2': 95 } } }[url.pathname] || {};
     res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(result)); return;
   }
   const file = path.resolve(root, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
@@ -127,7 +128,66 @@ const server = http.createServer(async (req, res) => {
     assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.className), 'simple-paste');
     assert.deepEqual(errors, []);
     await p.close();
-    console.log('Simple mode: hidden full UI, three uses, power, reconnect on switch, trouble steps, exit/enter, narrow window, no server: OK');
+    // Выбор сервера, способ обхода zapret и короткие настройки — в узком окне.
+    settings = { ...JSON.parse(JSON.stringify(base)), autoConnect: true, killSwitch: false,
+      servers: [...base.servers, { id: 'b2', name: 'Германия', type: 'naive', host: 'de.example.invalid', port: 443, username: 'u', password: 'p' }],
+      zapret: { enabled: true, strategy: 'general', gameFilter: 'off', ipset: 'none' } };
+    state.running = false; calls.length = 0;
+    addons.zapret.strategies = ['general', 'general (ALT)']; addons.zapret.strategy = 'general';
+    const q = await browser.newPage({ viewport: { width: 420, height: 640 } });
+    q.setDefaultTimeout(10000);
+    const qErrors = []; q.on('pageerror', e => qErrors.push(e.stack));
+    await q.goto(origin);
+    await q.waitForSelector('#simple:not([hidden]) #simplePower');
+    const posted = () => calls.filter(([u]) => u === '/api/settings').map(([, b]) => b);
+    const fits = () => q.evaluate(() => { const d = document.querySelector('dialog[open]'); return d.scrollWidth <= d.clientWidth + 1; });
+
+    await q.locator('.simple-pick', { hasText: 'Сервер выберется сам' }).click();
+    await q.waitForSelector('dialog[open] .simple-servers');
+    assert.deepEqual(await q.locator('dialog[open] .simple-srv b').allTextContents(), ['Автоматически', 'Нидерланды', 'Германия']);
+    assert.equal(await q.locator('dialog[open] .simple-srv[aria-checked="true"] b').textContent(), 'Автоматически');
+    assert.ok(await fits(), 'окно выбора сервера шире экрана');
+    await q.locator('dialog[open] .simple-srv', { hasText: 'Германия' }).click();
+    await q.waitForSelector('dialog[open]', { state: 'detached' });
+    assert.ok(calls.some(([u, b]) => u === '/api/select' && b.id === 'b2'));
+    await q.waitForFunction(() => /Германия/.test(document.querySelector('#simpleInfo').textContent));
+
+    await q.locator('.simple-pick', { hasText: 'Способ обхода:' }).click();
+    await q.waitForSelector('dialog[open] select');
+    assert.ok(await fits(), 'окно zapret шире экрана');
+    await q.selectOption('dialog[open] select', 'general (ALT)');
+    await q.locator('dialog[open] .check', { hasText: 'Режим для игр' }).click();
+    await q.waitForTimeout(300);
+    assert.equal(settings.zapret.strategy, 'general (ALT)');
+    assert.equal(settings.zapret.gameFilter, 'all');
+    await q.locator('dialog[open] button', { hasText: 'Готово' }).click();
+    await q.waitForFunction(() => /general \(ALT\)/.test(document.querySelector('#simpleInfo').textContent));
+
+    await q.click('#simpleSettings');
+    await q.waitForSelector('dialog[open] .simple-set-row');
+    assert.ok(await fits(), 'настройки шире экрана');
+    await q.locator('dialog[open] .check', { hasText: 'Включаться при запуске Naivka' }).click();
+    await q.locator('dialog[open] .seg button', { hasText: 'Светлая' }).click();
+    await q.locator('dialog[open] .check', { hasText: 'VPN для всех программ' }).click();
+    await q.waitForTimeout(600);
+    assert.equal(settings.autoConnect, false);
+    assert.equal(settings.theme, 'atlas');
+    assert.equal(settings.mode, 'tun');
+    assert.equal(settings.simple.enabled, true, 'настройки не выводят из простого режима');
+    assert.ok(posted().length > 0);
+    await q.locator('dialog[open] button', { hasText: 'Готово' }).click();
+
+    // Без прав администратора кнопка перезапускает Naivka с правами и просит сразу подключиться.
+    state.admin = false; calls.length = 0;
+    await q.evaluate(() => refreshState());
+    await q.click('#simplePower');
+    await q.waitForTimeout(400);
+    assert.ok(calls.some(([u, b]) => u === '/api/elevate' && b.connect === true), 'нет перезапуска с правами');
+    assert.ok(!calls.some(([u]) => u === '/api/connect'), 'без прав не подключаемся');
+    state.admin = true;
+    assert.deepEqual(qErrors, []);
+    await q.close();
+    console.log('Simple mode: hidden full UI, three uses, power, reconnect on switch, trouble steps, exit/enter, narrow window, no server, server pick, zapret setup, settings, elevation: OK');
   } finally {
     await browser.close();
     server.close();
