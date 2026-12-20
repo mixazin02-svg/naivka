@@ -409,6 +409,7 @@ func (a *App) routes() http.Handler {
 		return nil, a.zapret.Pick(req.Full)
 	})
 	api("POST", "/api/zapret/pick/cancel", func(*http.Request) (any, error) { a.zapret.CancelPick(); return nil, nil })
+	api("POST", "/api/zapret/restore", func(*http.Request) (any, error) { a.zapret.Restore(); return nil, nil })
 	api("POST", "/api/zapret/trial/start", func(r *http.Request) (any, error) {
 		var req struct {
 			Strategy string `json:"strategy"`
@@ -650,6 +651,11 @@ func (a *App) apiSaveSettings(r *http.Request) (any, error) {
 	a.core.SetKeepProxyOnCrash(ns.KillSwitch) // применяется сразу, без переподключения
 	go func() {
 		a.applyAddons(prev, ns)
+		// «Подстраховка сервером» выключена, пока сайты zapret шли через сервер, — вернуть напрямую
+		// (и наоборот: включили, когда zapret уже не справляется, — увести через сервер).
+		if prev.Zapret.Fallback != ns.Zapret.Fallback {
+			a.applyZapretRoute()
+		}
 		// zapret и tg-ws-proxy меняют маршруты ядра: применяем сразу, без кнопки «Переподключить».
 		if a.core.Running() && addonsNeedRestart(prev, ns) {
 			a.restartCore()

@@ -364,6 +364,26 @@ func TestZapretFailLine(t *testing.T) {
 	}
 }
 
+// Из строки журнала берётся адрес, куда шло соединение: по нему видно, какие сайты обрываются.
+func TestZapretFailHosts(t *testing.T) {
+	lines := []string{
+		"ERROR [1] connection: open connection to 95.217.169.233:443 using outbound/selector[zapret-out]: dial tcp 95.217.169.233:443: i/o timeout",
+		"ERROR [2] connection: open connection to dead.example.com:443 using outbound/selector[zapret-out]: read: connection reset by peer",
+		"ERROR [3] connection: open connection to dead.example.com:443 using outbound/selector[zapret-out]: dial tcp: i/o timeout",
+		"ERROR [4] connection: open connection to [2a00::1]:443 using outbound/selector[zapret-out]: dial tcp: i/o timeout",
+	}
+	var hits []zapretFail
+	for _, l := range lines {
+		hits = append(hits, zapretFail{time.Now(), zapretFailHost(l)})
+	}
+	if got := strings.Join(topFailHosts(hits, 2), ", "); got != "dead.example.com (2), 2a00::1 (1)" {
+		t.Fatalf("адреса обрывов: %q", got)
+	}
+	if zapretFailHost("INFO outbound/selector[zapret-out]: connected") != "?" {
+		t.Fatal("строка без адреса")
+	}
+}
+
 // tg-ws-proxy, пока Naivka подключена, по умолчанию идёт через сервер.
 func TestTgWsViaServer(t *testing.T) {
 	s := DefaultSettings()
