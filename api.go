@@ -444,13 +444,23 @@ func (a *App) routes() http.Handler {
 		return nil, openURL(u)
 	})
 	api("POST", "/api/core/download", func(*http.Request) (any, error) { return nil, a.core.StartDownload() })
-	api("POST", "/api/elevate", func(*http.Request) (any, error) {
+	api("POST", "/api/elevate", func(r *http.Request) (any, error) {
+		// connect — подключиться после перезапуска, даже если сейчас не подключено (кнопка
+		// простого режима: права нужны, чтобы включить, а автоподключение могли выключить).
+		var req struct {
+			Connect bool `json:"connect"`
+		}
+		if r.ContentLength != 0 {
+			if err := decode(r, &req); err != nil {
+				return nil, err
+			}
+		}
 		if isAdmin() {
 			return nil, errors.New("Naivka уже запущена с правами администратора")
 		}
 		wasRunning := a.core.Running()
 		a.pause()
-		if err := relaunchElevated(true, wasRunning); err != nil {
+		if err := relaunchElevated(true, wasRunning || req.Connect); err != nil {
 			if wasRunning {
 				go a.connect()
 			}

@@ -1,9 +1,10 @@
 package main
 
 // Простой режим: одна кнопка и выбор «Обход блокировок / VPN / Оба». Новой сетевой логики нет —
-// выбор включает то, что уже есть: «Только zapret», zapret вместе с сервером, автовыбор сервера и
-// переход на рабочий. Перед включением запоминаются прежние значения этих настроек, при выходе
-// в обычный режим они возвращаются.
+// выбор включает то, что уже есть: «Только zapret», zapret вместе с сервером и переход на рабочий
+// сервер. Перед включением запоминаются прежние значения этих настроек, при выходе в обычный режим
+// они возвращаются. Сервер (или автовыбор) и автоподключение человек выбирает сам и в простом режиме:
+// его выбор при выходе остаётся.
 
 const (
 	simpleZapret = "zapret" // только zapret, без сервера
@@ -19,9 +20,11 @@ type SimpleSettings struct {
 
 // SimpleSaved — то, что простой режим меняет сам.
 type SimpleSaved struct {
-	ZapretOnly  bool   `json:"zapretOnly"`
-	Zapret      bool   `json:"zapret"`
-	Failover    bool   `json:"failover"`
+	ZapretOnly bool `json:"zapretOnly"`
+	Zapret     bool `json:"zapret"`
+	Failover   bool `json:"failover"`
+	// Selected — выбор сервера до 2.45.0: тогда простой режим всегда ставил автовыбор. Теперь
+	// выбор не трогается, и поле пустое; старый снимок возвращает выбор, если остался автовыбор.
 	Selected    string `json:"selected"`
 	AutoConnect bool   `json:"autoConnect"`
 	Routing     string `json:"routing"`
@@ -29,7 +32,7 @@ type SimpleSaved struct {
 
 func simpleSnapshot(s *Settings) *SimpleSaved {
 	return &SimpleSaved{ZapretOnly: s.ZapretOnly, Zapret: s.Zapret.Enabled, Failover: s.Failover,
-		Selected: s.Selected, AutoConnect: s.AutoConnect, Routing: s.Routing}
+		AutoConnect: s.AutoConnect, Routing: s.Routing}
 }
 
 // simpleTransition переносит запомненные настройки из прежних (prev) в новые (ns): при входе в
@@ -38,13 +41,17 @@ func simpleTransition(prev, ns *Settings) {
 	switch {
 	case ns.Simple.Enabled && !prev.Simple.Enabled:
 		ns.Simple.Saved = simpleSnapshot(prev)
+		ns.AutoConnect = true // по умолчанию; выключить можно в настройках простого режима
 	case ns.Simple.Enabled:
 		ns.Simple.Saved = cloneSimpleSaved(prev.Simple.Saved)
 	case prev.Simple.Enabled && prev.Simple.Saved != nil:
 		v := prev.Simple.Saved
-		ns.ZapretOnly, ns.Zapret.Enabled, ns.Failover, ns.AutoConnect, ns.Routing = v.ZapretOnly, v.Zapret, v.Failover, v.AutoConnect, v.Routing
-		ns.Selected = "auto"
-		if v.Selected == "wl" || serverExists(ns, v.Selected) {
+		ns.ZapretOnly, ns.Zapret.Enabled, ns.Failover, ns.Routing = v.ZapretOnly, v.Zapret, v.Failover, v.Routing
+		// Автоподключение простой режим включает сам; выключил человек — так и остаётся.
+		if prev.AutoConnect {
+			ns.AutoConnect = v.AutoConnect
+		}
+		if v.Selected != "" && ns.Selected == "auto" && (v.Selected == "wl" || serverExists(ns, v.Selected)) {
 			ns.Selected = v.Selected
 		}
 		ns.Simple.Saved = nil
@@ -91,10 +98,7 @@ func (s *Settings) normalizeSimple() {
 	case simpleBoth:
 		s.Zapret.Enabled = true
 	} // «Только zapret»: Zapret.Enabled — это и есть «включено/выключено», его меняет кнопка
-	if s.Selected != "wl" {
-		s.Selected = "auto"
-	}
+	// Выбор сервера не трогаем: его проверяет общий normalize (удалённый сервер — автовыбор).
 	s.Failover = true
-	s.AutoConnect = true
 	s.Routing = "ru-direct"
 }
