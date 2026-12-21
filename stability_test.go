@@ -203,7 +203,8 @@ func TestZapretRouteConfig(t *testing.T) {
 	s.Routing = "ru-direct"
 	s.Rules = []Rule{{Kind: "domain", Value: "rutracker.org", Action: "zapret"}}
 	s.normalize()
-	find := func(cfg map[string]any) (sel map[string]any, routeOut, dnsSrv, ruleOut string) {
+	domains := []string{"youtube.com", "discord.com"}
+	find := func(cfg map[string]any) (sel, selYT map[string]any, routeOut, dnsSrv, ruleOut, discordOut string) {
 		b, _ := json.Marshal(cfg)
 		var c struct {
 			Outbounds []map[string]any `json:"outbounds"`
@@ -219,6 +220,9 @@ func TestZapretRouteConfig(t *testing.T) {
 			if o["tag"] == tagZapretOut {
 				sel = o
 			}
+			if o["tag"] == tagZapretYT {
+				selYT = o
+			}
 		}
 		has := func(r map[string]any, d string) bool {
 			l, _ := r["domain_suffix"].([]any)
@@ -233,6 +237,9 @@ func TestZapretRouteConfig(t *testing.T) {
 			if has(r, "youtube.com") && routeOut == "" {
 				routeOut, _ = r["outbound"].(string)
 			}
+			if has(r, "discord.com") && discordOut == "" {
+				discordOut, _ = r["outbound"].(string)
+			}
 			if has(r, "rutracker.org") && ruleOut == "" {
 				ruleOut, _ = r["outbound"].(string)
 			}
@@ -244,25 +251,32 @@ func TestZapretRouteConfig(t *testing.T) {
 		}
 		return
 	}
-	cfg, err := BuildConfig(s, ConfigEnv{APIPort: 1, Secret: "x", CachePath: "c", ZapretActive: true, ZapretRoute: true, ZapretDomains: []string{"youtube.com"}})
+	cfg, err := BuildConfig(s, ConfigEnv{APIPort: 1, Secret: "x", CachePath: "c", ZapretActive: true, ZapretRoute: true, ZapretDomains: domains})
 	if err != nil {
 		t.Fatal(err)
 	}
-	sel, route, dns, rule := find(cfg)
-	if sel == nil || sel["default"] != tagDirect || sel["interrupt_exist_connections"] != true {
+	sel, selYT, route, dns, rule, discord := find(cfg)
+	if selYT == nil || selYT["default"] != tagDirect || sel == nil || sel["default"] != tagDirect || sel["interrupt_exist_connections"] != true {
 		t.Fatalf("нет переключателя zapret-out или он не напрямую: %v", sel)
 	}
-	if route != tagZapretOut || rule != tagZapretOut {
-		t.Fatalf("сайты zapret должны идти через zapret-out: %q %q", route, rule)
+	if route != tagZapretYT || rule != tagZapretOut || discord != tagZapretOut {
+		t.Fatalf("YouTube — через zapret-yt, остальные — через zapret-out: %q %q %q", route, rule, discord)
 	}
 	if dns != tagDNSDirect {
 		t.Fatalf("DNS сайтов zapret, пока он справляется, — напрямую, а не %q", dns)
 	}
 
-	cfg, _ = BuildConfig(s, ConfigEnv{APIPort: 1, Secret: "x", CachePath: "c", ZapretRoute: true, ZapretDomains: []string{"youtube.com"}})
-	sel, route, dns, _ = find(cfg)
-	if sel == nil || sel["default"] != tagProxy || route != tagZapretOut || dns != tagDNSRemote {
+	cfg, _ = BuildConfig(s, ConfigEnv{APIPort: 1, Secret: "x", CachePath: "c", ZapretRoute: true, ZapretDomains: domains})
+	sel, selYT, route, dns, _, _ = find(cfg)
+	if sel == nil || sel["default"] != tagProxy || selYT["default"] != tagProxy || route != tagZapretYT || dns != tagDNSRemote {
 		t.Fatalf("zapret не работает — по умолчанию через сервер: %v %q %q", sel, route, dns)
+	}
+
+	// Не открывается только Discord — YouTube остаётся на zapret.
+	cfg, _ = BuildConfig(s, ConfigEnv{APIPort: 1, Secret: "x", CachePath: "c", ZapretActive: true, ZapretRoute: true, ZapretDomains: domains, ZapretBad: map[string]bool{zapretRest: true}})
+	sel, selYT, _, dns, _, _ = find(cfg)
+	if sel["default"] != tagProxy || selYT["default"] != tagDirect || dns != tagDNSDirect {
+		t.Fatalf("сбой Discord увёл YouTube: %v %v %q", sel, selYT, dns)
 	}
 }
 
@@ -340,47 +354,6 @@ func TestClassifyResolvers(t *testing.T) {
 	// Без подключения DNS провайдера — это ожидаемо, но всё равно помечается (тот же AS).
 	if _, leak := classifyResolvers(entries, me, false); !leak {
 		t.Fatal("тот же AS — утечка и без подключения")
-	}
-}
-
-func TestZapretFailLine(t *testing.T) {
-	ok := []string{
-		"ERROR [1] connection: open connection to 95.217.169.233:443 using outbound/selector[zapret-out]: dial tcp 95.217.169.233:443: i/o timeout",
-		"ERROR [2] connection: open connection to x:443 using outbound/selector[zapret-out]: read: An existing connection was forcibly closed by the remote host.",
-	}
-	bad := []string{
-		"ERROR [3] connection: open connection to 149.154.167.220:443 using outbound/direct[direct]: dial tcp: i/o timeout",
-		"INFO [4] outbound/selector[zapret-out]: connected",
-	}
-	for _, l := range ok {
-		if !zapretFailLine(l) {
-			t.Error("должна считаться:", l)
-		}
-	}
-	for _, l := range bad {
-		if zapretFailLine(l) {
-			t.Error("не должна считаться:", l)
-		}
-	}
-}
-
-// Из строки журнала берётся адрес, куда шло соединение: по нему видно, какие сайты обрываются.
-func TestZapretFailHosts(t *testing.T) {
-	lines := []string{
-		"ERROR [1] connection: open connection to 95.217.169.233:443 using outbound/selector[zapret-out]: dial tcp 95.217.169.233:443: i/o timeout",
-		"ERROR [2] connection: open connection to dead.example.com:443 using outbound/selector[zapret-out]: read: connection reset by peer",
-		"ERROR [3] connection: open connection to dead.example.com:443 using outbound/selector[zapret-out]: dial tcp: i/o timeout",
-		"ERROR [4] connection: open connection to [2a00::1]:443 using outbound/selector[zapret-out]: dial tcp: i/o timeout",
-	}
-	var hits []zapretFail
-	for _, l := range lines {
-		hits = append(hits, zapretFail{time.Now(), zapretFailHost(l)})
-	}
-	if got := strings.Join(topFailHosts(hits, 2), ", "); got != "dead.example.com (2), 2a00::1 (1)" {
-		t.Fatalf("адреса обрывов: %q", got)
-	}
-	if zapretFailHost("INFO outbound/selector[zapret-out]: connected") != "?" {
-		t.Fatal("строка без адреса")
 	}
 }
 
@@ -636,8 +609,9 @@ func TestYouTubeDNS(t *testing.T) {
 	b, _ := json.Marshal(cfg["dns"])
 	js := string(b)
 	iYT := strings.Index(js, `"server":"`+tagDNSYouTube+`"`)
-	iZap := strings.Index(js, `"domain_suffix":["youtube.com","googlevideo.com","discord.com"]`)
-	if iYT < 0 || iZap < 0 || iYT > iZap || !strings.Contains(js, `"tag":"dns-youtube"`) {
+	iZap := strings.Index(js, `"domain_suffix":["youtube.com","googlevideo.com"]`)
+	iRest := strings.Index(js, `"domain_suffix":["discord.com"]`)
+	if iYT < 0 || iZap < 0 || iRest < 0 || iYT > iZap || !strings.Contains(js, `"tag":"dns-youtube"`) {
 		t.Fatalf("DNS YouTube: правило %d, zapret %d: %s", iYT, iZap, js)
 	}
 	if bin := os.Getenv("SINGBOX"); bin != "" {

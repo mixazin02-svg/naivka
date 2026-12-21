@@ -4805,6 +4805,13 @@ function renderVersions() {
   if (AD) patch('versionsBox', JSON.stringify([AD.updates, ST?.admin, ST?.running, ST?.starting, checkingComponents, [...pendingComponents]]), () => [versionsCard(AD.updates)]);
 }
 
+// С чем именно не справляется zapret: YouTube и Discord проверяются и уходят на сервер по отдельности.
+function zapretTrouble(z) {
+  if (z.degradedYt && !z.degradedDc) return 'YouTube не открывается через zapret, Discord работает.';
+  if (z.degradedDc && !z.degradedYt) return 'Discord не открывается через zapret, YouTube работает.';
+  return 'YouTube и Discord не открываются через zapret.';
+}
+
 function zapretCard(z) {
   const zs = S.zapret;
   if (ST && ST.legacy) {
@@ -4815,7 +4822,7 @@ function zapretCard(z) {
   const status = !installed ? null
     : z.pick.active ? h('div', { class: 'addon-status' }, h('span', { class: 'k warn' }), 'Подбираю стратегию…')
     : z.trial.active ? h('div', { class: 'addon-status' }, h('span', { class: 'k warn' }), 'Идёт ручная проверка — выбранная стратегия не меняется, пока вы не нажмёте «Работает».')
-    : z.running && z.degraded ? h('div', { class: 'addon-status' }, h('span', { class: 'k warn' }), 'Работает, но YouTube и Discord не открываются — подберите стратегию заново.' + (zs.fallback ? ' Пока они идут через сервер.' : ''),
+    : z.running && z.degraded ? h('div', { class: 'addon-status' }, h('span', { class: 'k warn' }), zapretTrouble(z), ' Подберите стратегию заново.' + (zs.fallback ? ' Пока через сервер.' : ''),
         zs.fallback ? h('button', { class: 'btn small', title: 'Снова пустить сайты zapret напрямую. Если zapret правда не справляется, Naivka заметит это за несколько минут', onclick: () => act('/api/zapret/restore', 'Сайты zapret снова идут напрямую') }, 'Вернуть на zapret') : null)
     : z.running ? h('div', { class: 'addon-status' }, h('span', { class: 'k on' }), `Работает: «${z.strategy}», ${fmtDur(Date.now() / 1000 - z.since)}. В списках ${count(z.domains, 'домен', 'домена', 'доменов')}.`)
     : z.lastError ? h('div', { class: 'addon-status' }, h('span', { class: 'k err' }), z.lastError)
@@ -4857,7 +4864,7 @@ function zapretCard(z) {
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: zs.routeDirect, onchange: e => { S.zapret.routeDirect = e.target.checked; save(0); } }),
         h('span', null, h('b', null, 'Сайты из списков zapret — напрямую'), h('small', null, 'YouTube, Discord и другие — мимо сервера.'))),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: zs.fallback, onchange: e => { S.zapret.fallback = e.target.checked; save(0); } }),
-        h('span', null, h('b', null, 'Подстраховка сервером'), h('small', null, 'Если zapret перестанет справляться, эти сайты временно пойдут через сервер.'))),
+        h('span', null, h('b', null, 'Подстраховка сервером'), h('small', null, 'Перестанет открываться YouTube — через сервер временно пойдёт только он, Discord — только он и остальные сайты из списков.'))),
       h('div', { class: 'row mt' }, h('span', { class: 'hint', style: 'min-width:120px' }, 'Режим для игр'),
         segmented([['off', 'Выключен'], ['all', 'TCP и UDP'], ['tcp', 'TCP'], ['udp', 'UDP']], () => S.zapret.gameFilter, v => { S.zapret.gameFilter = v; save(0); }, 'Режим для игр')),
       h('p', { class: 'hint' }, 'Античиты иногда ругаются — включайте, только если нужно.'),

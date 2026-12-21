@@ -244,7 +244,7 @@ const NaivkaSimple = (() => {
         canPick ? null : h('span', { class: 'hint' }, 'Нужны права администратора: включите обход кнопкой, Windows спросит разрешение.')),
       toggle(zs.gameFilter && zs.gameFilter !== 'off', 'Режим для игр', 'Обход и для игр. Античиты иногда ругаются — включайте, только если нужно.', v => { S.zapret.gameFilter = v ? 'all' : 'off'; }),
       toggle(zs.ipset === 'loaded', 'Расширенный список адресов', 'Список IP от Flowseal. Помогает, если сайт из списков всё равно не открывается.', v => { S.zapret.ipset = v ? 'loaded' : 'none'; }),
-      needsServer(use()) && toggle(zs.fallback !== false, 'Подстраховка сервером', 'Если zapret перестанет справляться с YouTube и Discord, они временно пойдут через сервер. Выключите, если хотите, чтобы они всегда шли только через zapret.', v => { S.zapret.fallback = v; }),
+      needsServer(use()) && toggle(zs.fallback !== false, 'Подстраховка сервером', 'Перестанет открываться YouTube или Discord — через сервер временно пойдёт только то, что не открывается. Выключите, если хотите, чтобы они всегда шли только через zapret.', v => { S.zapret.fallback = v; }),
       h('div', { class: 'row end mt' },
         z.latest && z.installed && z.installed !== z.latest ? h('button', { class: 'btn', disabled: !!z.busy, onclick: () => { dlg.close(); installZapret(); } }, `Обновить до ${z.latest}`) : null,
         h('button', { class: 'btn primary', onclick: () => dlg.close() }, 'Готово')));
@@ -302,7 +302,7 @@ const NaivkaSimple = (() => {
     if (z.pick && z.pick.active) return h('p', { class: 'simple-line' }, 'Подбираю способ обхода…');
     if (z.running && z.degraded) {
       const via = S.zapret.fallback !== false && phase() === 'on';
-      return h('div', { class: 'simple-line warn' }, h('span', null, via ? 'zapret не справляется — YouTube и Discord пока идут через сервер' : 'YouTube и Discord не открываются'),
+      return h('div', { class: 'simple-line warn' }, h('span', null, zapretTrouble(z), via ? ' Пока через сервер.' : ''),
         via ? h('button', { class: 'btn small', onclick: () => api('/api/zapret/restore', {}).then(() => { toast('Сайты zapret снова идут напрямую'); refreshAddons(); }).catch(e => toast(e.message.split('\n')[0], true)) }, 'Вернуть на zapret') : null,
         h('button', { class: 'btn small', onclick: () => api('/api/zapret/pick', { full: false }).then(refreshAddons).catch(e => toast(e.message.split('\n')[0], true)) }, 'Подобрать обход'));
     }
@@ -349,7 +349,7 @@ const NaivkaSimple = (() => {
     autoApply();
     const z = zapretInfo();
     const next = JSON.stringify([p, u, switching, S.servers.length, S.selected, S.zapret.strategy, ST.failover || null, PX && PX.autoNow, PX && PX.selected,
-      PX && PX.delays && PX.delays[PX.selected === 'auto' ? PX.autoNow : PX.selected], z && [z.installed, z.busy, z.running, z.degraded, z.strategy, z.pick && z.pick.active], S.zapret.fallback]);
+      PX && PX.delays && PX.delays[PX.selected === 'auto' ? PX.autoNow : PX.selected], z && [z.installed, z.busy, z.running, z.degradedYt, z.degradedDc, z.strategy, z.pick && z.pick.active], S.zapret.fallback]);
     if (next === sig) return;
     const focused = box.querySelector('.simple-paste') === document.activeElement;
     sig = next;

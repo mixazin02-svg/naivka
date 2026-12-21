@@ -190,14 +190,15 @@ const server = http.createServer(async (req, res) => {
 
     // zapret не справляется и сайты ушли на сервер — их можно вернуть одной кнопкой.
     await q.evaluate(() => { S.zapret.fallback = true; });
-    state.running = true; Object.assign(addons.zapret, { running: true, degraded: true }); calls.length = 0;
+    state.running = true; Object.assign(addons.zapret, { running: true, degraded: true, degradedDc: true }); calls.length = 0;
     await q.evaluate(async () => { await refreshState(); await refreshAddons(); });
     const back = q.locator('#simpleInfo button', { hasText: 'Вернуть на zapret' });
     await back.waitFor();
+    assert.match(await q.locator('#simpleInfo').innerText(), /Discord не открывается через zapret, YouTube работает\. Пока через сервер/, 'не сказано, что именно ушло на сервер');
     await back.click();
     await q.waitForTimeout(300);
     assert.ok(calls.some(([u]) => u === '/api/zapret/restore'), 'нет запроса «вернуть на zapret»');
-    Object.assign(addons.zapret, { running: false, degraded: false }); state.running = false;
+    Object.assign(addons.zapret, { running: false, degraded: false, degradedDc: false }); state.running = false;
     assert.deepEqual(qErrors, []);
     await q.close();
     console.log('Simple mode: hidden full UI, three uses, power, reconnect on switch, trouble steps, exit/enter, narrow window, no server, server pick, zapret setup, settings, elevation, return to zapret: OK');

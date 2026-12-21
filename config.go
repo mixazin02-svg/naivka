@@ -21,6 +21,7 @@ const (
 	// если zapret не справляется. Переключается на ходу, без перезапуска ядра, и рвёт только
 	// соединения с этими сайтами — соединения через сервер не трогает.
 	tagZapretOut = "zapret-out"
+	tagZapretYT  = "zapret-yt" // то же для YouTube: сбой Discord или мёртвый сайт из списков его не уводит
 )
 
 // zapretDNS — через какой DNS узнавать адреса сайтов zapret: напрямую, пока zapret справляется.
@@ -32,8 +33,11 @@ const (
 // youtubeDomains — сайты YouTube, чьи адреса узнаём у DNS Google (ConfigEnv.YouTubeDNS).
 var youtubeDomains = []any{"googlevideo.com", "youtube.com", "ytimg.com", "youtu.be", "ggpht.com", "youtube-nocookie.com", "youtubei.googleapis.com"}
 
-func zapretDNS(env ConfigEnv) string {
-	if env.ZapretActive {
+// youtubeKeywords — по этим частям имени узнаём YouTube (isYouTubeDomain).
+var youtubeKeywords = []any{"youtube", "googlevideo.com", "ytimg.", "youtu.be", "ggpht.com", "yt3.googleusercontent.com", "yt-video-upload.", "jnn-pa.googleapis.com"}
+
+func zapretDNS(env ConfigEnv, group string) string {
+	if env.ZapretActive && !env.ZapretBad[group] {
 		return tagDNSDirect
 	}
 	return tagDNSRemote
@@ -81,8 +85,10 @@ type ConfigEnv struct {
 	// ZapretActive — zapret запущен и справляется: правила «через zapret» идут напрямую
 	// (обход DPI делает zapret), иначе — через сервер.
 	ZapretActive bool
-	// ZapretRoute — сайты zapret идут через переключатель zapret-out (zapret включён).
+	// ZapretRoute — сайты zapret идут через переключатели zapret-out и zapret-yt (zapret включён).
 	ZapretRoute bool
+	// ZapretBad — с какими группами сайтов zapret не справляется (zapretYouTube, zapretRest): они через сервер.
+	ZapretBad map[string]bool
 	// ZapretDomains — домены из списков zapret, которые пускаем напрямую.
 	ZapretDomains []string
 	// TgWsProxy — tg-ws-proxy включён: его соединения всегда напрямую.
@@ -275,12 +281,10 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 		"default": selected, "interrupt_exist_connections": true})
 	zapretRoute := env.ZapretRoute
 	if zapretRoute {
-		def := tagProxy
-		if env.ZapretActive {
-			def = tagDirect
+		for _, g := range zapretGroups {
+			outbounds = append(outbounds, M{"type": "selector", "tag": zapretSelector(g), "outbounds": []any{tagDirect, tagProxy},
+				"default": zapretRouteTarget(env.ZapretActive && !env.ZapretBad[g]), "interrupt_exist_connections": true})
 		}
-		outbounds = append(outbounds, M{"type": "selector", "tag": tagZapretOut, "outbounds": []any{tagDirect, tagProxy},
-			"default": def, "interrupt_exist_connections": true})
 	}
 
 	// UDP (голос Discord, игры): Naive его не передаёт, VLESS, Hysteria2, TUIC, Trojan и Shadowsocks — да.
@@ -436,7 +440,7 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 			case "direct":
 				m["server"] = tagDNSDirect
 			case "zapret":
-				m["server"] = zapretDNS(env)
+				m["server"] = zapretDNS(env, zapretRest)
 			default:
 				m["server"] = tagDNSRemote
 			}
@@ -445,6 +449,15 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 		if env.UserRulesDir != "" {
 			// Списки в файлах: правила ссылаются на них, даже пустые, — меняются без перезапуска ядра.
 			dTag, oTag := userRuleTag(action, true), userRuleTag(action, false)
+			if action == "zapret" && zapretRoute {
+				// YouTube из своих правил «Через zapret» — через свой переключатель.
+				yt := func() M {
+					return M{"type": "logical", "mode": "and", "rules": []any{M{"domain_keyword": youtubeKeywords}, M{"rule_set": []any{dTag}}}}
+				}
+				r, d := yt(), yt()
+				r["outbound"], d["server"] = tagZapretYT, zapretDNS(env, zapretYouTube)
+				rules, dnsRules = append(rules, r), append(dnsRules, d)
+			}
 			rules = append(rules, target(M{"rule_set": []any{oTag}}), target(M{"rule_set": []any{dTag}}))
 			dnsRules = append(dnsRules, dnsTarget(M{"rule_set": []any{dTag}}))
 			for _, tag := range []string{dTag, oTag} {
@@ -454,6 +467,13 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 		}
 		if len(procs) > 0 {
 			rules = append(rules, target(M{"process_name": strs(procs)}))
+		}
+		if action == "zapret" && zapretRoute {
+			var yt []string
+			if yt, domains = splitYouTube(domains); len(yt) > 0 {
+				rules = append(rules, M{"domain_suffix": strs(yt), "outbound": tagZapretYT})
+				dnsRules = append(dnsRules, M{"domain_suffix": strs(yt), "server": zapretDNS(env, zapretYouTube)})
+			}
 		}
 		if len(domains) > 0 {
 			rules = append(rules, target(M{"domain_suffix": strs(domains)}))
@@ -514,17 +534,27 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 		dnsRules = append([]any{M{"rule_set": rs("ads"), "action": "reject"}}, dnsRules...)
 	}
 	if len(env.ZapretDomains) > 0 && (zapretRoute || env.ZapretActive) {
-		out := tagDirect
-		if zapretRoute {
-			out = tagZapretOut
+		yt, rest := splitYouTube(env.ZapretDomains)
+		for _, part := range []struct {
+			group   string
+			domains []string
+		}{{zapretYouTube, yt}, {zapretRest, rest}} {
+			if len(part.domains) == 0 {
+				continue
+			}
+			out := tagDirect
+			if zapretRoute {
+				out = zapretSelector(part.group)
+			}
+			rules = append(rules, M{"domain_suffix": strs(part.domains), "outbound": out})
+			// Адреса этих сайтов узнаём там же, откуда к ним пойдём: иначе DNS через сервер
+			// отдаёт зарубежный узел (YouTube, Discord), и напрямую до него далеко и медленно.
+			dns := zapretDNS(env, part.group)
+			if part.group == zapretYouTube && env.YouTubeDNS && dns == tagDNSDirect {
+				dnsRules = append(dnsRules, M{"domain_suffix": youtubeDomains, "server": tagDNSYouTube})
+			}
+			dnsRules = append(dnsRules, M{"domain_suffix": strs(part.domains), "server": dns})
 		}
-		rules = append(rules, M{"domain_suffix": strs(env.ZapretDomains), "outbound": out})
-		// Адреса этих сайтов узнаём там же, откуда к ним пойдём: иначе DNS через сервер
-		// отдаёт зарубежный узел (YouTube, Discord), и напрямую до него далеко и медленно.
-		if env.YouTubeDNS && zapretDNS(env) == tagDNSDirect {
-			dnsRules = append(dnsRules, M{"domain_suffix": youtubeDomains, "server": tagDNSYouTube})
-		}
-		dnsRules = append(dnsRules, M{"domain_suffix": strs(env.ZapretDomains), "server": zapretDNS(env)})
 	}
 
 	if t := strings.TrimSpace(s.ExtraRules); t != "" {
