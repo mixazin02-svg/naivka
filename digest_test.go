@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -47,7 +48,11 @@ func TestVerifyAsset(t *testing.T) {
 		t.Error("файл без хеша принят")
 	}
 	status = 403 // лимит запросов к API
-	if err := verifyAsset("SagerNet/sing-box", "v1.14.3", "core.zip", file); err == nil {
-		t.Error("файл принят без доступа к API")
+	if err := verifyAsset("SagerNet/sing-box", "v1.14.3", "core.zip", file); !errors.Is(err, errGitHubLimit) {
+		t.Errorf("файл принят без доступа к API или причина не названа: %v", err)
+	}
+	status = 502
+	if err := verifyAsset("SagerNet/sing-box", "v1.14.3", "core.zip", file); err == nil || errors.Is(err, errGitHubLimit) {
+		t.Errorf("сбой API: %v", err)
 	}
 }

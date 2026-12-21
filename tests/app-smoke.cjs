@@ -45,8 +45,17 @@ const running = name => win && spawnSync('tasklist', ['/FI', `IMAGENAME eq ${nam
 const reg = (key, name) => spawnSync('reg', ['query', key, ...(name ? ['/v', name] : ['/ve'])]).stdout.toString();
 const proxyOn = () => /ProxyEnable\s+REG_DWORD\s+0x1/.test(reg('HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings', 'ProxyEnable'));
 const step = async (name, fn) => { const t = Date.now(); await fn(); console.log(`  ✓ ${name} (${((Date.now() - t) / 1000).toFixed(1)} с)`); };
-// Чужая сторона (GitHub ограничил запросы с адреса сборки) — не поломка Naivka; всё остальное — поломка.
-const theirs = e => /403|429|rate limit/i.test(e || '');
+// Адрес машин GitHub Actions общий, и лимит запросов к API на нём часто исчерпан. Тогда берём те же файлы,
+// заранее скачанные и сверенные по SHA-256 (ci.yml), и проверяем остальное. Любая другая ошибка — поломка.
+const limited = e => /ограничил число запросов/.test(e || '');
+const programs = path.join(process.env.ProgramFiles || home, 'Naivka'); // с правами администратора компоненты лежат там
+function prepared(name, to, version) {
+  const from = process.env[name];
+  assert.ok(from && fs.existsSync(from), `лимит GitHub, а готовых файлов нет: ${name}`);
+  console.log('    лимит GitHub — беру заранее сверенные файлы');
+  fs.cpSync(from, to, { recursive: true });
+  if (version) fs.writeFileSync(path.join(path.dirname(to), 'version.txt'), version);
+}
 
 const LINK = 'trojan://smoke-secret-password@127.0.0.1:9?security=tls&sni=smoke.example#Smoke';
 
@@ -110,13 +119,12 @@ async function main() {
   });
 
   if (full) {
-    let core = true;
     await step('ядро: скачать, включить, вернуть системный прокси', async () => {
       if (!(await api('/api/state')).core.present) {
         await api('/api/core/download', {});
         const st = await until('ядро', 150000, async () => { const s = await api('/api/state'); return !s.download.active && (s.core.present || s.download.error) && s; });
-        if (!st.core.present && theirs(st.download.error)) { core = false; console.log('    пропущено — GitHub: ' + st.download.error); return; }
-        assert.ok(st.core.present, st.download.error);
+        if (limited(st.download.error)) prepared('NAIVKA_SMOKE_CORE', path.join(programs, 'core'));
+        else assert.ok(st.core.present, st.download.error);
       }
       assert.equal(proxyOn(), false);
       await api('/api/connect', {});
@@ -132,8 +140,8 @@ async function main() {
       assert.equal((await api('/api/state')).admin, true, 'нужны права администратора');
       await api('/api/zapret/install', {});
       const z = await until('zapret', 120000, async () => { const v = (await api('/api/addons')).zapret; return !v.busy && (v.installed || v.error) && v; });
-      if (!z.installed && theirs(z.error)) { console.log('    пропущено — GitHub: ' + z.error); return; }
-      assert.ok(z.installed, z.error);
+      if (!z.installed && limited(z.error)) prepared('NAIVKA_SMOKE_ZAPRET', path.join(programs, 'zapret', '2.0.0'), '2.0.0');
+      else assert.ok(z.installed, z.error);
       await save({ simple: { enabled: true, use: 'zapret' } });
       await api('/api/connect', {});
       assert.equal((await api('/api/state')).zapretOn, true);
@@ -145,7 +153,6 @@ async function main() {
       await until('остановка zapret', 10000, async () => !(await api('/api/state')).zapretOn && !running('winws2.exe'));
       await save({ simple: { enabled: false } });
     });
-    if (!core) console.log('  ! ядро не проверено');
   }
   await step('выход', async () => {
     await api('/api/quit', {});

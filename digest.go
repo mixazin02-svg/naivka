@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,6 +15,10 @@ import (
 
 // githubAPI — адрес API GitHub; в тестах подменяется на локальный сервер.
 var githubAPI = "https://api.github.com/"
+
+// errGitHubLimit: без входа GitHub отвечает 60 раз в час на один внешний адрес — за общим адресом
+// провайдера или чужим VPN лимит бывает исчерпан не вами.
+var errGitHubLimit = errors.New("GitHub ограничил число запросов с вашего адреса — повторите через час или смените сеть")
 
 // assetDigest — SHA-256 файла релиза, который GitHub посчитал сам при загрузке файла
 // (поле digest в API). Пустая строка — GitHub хеша не знает: файл загружен до появления
@@ -27,6 +32,9 @@ func assetDigest(repo, tag, name string) (string, error) {
 		return "", err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == 403 || resp.StatusCode == 429 {
+		return "", errGitHubLimit
+	}
 	if resp.StatusCode != 200 {
 		return "", fmt.Errorf("API GitHub ответил %s", resp.Status)
 	}
@@ -63,11 +71,14 @@ func verifyAsset(repo, tag, name, path string) error {
 		if i > 0 {
 			time.Sleep(time.Duration(i) * digestRetry)
 		}
-		if want, err = assetDigest(repo, tag, name); err == nil {
-			break
+		if want, err = assetDigest(repo, tag, name); err == nil || err == errGitHubLimit {
+			break // при исчерпанном лимите повтор через секунды не поможет
 		}
 	}
-	if err != nil || want == "" {
+	if err != nil {
+		return fmt.Errorf("%s: не удалось проверить файл, установка отменена: %w", name, err)
+	}
+	if want == "" {
 		return fmt.Errorf("%s: не удалось проверить файл по контрольной сумме GitHub — установка отменена, попробуйте позже", name)
 	}
 	got, err := fileSHA256(path)

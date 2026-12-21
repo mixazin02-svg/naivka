@@ -106,7 +106,19 @@ jobs:
           go test -mod=vendor -count=1 -v -run '^TestZapretReleaseStrategies$' .
       - name: Настоящий Naivka.exe — запуск, ядро, zapret, приглашение, выход
         shell: pwsh
+        env:
+          SB_VER: "1.14.10"
+          SB_SHA: d7511909646e200c4e37ca518755d9c111d890eb41db7314e88c92c5f8005a77
+          ZAPRET_SHA: d684dd566ff286a4c4fc5615e06455058859f01e98142e2853468a9509ac3d70
         run: |
+          $ErrorActionPreference = 'Stop'
+          $t = $env:RUNNER_TEMP
+          Invoke-WebRequest "https://github.com/SagerNet/sing-box/releases/download/v$env:SB_VER/sing-box-$env:SB_VER-windows-amd64.zip" -OutFile "$t/sb.zip"
+          if ((Get-FileHash "$t/sb.zip").Hash -ne $env:SB_SHA -or (Get-FileHash "$t/zapret-2.zip").Hash -ne $env:ZAPRET_SHA) { throw 'контрольная сумма не совпала' }
+          Expand-Archive "$t/sb.zip" "$t/sb"
+          Expand-Archive "$t/zapret-2.zip" "$t/zapret"
+          $env:NAIVKA_SMOKE_CORE = "$t/sb/sing-box-$env:SB_VER-windows-amd64"
+          $env:NAIVKA_SMOKE_ZAPRET = "$t/zapret/zapret-discord-youtube-2.0.0"
           go build -mod=vendor -ldflags "-H windowsgui" -o "$env:RUNNER_TEMP/smoke/Naivka.exe" .
           node tests/app-smoke.cjs "$env:RUNNER_TEMP/smoke/Naivka.exe" --full
           exit $LASTEXITCODE
