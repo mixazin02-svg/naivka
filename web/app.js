@@ -503,6 +503,7 @@ async function flushSettings() {
 async function refreshState() {
   try { ST = await api('/api/state'); window.NaivkaExperience?.observe(ST, PX?.selected === "auto" ? PX?.autoNow : PX?.selected); } catch (_) { return; }
   updateStatus();
+  if (S && !MINI && ST.invite) window.Invites?.ask(ST.invite);
 }
 
 async function refreshProxies() {
@@ -2592,6 +2593,44 @@ function delayEl(id) {
   return h('span', { class: 'delay ' + cls, title: d.kind === 'tls' ? 'TLS-рукопожатие без подключения' : 'Реальный запрос через сервер' }, `${d.ms} мс` + (d.kind === 'tls' ? ' TLS' : ''));
 }
 
+// «Почему не работает?»: Naivka по шагам проверяет один сервер и говорит, где обрывается связь.
+function diagnoseServer(sv, withoutZapret) {
+  const body = h('div', { class: 'diag', role: 'status' });
+  const extra = h('span', { class: 'row' });
+  const again = h('button', { class: 'btn', onclick: () => run(false) }, 'Проверить снова');
+  const dlg = openDialog(h('h2', null, 'Почему не работает?'), h('p', { class: 'hint' }, sv.name || sv.host), body,
+    h('div', { class: 'row end mt' }, extra, again, h('button', { class: 'btn primary', onclick: () => dlg.close() }, 'Готово')));
+  dlg.classList.add('simple-dialog');
+  async function run(noZapret) {
+    again.disabled = true;
+    extra.replaceChildren();
+    body.replaceChildren(h('p', { class: 'hint' }, noZapret ? 'Проверяю без zapret — он включится обратно сам…' : 'Проверяю сервер — это до полуминуты…'));
+    try {
+      if (!await saveNow()) return;
+      const r = await api('/api/server/diagnose', { id: sv.id, withoutZapret: noZapret });
+      if (!dlg.isConnected) return;
+      body.replaceChildren(
+        h('p', { class: 'diag-title ' + (r.ok ? 'good' : 'bad') }, r.title),
+        h('p', null, r.advice),
+        r.steps.length ? h('ul', { class: 'diag-steps' }, r.steps.map(x => h('li', { class: x.ok ? 'ok' : 'no' }, h('b', null, x.name), ' ', h('span', null, x.text)))) : null);
+      if (r.action === 'nozapret') extra.append(h('button', { class: 'btn', onclick: () => run(true) }, 'Проверить без zapret'));
+      if (r.action === 'fragment') extra.append(h('button', { class: 'btn', onclick: () => maskStart() }, 'Включить маскировку'));
+    } catch (e) {
+      if (dlg.isConnected) body.replaceChildren(h('p', { class: 'err-text' }, e.message.split('\n')[0]));
+    } finally { again.disabled = false; }
+  }
+  async function maskStart() {
+    const own = S.servers.find(x => x.id === sv.id);
+    if (!own) return;
+    own.fragment = 'full';
+    save(0);
+    if (!await saveNow()) return;
+    if (phase() === 'on') { extra.replaceChildren(); body.replaceChildren(h('p', { class: 'hint' }, 'Переподключаюсь…')); await reconnect(); }
+    run(false);
+  }
+  run(!!withoutZapret);
+}
+
 function addConnectionDialog() {
   const choice = (title, note, action) => h('button', {class:'connection-choice', type:'button', onclick:()=>{dlg.close();action();}},
     h('span', null, h('b', null, title), h('small', null, note)), h('span', {'aria-hidden':'true'}, '→'));
@@ -2740,6 +2779,7 @@ function renderServers(force) {
           star),
         h('div', { class: 'scard-mid' },
           h('div', { class: 'scard-delay' }, pingBars(d), delayEl(sv.id) || h('span', { class: 'delay cell-sub' }, 'не проверен')),
+          d && d.error ? h('button', { class: 'btn small', type: 'button', 'data-server-action': 'why', title: 'Найти, на каком шаге обрывается связь с сервером', onclick: () => diagnoseServer(sv) }, 'Почему?') : null,
           nowTag === 's-' + sv.id ? h('span', { class: 'live-tag' }, 'сейчас') : null,
           hist?.length > 1 && window.Companion ? h('small',{class:'hint'},Companion.quality(hist)) : null,
           h('div', { class: 'scard-spark' }, spark(hist, 130, 26))),
@@ -3422,6 +3462,7 @@ function friendLinks(o, f, fresh) {
     h('div', { class: 'row end mt' },
       h('button', { class: 'btn', onclick: () => copy(f.links[cur]) }, 'Скопировать эту'),
       h('button', { class: 'btn', onclick: () => copy(f.links.join('\n')) }, 'Скопировать все'),
+      h('button', { class: 'btn', onclick: () => { d.close(); Invites.make({ links: f.links }, f.name); } }, 'Приглашение для Naivka'),
       h('button', { class: 'btn primary', autofocus: true, onclick: () => d.close() }, 'Готово')));
   show();
 }
@@ -4805,6 +4846,13 @@ function renderVersions() {
   if (AD) patch('versionsBox', JSON.stringify([AD.updates, ST?.admin, ST?.running, ST?.starting, checkingComponents, [...pendingComponents]]), () => [versionsCard(AD.updates)]);
 }
 
+// С чем именно не справляется zapret: YouTube и Discord проверяются и уходят на сервер по отдельности.
+function zapretTrouble(z) {
+  if (z.degradedYt && !z.degradedDc) return 'YouTube не открывается через zapret, Discord работает.';
+  if (z.degradedDc && !z.degradedYt) return 'Discord не открывается через zapret, YouTube работает.';
+  return 'YouTube и Discord не открываются через zapret.';
+}
+
 function zapretCard(z) {
   const zs = S.zapret;
   if (ST && ST.legacy) {
@@ -4815,7 +4863,7 @@ function zapretCard(z) {
   const status = !installed ? null
     : z.pick.active ? h('div', { class: 'addon-status' }, h('span', { class: 'k warn' }), 'Подбираю стратегию…')
     : z.trial.active ? h('div', { class: 'addon-status' }, h('span', { class: 'k warn' }), 'Идёт ручная проверка — выбранная стратегия не меняется, пока вы не нажмёте «Работает».')
-    : z.running && z.degraded ? h('div', { class: 'addon-status' }, h('span', { class: 'k warn' }), 'Работает, но YouTube и Discord не открываются — подберите стратегию заново.' + (zs.fallback ? ' Пока они идут через сервер.' : ''),
+    : z.running && z.degraded ? h('div', { class: 'addon-status' }, h('span', { class: 'k warn' }), zapretTrouble(z), ' Подберите стратегию заново.' + (zs.fallback ? ' Пока через сервер.' : ''),
         zs.fallback ? h('button', { class: 'btn small', title: 'Снова пустить сайты zapret напрямую. Если zapret правда не справляется, Naivka заметит это за несколько минут', onclick: () => act('/api/zapret/restore', 'Сайты zapret снова идут напрямую') }, 'Вернуть на zapret') : null)
     : z.running ? h('div', { class: 'addon-status' }, h('span', { class: 'k on' }), `Работает: «${z.strategy}», ${fmtDur(Date.now() / 1000 - z.since)}. В списках ${count(z.domains, 'домен', 'домена', 'доменов')}.`)
     : z.lastError ? h('div', { class: 'addon-status' }, h('span', { class: 'k err' }), z.lastError)
@@ -4857,7 +4905,7 @@ function zapretCard(z) {
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: zs.routeDirect, onchange: e => { S.zapret.routeDirect = e.target.checked; save(0); } }),
         h('span', null, h('b', null, 'Сайты из списков zapret — напрямую'), h('small', null, 'YouTube, Discord и другие — мимо сервера.'))),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: zs.fallback, onchange: e => { S.zapret.fallback = e.target.checked; save(0); } }),
-        h('span', null, h('b', null, 'Подстраховка сервером'), h('small', null, 'Если zapret перестанет справляться, эти сайты временно пойдут через сервер.'))),
+        h('span', null, h('b', null, 'Подстраховка сервером'), h('small', null, 'Перестанет открываться YouTube — через сервер временно пойдёт только он, Discord — только он и остальные сайты из списков.'))),
       h('div', { class: 'row mt' }, h('span', { class: 'hint', style: 'min-width:120px' }, 'Режим для игр'),
         segmented([['off', 'Выключен'], ['all', 'TCP и UDP'], ['tcp', 'TCP'], ['udp', 'UDP']], () => S.zapret.gameFilter, v => { S.zapret.gameFilter = v; save(0); }, 'Режим для игр')),
       h('p', { class: 'hint' }, 'Античиты иногда ругаются — включайте, только если нужно.'),

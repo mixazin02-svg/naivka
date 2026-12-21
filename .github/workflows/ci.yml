@@ -43,15 +43,28 @@ jobs:
           SB_SHA: 735c69efe07748af75f29ab5cb6c75b233980cc8591cb8439b037e2d1d1d00ef
           XR_VER: "26.3.27"
           XR_SHA: 23cd9af937744d97776ee35ecad4972cf4b2109d1e0fe6be9930467608f7c8ae
+          # Свежая версия: у людей стоит она, и она строже к старым профилям.
+          XR_NEW: "26.11.9"
+          XR_NEW_SHA: b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82
         run: |
+          set -o pipefail # иначе упавший go test скрывает grep
           d="$RUNNER_TEMP/cores" && mkdir -p "$d" && cd "$d"
           curl -fsSL -o sb.tgz "https://github.com/SagerNet/sing-box/releases/download/v$SB_VER/sing-box-$SB_VER-linux-amd64.tar.gz"
           curl -fsSL -o xr.zip "https://github.com/XTLS/Xray-core/releases/download/v$XR_VER/Xray-linux-64.zip"
-          printf '%s  sb.tgz\n%s  xr.zip\n' "$SB_SHA" "$XR_SHA" | sha256sum -c -
+          curl -fsSL -o xr-new.zip "https://github.com/XTLS/Xray-core/releases/download/v$XR_NEW/Xray-linux-64.zip"
+          printf '%s  sb.tgz\n%s  xr.zip\n%s  xr-new.zip\n' "$SB_SHA" "$XR_SHA" "$XR_NEW_SHA" | sha256sum -c -
           tar xzf sb.tgz --strip-components=1 "sing-box-$SB_VER-linux-amd64/sing-box"
           unzip -q xr.zip xray
+          mkdir new && unzip -q xr-new.zip xray -d new
           cd "$GITHUB_WORKSPACE"
-          SINGBOX="$d/sing-box" XRAY="$d/xray" go test -mod=vendor -count=1 -run 'TestProfileCompatWithCores|TestFingerprintConfigWithSingbox|TestXrayConfig' -v . | grep -E '^(---|ok|FAIL|PASS)'
+          for xr in "$d/xray" "$d/new/xray"; do
+            "$xr" version | head -1
+            SINGBOX="$d/sing-box" XRAY="$xr" go test -mod=vendor -count=1 -run 'TestProfileCompatWithCores|TestFingerprintConfigWithSingbox|TestXrayConfig|TestXrayRejectedWithCore|TestZapretRouteConfig|TestYouTubeDNS|TestDirectProbeThroughCore' -v . | grep -vE '^=== '
+          done
+      - name: Программа целиком (без окна)
+        run: |
+          go build -mod=vendor -o "$RUNNER_TEMP/naivka-smoke" .
+          node tests/app-smoke.cjs "$RUNNER_TEMP/naivka-smoke"
       - name: Сборка под Windows
         run: |
           GOOS=windows GOARCH=amd64 go build -mod=vendor -o /dev/null .
@@ -77,7 +90,7 @@ jobs:
 
   windows-update:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -91,6 +104,24 @@ jobs:
           $env:NAIVKA_TEST_ZAPRET_ZIP = Join-Path $env:RUNNER_TEMP zapret-2.zip
           Invoke-WebRequest https://github.com/Flowseal/zapret-discord-youtube/releases/download/2.0.0/zapret-discord-youtube-2.0.0.zip -OutFile $env:NAIVKA_TEST_ZAPRET_ZIP
           go test -mod=vendor -count=1 -v -run '^TestZapretReleaseStrategies$' .
+      - name: Настоящий Naivka.exe — запуск, ядро, zapret, приглашение, выход
+        shell: pwsh
+        env:
+          SB_VER: "1.14.10"
+          SB_SHA: d7511909646e200c4e37ca518755d9c111d890eb41db7314e88c92c5f8005a77
+          ZAPRET_SHA: d684dd566ff286a4c4fc5615e06455058859f01e98142e2853468a9509ac3d70
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $t = $env:RUNNER_TEMP
+          Invoke-WebRequest "https://github.com/SagerNet/sing-box/releases/download/v$env:SB_VER/sing-box-$env:SB_VER-windows-amd64.zip" -OutFile "$t/sb.zip"
+          if ((Get-FileHash "$t/sb.zip").Hash -ne $env:SB_SHA -or (Get-FileHash "$t/zapret-2.zip").Hash -ne $env:ZAPRET_SHA) { throw 'контрольная сумма не совпала' }
+          Expand-Archive "$t/sb.zip" "$t/sb"
+          Expand-Archive "$t/zapret-2.zip" "$t/zapret"
+          $env:NAIVKA_SMOKE_CORE = "$t/sb/sing-box-$env:SB_VER-windows-amd64"
+          $env:NAIVKA_SMOKE_ZAPRET = "$t/zapret/zapret-discord-youtube-2.0.0"
+          go build -mod=vendor -ldflags "-H windowsgui" -o "$env:RUNNER_TEMP/smoke/Naivka.exe" .
+          node tests/app-smoke.cjs "$env:RUNNER_TEMP/smoke/Naivka.exe" --full
+          exit $LASTEXITCODE
       - name: Lifecycle and update processes on Windows
         run: go test -v -mod=vendor -count=1 -timeout=3m -run "^(TestVersion|TestUpdate|TestSupervisor|TestFinalUpdate|TestLifecycle|TestExeCandidates|TestRepair|TestHomeLayout|TestUnknownHomeLayout|TestServerScores|TestServerChoice|TestServerScoreTick|TestServerFailback|TestVPSOwnHost|TestServerList)" ./...
 
@@ -133,6 +164,7 @@ jobs:
           node tests/i18n-coverage.browser.cjs || ui_exit_status=1
           node tests/effects-governor.browser.cjs || ui_exit_status=1
           node tests/simple-mode.browser.cjs || ui_exit_status=1
+          node tests/invite.browser.cjs || ui_exit_status=1
           exit "$ui_exit_status"
 
       - name: Checkbox card previews

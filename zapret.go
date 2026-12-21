@@ -117,10 +117,7 @@ type Zapret struct {
 	strategy  string
 	startedAt time.Time
 	lastErr   string
-	degraded  bool
-	fails     int
-	oks       int       // удачных проверок подряд, пока zapret считается не справляющимся
-	holdUntil time.Time // до этого времени не возвращаемся на zapret (его сайты массово обрывались)
+	health    map[string]*zapretHealth // справляется ли zapret: отдельно с YouTube и с остальными сайтами
 	pick      PickState
 	cancel    bool
 
@@ -625,7 +622,10 @@ func (z *Zapret) startLocked(s *Settings, strategy string) error {
 		done := make(chan struct{})
 		var exitErr error // заполняется до close(done)
 		z.pmu.Lock()
-		z.fails, z.oks = 0, 0
+		if z.strategy != strategy {
+			z.health = nil // новая стратегия — прежние неудачи к ней не относятся
+		}
+		z.resetCounts()
 		z.cmd, z.done, z.running, z.stopping, z.strategy, z.startedAt, z.lastErr = cmd, done, true, false, strategy, time.Now(), ""
 		z.pmu.Unlock()
 		go func() {
@@ -712,6 +712,25 @@ func (z *Zapret) Stop() {
 	z.stop()
 }
 
+// Paused ненадолго останавливает zapret, выполняет fn и запускает ту же стратегию снова.
+func (z *Zapret) Paused(fn func()) error {
+	z.startMu.Lock()
+	defer z.startMu.Unlock()
+	z.pmu.Lock()
+	strategy, ok := z.strategy, z.running && !z.pick.Active && !z.trial.Active
+	z.pmu.Unlock()
+	if !ok {
+		return errors.New("zapret сейчас не работает или идёт подбор стратегии")
+	}
+	z.stop()
+	fn()
+	if err := z.startLocked(z.a.settingsCopy(), strategy); err != nil {
+		go z.a.applyZapretRoute() // не поднялся — его сайты через сервер
+		return fmt.Errorf("zapret не запустился снова: %s", firstLine(err.Error()))
+	}
+	return nil
+}
+
 func (z *Zapret) stop() {
 	z.pmu.Lock()
 	cmd, done := z.cmd, z.done
@@ -765,6 +784,23 @@ func (z *Zapret) targets() []target {
 	return out
 }
 
+// probeOpen — дошёл ли запрос до самого сайта. По HTTPS сертификат уже проверен, значит, ответил
+// настоящий сервер и обход сработал, какой бы код он ни вернул: служебные адреса Discord и YouTube
+// (gateway.discord.gg, redirector.googlevideo.com) на «/» отвечают 404, а сайты за Cloudflare — 403.
+// Исключение — 451 «закрыто по требованию закона». Без HTTPS ответить могла и заглушка провайдера,
+// поэтому там нужен успешный код (или 403/404 у корня двух известных CDN).
+func probeOpen(resp *http.Response) bool {
+	u, code := resp.Request.URL, resp.StatusCode
+	if u.Scheme == "https" {
+		return code != http.StatusUnavailableForLegalReasons
+	}
+	if code >= 200 && code < 300 {
+		return true
+	}
+	cdn := (u.Path == "" || u.Path == "/") && (u.Hostname() == "cdn.discordapp.com" || u.Hostname() == "i.ytimg.com")
+	return cdn && (code == 403 || code == 404)
+}
+
 // probeTargets: какие адреса открываются напрямую (zapret обрабатывает именно прямые соединения).
 func (z *Zapret) probeTargets(ts []target, timeout time.Duration) (ok, avgMs int, sites []SiteRes) {
 	directPort, _ := z.a.core.ProbePorts()
@@ -790,12 +826,7 @@ func (z *Zapret) probeTargets(ts []target, timeout time.Duration) (ok, avgMs int
 				return
 			}
 			defer resp.Body.Close()
-			// CDN roots can legitimately return 403/404 even when TLS and the
-			// content path are working. Other probes need a successful response.
-			cdnRoot := resp.Request.URL.Path == "" || resp.Request.URL.Path == "/"
-			host := resp.Request.URL.Hostname()
-			cdnRoot = cdnRoot && (host == "cdn.discordapp.com" || host == "i.ytimg.com")
-			if !(resp.StatusCode >= 200 && resp.StatusCode < 300) && !(cdnRoot && (resp.StatusCode == 403 || resp.StatusCode == 404)) {
+			if !probeOpen(resp) {
 				return
 			}
 			if _, err := io.Copy(io.Discard, io.LimitReader(resp.Body, 16<<10)); err != nil {
@@ -896,6 +927,9 @@ func (z *Zapret) Pick(full bool) error {
 		} else {
 			best = ""
 		}
+		if best != "" {
+			z.health = nil // подобранная стратегия только что открыла сайты — прежнее «не справляется» снято
+		}
 		z.pmu.Unlock()
 		if cancelled {
 			z.a.mon.Event("info", "Подбор zapret отменён. Сохранена прежняя стратегия", false)
@@ -929,250 +963,7 @@ func (z *Zapret) CancelPick() {
 	z.pmu.Unlock()
 }
 
-// healthLoop: раз в 3 минуты проверяем, справляется ли zapret. Если нет — сайты из его
-// списков временно идут через сервер (если включено), а когда zapret снова справится — обратно.
-// controlTargets — российские сайты, которые открываются напрямую без всякого обхода.
-// Если не открываются и они — это не zapret, а нет связи вообще.
-var controlTargets = []target{{"Yandex", "https://ya.ru", false}, {"VK", "https://vk.com", false}}
-
-func (z *Zapret) healthLoop() {
-	last := time.Now()
-	for {
-		time.Sleep(3 * time.Minute)
-		// Компьютер спал (пауза сильно больше 3 минут) или только что проснулся — начинаем счёт заново.
-		if time.Since(last) > 6*time.Minute || z.a.mon.SinceWake() < wakeGrace {
-			last = time.Now()
-			z.pmu.Lock()
-			z.fails, z.oks = 0, 0
-			z.pmu.Unlock()
-			continue
-		}
-		last = time.Now()
-		s := z.a.settingsCopy()
-		z.pmu.Lock()
-		cmd := z.cmd
-		busy := z.pick.Active || z.trial.Active || !z.running
-		z.pmu.Unlock()
-		if !s.Zapret.Enabled || busy {
-			continue
-		}
-		ts := z.targets()
-		if len(ts) > 4 {
-			ts = ts[:4]
-		}
-		ok, _, _ := z.probeTargets(ts, 8*time.Second)
-		offline := false
-		if ok == 0 {
-			c, _, _ := z.probeTargets(controlTargets, 8*time.Second)
-			offline = c == 0
-		}
-		z.pmu.Lock()
-		if z.cmd != cmd || !z.running || z.pick.Active || z.trial.Active {
-			z.pmu.Unlock()
-			continue
-		}
-		switch {
-		case offline:
-			z.fails, z.oks = 0, 0
-		case ok == 0:
-			z.fails, z.oks = z.fails+1, 0
-		case ok == len(ts):
-			z.fails, z.oks = 0, z.oks+1
-		default:
-			z.fails, z.oks = 0, 0
-		}
-		fails, oks, degraded := z.fails, z.oks, z.degraded
-		z.pmu.Unlock()
-		switch {
-		case fails == 2 && !degraded:
-			z.setDegraded(true)
-			msg := "zapret перестал справляться: YouTube и Discord не открываются напрямую. Попробуйте подобрать стратегию заново"
-			if s.Zapret.Fallback && z.a.core.Running() {
-				msg += ". Пока они идут через сервер"
-			}
-			z.a.mon.Event("warn", msg, true)
-		case oks >= 2 && degraded && time.Now().After(z.holdTill()):
-			// Возвращаемся только после двух удачных проверок подряд (6 минут), чтобы сайты
-			// не перескакивали между zapret и сервером при каждой случайной удаче или сбое.
-			z.setDegraded(false)
-			z.a.mon.Event("ok", "zapret снова справляется — сайты из его списков идут напрямую", true)
-		}
-	}
-}
-
-func (z *Zapret) holdTill() time.Time {
-	z.pmu.Lock()
-	defer z.pmu.Unlock()
-	return z.holdUntil
-}
-
-// zapretFailLine — строка журнала ядра о том, что соединение с сайтом zapret напрямую не удалось.
-func zapretFailLine(l string) bool {
-	if !strings.Contains(l, "outbound/selector["+tagZapretOut+"]") {
-		return false
-	}
-	for _, e := range []string{"i/o timeout", "forcibly closed", "connection reset", "connection refused"} {
-		if strings.Contains(l, e) {
-			return true
-		}
-	}
-	return false
-}
-
-// zapretFailHostRe — куда шло оборвавшееся соединение: домен или IP из строки журнала ядра.
-var zapretFailHostRe = regexp.MustCompile(`open connection to (\S+?):\d+ using outbound/selector\[` + regexp.QuoteMeta(tagZapretOut) + `\]`)
-
-func zapretFailHost(l string) string {
-	if m := zapretFailHostRe.FindStringSubmatch(l); m != nil {
-		return strings.Trim(m[1], "[]")
-	}
-	return "?"
-}
-
-// topFailHosts — до n адресов, где обрывов больше всего: «host (k)».
-func topFailHosts(hits []zapretFail, n int) []string {
-	count := map[string]int{}
-	for _, h := range hits {
-		count[h.host]++
-	}
-	hosts := make([]string, 0, len(count))
-	for h := range count {
-		hosts = append(hosts, h)
-	}
-	sort.Slice(hosts, func(i, j int) bool {
-		if count[hosts[i]] != count[hosts[j]] {
-			return count[hosts[i]] > count[hosts[j]]
-		}
-		return hosts[i] < hosts[j]
-	})
-	if len(hosts) > n {
-		hosts = hosts[:n]
-	}
-	for i, h := range hosts {
-		hosts[i] = fmt.Sprintf("%s (%d)", h, count[h])
-	}
-	return hosts
-}
-
-type zapretFail struct {
-	at   time.Time
-	host string
-}
-
-// mainTargetsOpen — YouTube, Discord и свои сайты «Через zapret» открываются напрямую. Не открылся
-// какой-то с первого раза — проверяем его ещё раз через 5 секунд: одна случайная неудача не в счёт.
-func (z *Zapret) mainTargetsOpen() bool {
-	ts := z.targets()
-	ok, _, sites := z.probeTargets(ts, 8*time.Second)
-	if ok == len(ts) {
-		return true
-	}
-	var again []target
-	for i, r := range sites {
-		if !r.OK {
-			again = append(again, ts[i])
-		}
-	}
-	time.Sleep(5 * time.Second)
-	ok, _, _ = z.probeTargets(again, 8*time.Second)
-	return ok == len(again)
-}
-
-// failWatch: проверка zapret раз в 3 минуты смотрит только YouTube и Discord, а остальные сайты
-// из его списков могут не открываться. Поэтому смотрим и в журнал ядра: если за 3 минуты
-// соединения с сайтами zapret напрямую оборвались много раз, проверяем YouTube, Discord и свои
-// сайты «Через zapret». Не открываются — пускаем сайты zapret через сервер и не возвращаемся
-// как минимум полчаса. Открываются — маршрут не трогаем: обрывы дают отдельные сайты из списков
-// (заблокированные по IP или нерабочие), и переводить из-за них YouTube на сервер незачем.
-func (z *Zapret) failWatch() {
-	const window, limit = 3 * time.Minute, 8
-	var seq int64
-	var fails []zapretFail
-	var noted time.Time
-	for {
-		time.Sleep(20 * time.Second)
-		lines := z.a.core.logs.After(seq)
-		if len(lines) > 0 {
-			seq = lines[len(lines)-1].Seq
-		}
-		s := z.a.settingsCopy()
-		_, applied := z.a.zr.get()
-		z.pmu.Lock()
-		busy, degraded := z.pick.Active || z.trial.Active, z.degraded
-		z.pmu.Unlock()
-		// Считаем только обрывы, пока сайты zapret правда идут напрямую через него: обрывы времён,
-		// когда они шли через сервер или шёл подбор стратегии, к нему не относятся.
-		if busy || degraded || !s.Zapret.Fallback || applied != tagDirect || !z.Running() || z.a.mon.SinceWake() < wakeGrace {
-			fails = nil
-			continue
-		}
-		now := time.Now()
-		for _, l := range lines {
-			if zapretFailLine(l.Text) {
-				fails = append(fails, zapretFail{now, zapretFailHost(l.Text)})
-			}
-		}
-		keep := fails[:0]
-		for _, f := range fails {
-			if now.Sub(f.at) < window {
-				keep = append(keep, f)
-			}
-		}
-		fails = keep
-		if len(fails) < limit {
-			continue
-		}
-		n, hosts := len(fails), strings.Join(topFailHosts(fails, 3), ", ")
-		fails = nil
-		if !z.a.internetUp() {
-			continue // пропал сам интернет — zapret тут ни при чём
-		}
-		if z.mainTargetsOpen() {
-			z.a.core.logs.Add(fmt.Sprintf("[naivka] обрывы у сайтов zapret (%d за 3 минуты: %s), но YouTube и Discord открываются — маршрут не меняю", n, hosts))
-			if now.Sub(noted) > 30*time.Minute {
-				noted = now
-				z.a.mon.Event("info", "Часть сайтов из списков zapret не открывается напрямую: "+hosts+". YouTube и Discord через zapret работают — их маршрут не меняю", false)
-			}
-			continue
-		}
-		z.pmu.Lock()
-		busy, degraded = z.pick.Active || z.trial.Active, z.degraded
-		if !busy && !degraded {
-			z.holdUntil = time.Now().Add(30 * time.Minute)
-		}
-		z.pmu.Unlock()
-		if busy || degraded {
-			continue // за время проверки начался подбор или zapret уже признан не справляющимся
-		}
-		z.setDegraded(true)
-		z.a.mon.Event("warn", fmt.Sprintf("zapret не справляется: %d обрывов за 3 минуты (%s), YouTube или Discord не открываются — пока сайты zapret идут через сервер. Попробуйте подобрать стратегию заново", n, hosts), true)
-	}
-}
-
-// Restore — человек сам вернул сайты zapret напрямую: снимаем «не справляется» и паузу.
-// Если zapret правда не справляется, проверка раз в 3 минуты снова это заметит.
-func (z *Zapret) Restore() {
-	z.pmu.Lock()
-	z.fails, z.holdUntil = 0, time.Time{}
-	degraded := z.degraded
-	z.pmu.Unlock()
-	if !degraded {
-		return
-	}
-	z.setDegraded(false)
-	z.a.mon.Event("ok", "Сайты zapret снова идут напрямую", false)
-}
-
-func (z *Zapret) setDegraded(v bool) {
-	z.pmu.Lock()
-	z.degraded, z.oks = v, 0
-	z.pmu.Unlock()
-	if z.a.settingsCopy().Zapret.Fallback {
-		z.a.applyZapretRoute()
-	}
-}
-
-// routed — в конфиге ядра есть переключатель zapret-out: zapret включён (или идёт ручная проверка)
+// routed — в конфиге ядра есть переключатели сайтов zapret: zapret включён (или идёт ручная проверка)
 // и установлен. Тогда сайты zapret переводятся между ним и сервером без перезапуска ядра.
 func (z *Zapret) routed(s *Settings) bool {
 	return (s.Zapret.Enabled || z.TrialActive()) && z.root() != ""
@@ -1185,7 +976,9 @@ type ZapretView struct {
 	Strategies []string   `json:"strategies"`
 	Since      int64      `json:"since"`
 	Error      string     `json:"lastError"`
-	Degraded   bool       `json:"degraded"`
+	Degraded   bool       `json:"degraded"`   // не справляется хотя бы с чем-то
+	DegradedYT bool       `json:"degradedYt"` // не открывается YouTube
+	DegradedDC bool       `json:"degradedDc"` // не открывается Discord (с ним уходят и остальные сайты списков)
 	Domains    int        `json:"domains"`
 	Pick       PickState  `json:"pick"`
 	Trial      TrialState `json:"trial"`
@@ -1204,25 +997,31 @@ func (z *Zapret) View() ZapretView {
 	}
 	z.pmu.Lock()
 	defer z.pmu.Unlock()
-	v.Running, v.Strategy, v.Error, v.Degraded, v.Pick, v.Trial = z.running, z.strategy, z.lastErr, z.degraded, z.pick, z.trial
+	v.Running, v.Strategy, v.Error, v.Pick, v.Trial = z.running, z.strategy, z.lastErr, z.pick, z.trial
+	v.DegradedYT, v.DegradedDC = z.bad(zapretYouTube), z.bad(zapretRest)
+	v.Degraded = v.DegradedYT || v.DegradedDC
 	if z.running {
 		v.Since = z.startedAt.Unix()
 	}
 	return v
 }
 
-// active — для генерации конфига: можно ли пускать сайты zapret напрямую.
-// Во время ручной проверки — да: иначе браузер открыл бы их через сервер и проверка не имела бы смысла.
+// active — zapret запущен и включён (или идёт ручная проверка): его сайты можно пускать напрямую.
 func (z *Zapret) active(s *Settings) bool {
 	z.pmu.Lock()
-	trial := z.trial.Active
-	z.pmu.Unlock()
-	if !z.Running() || (!s.Zapret.Enabled && !trial) {
+	defer z.pmu.Unlock()
+	return z.running && (s.Zapret.Enabled || z.trial.Active)
+}
+
+// activeFor — пускать ли напрямую сайты этой группы. Во время ручной проверки — да: иначе браузер
+// открыл бы их через сервер и проверка не имела бы смысла.
+func (z *Zapret) activeFor(s *Settings, group string) bool {
+	if !z.active(s) {
 		return false
 	}
 	z.pmu.Lock()
 	defer z.pmu.Unlock()
-	return trial || !(z.degraded && s.Zapret.Fallback)
+	return z.trial.Active || !(z.bad(group) && s.Zapret.Fallback)
 }
 
 // busy — идёт автоподбор или ручная проверка: zapret сейчас запускают они.
@@ -1314,6 +1113,7 @@ func (z *Zapret) TrialAccept() error {
 	}
 	strategy := z.trial.Strategy
 	z.trial = TrialState{}
+	z.health = nil // человек сам убедился, что стратегия работает
 	z.pmu.Unlock()
 	z.a.mu.Lock()
 	z.a.settings.Zapret.Strategy = strategy

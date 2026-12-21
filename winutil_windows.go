@@ -36,7 +36,7 @@ func isAdmin() bool {
 	return r != 0
 }
 
-func relaunchElevated(replace, connect bool) error {
+func relaunchElevated(replace, connect bool, invite string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -47,6 +47,9 @@ func relaunchElevated(replace, connect bool) error {
 	}
 	if connect {
 		args += " --connect"
+	}
+	if invite = inviteRe.FindString(invite); invite != "" { // только разрешённые знаки: кавычки не проскочат
+		args += " --invite " + invite
 	}
 	r, _, _ := procShellExecuteW.Call(0,
 		uintptr(unsafe.Pointer(u16("runas"))),

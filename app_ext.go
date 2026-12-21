@@ -114,11 +114,19 @@ func (r *serialRunner) Busy() bool {
 func (a *App) fillEnv(s *Settings, env *ConfigEnv) {
 	env.ZapretActive = a.zapret.active(s)
 	env.ZapretRoute = a.zapret.routed(s)
+	env.ZapretBad = map[string]bool{}
+	for _, g := range zapretGroups {
+		env.ZapretBad[g] = env.ZapretActive && !a.zapret.activeFor(s, g)
+	}
 	if (env.ZapretActive || env.ZapretRoute) && s.Zapret.RouteDirect {
 		env.ZapretDomains = a.zapret.Domains(s)
 	}
 	if env.APIPort > 0 { // настоящий запуск, а не превью конфига
-		a.zr.set(env.ZapretRoute, zapretRouteTarget(env.ZapretActive))
+		applied := map[string]string{}
+		for _, g := range zapretGroups {
+			applied[g] = zapretRouteTarget(env.ZapretActive && !env.ZapretBad[g])
+		}
+		a.zr.set(env.ZapretRoute, applied)
 	}
 	env.TgWsProxy = s.Telegram.Enabled
 	env.DNSFallback = a.dnsg.fallback.Load()
@@ -180,9 +188,11 @@ func (a *App) fillEnv(s *Settings, env *ConfigEnv) {
 	}
 	if env.APIPort > 0 {
 		env.XrayPorts = a.xray.Sync(xs)
+		_, env.XrayBad = a.xray.splitRejected(xs)
 	} else if a.xray.Present() { // превью конфига: Xray не запускаем, порты условные
 		env.XrayPorts = map[string]int{}
 		i := 0
+		xs, env.XrayBad = a.xray.splitRejected(xs)
 		for t := range xs {
 			env.XrayPorts[t] = 20000 + i
 			i++

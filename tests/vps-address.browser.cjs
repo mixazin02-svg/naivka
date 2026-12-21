@@ -56,7 +56,8 @@ const server=http.createServer((req,res)=>{
   await page.getByLabel('Отпечаток совпадает — это мой VPS',{exact:true}).check();
   await page.getByRole('button',{name:'Сохранить новый адрес',exact:true}).click();
   await page.getByText('Готово. Теперь можно подключиться и проверить интернет.',{exact:true}).waitFor();
-  const request=await page.evaluate(()=>calls.at(-1).body);
+  // Фоновый опрос окна мог вклиниться последним — берём последний запрос самого мастера.
+  const request=await page.evaluate(()=>calls.filter(c=>c.body&&c.body.manual).at(-1).body);
   assert.equal(request.host,'');assert.equal(request.manual.old,'203.0.113.10');assert.equal(request.manual.port,22);
   assert.equal(request.manual.fingerprint,'SHA256:fixture');assert.equal(request.keyConfirmed,true);
   assert.deepEqual(request.servers,['manual'],'fingerprint checkbox must not be a server target');

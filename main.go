@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"embed"
@@ -33,8 +34,9 @@ type App struct {
 
 	mu       sync.Mutex
 	settings *Settings
-	applied  string      // fingerprint настроек, с которыми запущено ядро
-	applyT   *time.Timer // отложенное переподключение после изменения настроек (AutoApply)
+	invite   *pendingInvite // приглашение ждёт ответа в окне
+	applied  string         // fingerprint настроек, с которыми запущено ядро
+	applyT   *time.Timer    // отложенное переподключение после изменения настроек (AutoApply)
 
 	geo          serverGeoCache
 	mon          *Monitor
@@ -89,10 +91,7 @@ func main() {
 		}
 		return
 	}
-	args := map[string]bool{}
-	for _, a := range os.Args[1:] {
-		args[a] = true
-	}
+	args, invite := startArgs(os.Args[1:])
 
 	var handshake updateHandshake
 	candidate := args["--update-candidate"]
@@ -134,7 +133,7 @@ func main() {
 	var checkedInstance instanceInfo
 	if !args["--replace"] {
 		checkedInstance, _ = readInstance(dir)
-		if showRunningInstance(checkedInstance) {
+		if handInvite(checkedInstance, invite) || showRunningInstance(checkedInstance) {
 			return
 		}
 	}
@@ -152,7 +151,7 @@ func main() {
 
 	// TUN и zapret требуют прав администратора — перезапускаемся сразу, до всего остального.
 	if runtime.GOOS == "windows" && s.needsAdmin() && !isAdmin() && !args["--no-elevate"] {
-		if err := relaunchElevated(args["--replace"], args["--connect"]); err == nil {
+		if err := relaunchElevated(args["--replace"], args["--connect"], invite); err == nil {
 			return
 		}
 		// Пользователь отказался в UAC — продолжаем без прав, интерфейс подскажет.
@@ -161,7 +160,7 @@ func main() {
 	// Перезапуск с правами ждёт, пока прежний экземпляр закроется.
 	if args["--replace"] {
 		waitOldInstance(dir)
-	} else if inst, ok := readInstance(dir); ok && inst != checkedInstance && showRunningInstance(inst) {
+	} else if inst, ok := readInstance(dir); ok && inst != checkedInstance && (handInvite(inst, invite) || showRunningInstance(inst)) {
 		// Another copy finished starting while this one was opening settings.
 		return
 	}
@@ -280,6 +279,15 @@ func main() {
 				a.core.logs.Add("[naivka] автоподключение: " + err.Error())
 			}
 		}()
+	}
+
+	if invite != "" {
+		if _, err := a.openInvite(invite); err != nil {
+			a.mon.Event("warn", err.Error(), true)
+		}
+	}
+	if !candidate && !portable {
+		go registerInvites()
 	}
 
 	// При автозапуске окно не открываем — Naivka тихо ждёт в трее.
@@ -449,7 +457,11 @@ func removeInstance(dir, token string) {
 var localHC = &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil}}
 
 func instanceReq(inst instanceInfo, method, path string) error {
-	req, _ := http.NewRequest(method, fmt.Sprintf("http://127.0.0.1:%d%s", inst.Port, path), nil)
+	return instanceSend(inst, method, path, nil)
+}
+
+func instanceSend(inst instanceInfo, method, path string, body []byte) error {
+	req, _ := http.NewRequest(method, fmt.Sprintf("http://127.0.0.1:%d%s", inst.Port, path), bytes.NewReader(body))
 	req.Header.Set("X-Naivka-Token", inst.Token)
 	resp, err := localHC.Do(req)
 	if err != nil {
@@ -460,6 +472,31 @@ func instanceReq(inst instanceInfo, method, path string) error {
 		return fmt.Errorf("status %d", resp.StatusCode)
 	}
 	return nil
+}
+
+// startArgs — ключи запуска и приглашение. Ссылку naivka:// открывает кто угодно, и всё после --invite
+// пришло вместе с ней: если --invite стоит первым, остальное не считается ключами Naivka.
+func startArgs(list []string) (args map[string]bool, invite string) {
+	args = map[string]bool{}
+	for i, a := range list {
+		if a == "--invite" {
+			if i+1 < len(list) {
+				invite = inviteRe.FindString(list[i+1])
+			}
+			break
+		}
+		args[a] = true
+	}
+	return args, invite
+}
+
+// handInvite передаёт приглашение уже работающей Naivka: она покажет окно с вопросом.
+func handInvite(inst instanceInfo, invite string) bool {
+	if invite == "" || inst.Port == 0 || !pingInstance(inst) {
+		return false
+	}
+	b, _ := json.Marshal(map[string]any{"text": invite, "show": true})
+	return instanceSend(inst, "POST", "/api/invite/open", b) == nil
 }
 
 func showRunningInstance(inst instanceInfo) bool {

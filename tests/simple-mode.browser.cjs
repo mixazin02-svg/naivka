@@ -31,7 +31,10 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/select') settings.selected = body.id;
     if (url.pathname === '/api/connect') state.running = true;
     if (url.pathname === '/api/disconnect') state.running = false;
-    const result = { '/api/settings': settings, '/api/state': state, '/api/addons': addons, '/api/proxies': { running: state.running, selected: settings.selected === 'auto' ? 'auto' : 's-' + settings.selected, autoNow: 's-a1', delays: { 's-a1': 42, 's-b2': 95 } } }[url.pathname] || {};
+    // Первая проверка подозревает zapret, без него выясняется, что помогает маскировка.
+    const diag = { id: body.id, ok: false, verdict: 'zapret?', title: 'Соединение обрывается в самом начале', advice: 'Проверьте без zapret.', action: body.withoutZapret ? 'fragment' : 'nozapret',
+      steps: [{ name: 'Запрос через сервер', ok: false, text: 'нет ответа' }, { name: 'Адрес и порт', ok: true, text: 'отвечает, 40 мс' }, { name: 'Начало шифрования', ok: false, text: 'соединение оборвалось' }] };
+    const result = { '/api/server/diagnose': diag, '/api/settings': settings, '/api/state': state, '/api/addons': addons, '/api/proxies': { running: state.running, selected: settings.selected === 'auto' ? 'auto' : 's-' + settings.selected, autoNow: 's-a1', delays: { 's-a1': 42, 's-b2': 95 } } }[url.pathname] || {};
     res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(result)); return;
   }
   const file = path.resolve(root, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
@@ -91,7 +94,7 @@ const server = http.createServer(async (req, res) => {
       // «Не работает?» — понятные шаги, без настроек.
       await p.click('text=Не работает?');
       await p.waitForSelector('dialog[open] .simple-steps');
-      assert.equal(await p.locator('dialog[open] .simple-steps > li').count(), 2, 'VPN: без шага про zapret');
+      assert.equal(await p.locator('dialog[open] .simple-steps > li').count(), 3, 'VPN: без шага про zapret');
       await p.keyboard.press('Escape');
 
       // Выход: режим выключается, окно перезагружается в обычный интерфейс и подключается снова.
@@ -188,19 +191,35 @@ const server = http.createServer(async (req, res) => {
     assert.ok(!calls.some(([u]) => u === '/api/connect'), 'без прав не подключаемся');
     state.admin = true;
 
+    // «Проверить сервер»: шаги, причина и кнопки, которые её исправляют.
+    calls.length = 0;
+    await q.click('text=Не работает?');
+    await q.locator('dialog[open] .simple-steps li', { hasText: 'Проверить сервер' }).locator('button').click();
+    await q.locator('dialog[open] .diag-title.bad', { hasText: 'обрывается' }).waitFor();
+    assert.deepEqual(await q.locator('dialog[open] .diag-steps li').evaluateAll(l => l.map(x => x.className)), ['no', 'ok', 'no']);
+    assert.ok(await fits(), 'окно проверки сервера шире экрана');
+    await q.locator('dialog[open] button', { hasText: 'Проверить без zapret' }).click();
+    await q.locator('dialog[open] button', { hasText: 'Включить маскировку' }).click();
+    await q.waitForFunction(() => S.servers.find(x => x.id === 'b2').fragment === 'full');
+    await q.waitForTimeout(400);
+    assert.equal(settings.servers.find(x => x.id === 'b2').fragment, 'full');
+    assert.deepEqual(calls.filter(([u]) => u === '/api/server/diagnose').map(([, b]) => [b.id, b.withoutZapret]), [['b2', false], ['b2', true], ['b2', false]]);
+    await q.locator('dialog[open] button', { hasText: 'Готово' }).click();
+
     // zapret не справляется и сайты ушли на сервер — их можно вернуть одной кнопкой.
     await q.evaluate(() => { S.zapret.fallback = true; });
-    state.running = true; Object.assign(addons.zapret, { running: true, degraded: true }); calls.length = 0;
+    state.running = true; Object.assign(addons.zapret, { running: true, degraded: true, degradedDc: true }); calls.length = 0;
     await q.evaluate(async () => { await refreshState(); await refreshAddons(); });
     const back = q.locator('#simpleInfo button', { hasText: 'Вернуть на zapret' });
     await back.waitFor();
+    assert.match(await q.locator('#simpleInfo').innerText(), /Discord не открывается через zapret, YouTube работает\. Пока через сервер/, 'не сказано, что именно ушло на сервер');
     await back.click();
     await q.waitForTimeout(300);
     assert.ok(calls.some(([u]) => u === '/api/zapret/restore'), 'нет запроса «вернуть на zapret»');
-    Object.assign(addons.zapret, { running: false, degraded: false }); state.running = false;
+    Object.assign(addons.zapret, { running: false, degraded: false, degradedDc: false }); state.running = false;
     assert.deepEqual(qErrors, []);
     await q.close();
-    console.log('Simple mode: hidden full UI, three uses, power, reconnect on switch, trouble steps, exit/enter, narrow window, no server, server pick, zapret setup, settings, elevation, return to zapret: OK');
+    console.log('Simple mode: hidden full UI, three uses, power, reconnect on switch, trouble steps, exit/enter, narrow window, no server, server pick, zapret setup, settings, elevation, server check, return to zapret: OK');
   } finally {
     await browser.close();
     server.close();
