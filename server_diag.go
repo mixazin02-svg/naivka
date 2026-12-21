@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -288,9 +289,31 @@ func (c *pieceConn) Write(b []byte) (int, error) {
 	return total, nil
 }
 
+// Коды Windows: текст ошибки там на языке системы, поэтому узнавать её по английским словам нельзя.
+const (
+	winConnReset   = syscall.Errno(10054)
+	winConnRefused = syscall.Errno(10061)
+)
+
+// englishErrors переводит обрыв и отказ в строке ядра на английский. В русской Windows ядро пишет их
+// по-русски, и всё, что следит за журналом (запасной DNS, «Умный режим», проверка zapret), их не узнавало.
+func englishErrors(line string) string {
+	return translateErrors(line, winConnReset.Error(), winConnRefused.Error())
+}
+
+func translateErrors(line, reset, refused string) string {
+	line = strings.ReplaceAll(line, reset, "An existing connection was forcibly closed by the remote host.")
+	return strings.ReplaceAll(line, refused, "No connection could be made because the target machine actively refused it.")
+}
+
 func refused(err error) bool {
-	s := err.Error()
-	return strings.Contains(s, "refused")
+	return errors.Is(err, winConnRefused) || refusedText(err.Error())
+}
+
+// refusedText узнаёт отказ по тексту. Ядро пишет ошибку теми же словами, что и Naivka на этом
+// компьютере, — какой бы ни был язык Windows.
+func refusedText(s string) bool {
+	return strings.Contains(s, "refused") || strings.Contains(s, winConnRefused.Error())
 }
 
 func capitalize(s string) string {

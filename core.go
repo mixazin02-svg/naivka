@@ -66,6 +66,13 @@ func (r *LogRing) After(seq int64) []LogLine {
 	return out
 }
 
+// last — номер последней строки.
+func (r *LogRing) last() int64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.seq
+}
+
 func (r *LogRing) Tail(n int) string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -449,7 +456,7 @@ func (c *Core) StartContext(opCtx context.Context, s *Settings) (err error) {
 		sc := bufio.NewScanner(pr)
 		sc.Buffer(make([]byte, 64*1024), 1024*1024)
 		for sc.Scan() {
-			c.logs.Add(sc.Text())
+			c.logs.Add(englishErrors(sc.Text()))
 		}
 	}()
 	done := make(chan struct{})

@@ -1026,17 +1026,17 @@ func humanErr(err error) string {
 	switch {
 	case strings.Contains(s, "timeout") || strings.Contains(s, "deadline"):
 		return "нет ответа"
-	case strings.Contains(s, "connection refused") || strings.Contains(s, "actively refused"):
+	case refused(err):
 		return "соединение отклонено"
 	case strings.Contains(s, "no such host"):
 		return "домен не найден"
 	case strings.Contains(s, "certificate"):
 		return "проблема с сертификатом"
-	case strings.Contains(s, "reset"):
+	case errors.Is(err, winConnReset) || strings.Contains(s, "reset"):
 		return "соединение сброшено"
 	}
-	if len(s) > 80 {
-		s = s[:80] + "…"
+	if r := []rune(s); len(r) > 80 {
+		s = string(r[:80]) + "…"
 	}
 	return s
 }

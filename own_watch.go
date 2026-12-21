@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -327,14 +328,34 @@ func (w *OwnWatch) dialConn(ctx context.Context, addr string) (net.Conn, error) 
 			return nil, err
 		}
 		_ = c.SetDeadline(time.Now().Add(ownDialTimeout))
+		seen := w.a.core.logs.last()
 		if err := socks5Connect(c, addr); err != nil {
 			c.Close()
+			if errors.Is(err, errSocksFailed) && coreRefused(w.a.core.logs, seen, addr, 500*time.Millisecond) {
+				return nil, errRefused
+			}
 			return nil, err
 		}
 		_ = c.SetDeadline(time.Time{})
 		return c, nil
 	}
 	return d.DialContext(ctx, "tcp", addr)
+}
+
+// coreRefused — отказал ли сервер в соединении. В Windows ядро отвечает на отказ общим кодом ошибки:
+// syscall.ECONNREFUSED в Go там не равен настоящему коду 10061. Настоящая причина есть только в журнале
+// ядра, и попадает она туда сразу после ответа, поэтому строку немного ждём.
+func coreRefused(logs *LogRing, after int64, addr string, wait time.Duration) bool {
+	for end := time.Now().Add(wait); ; time.Sleep(20 * time.Millisecond) {
+		for _, l := range logs.After(after) {
+			if strings.Contains(l.Text, "open connection to "+addr+" ") {
+				return refusedText(l.Text)
+			}
+		}
+		if time.Now().After(end) {
+			return false
+		}
+	}
 }
 
 // directPort — служебный вход ядра «напрямую» (0 — ядро не запущено).
@@ -354,6 +375,11 @@ func (w *OwnWatch) internetDirect(ctx context.Context) bool {
 	}
 	return <-ok || <-ok
 }
+
+var (
+	errRefused     = errors.New("socks5: connection refused")
+	errSocksFailed = errors.New("socks5: код 1")
+)
 
 // socks5Connect — CONNECT без авторизации; sing-box отвечает только после того, как сам дозвонился.
 func socks5Connect(c net.Conn, addr string) error {
@@ -390,7 +416,10 @@ func socks5Connect(c net.Conn, addr string) error {
 	}
 	if rep[1] != 0 {
 		if rep[1] == 5 {
-			return errors.New("socks5: connection refused")
+			return errRefused
+		}
+		if rep[1] == 1 {
+			return errSocksFailed
 		}
 		return fmt.Errorf("socks5: код %d", rep[1])
 	}

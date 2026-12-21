@@ -256,3 +256,66 @@ func withoutRuleSets(b []byte) []byte {
 	out, _ := json.Marshal(cfg)
 	return out
 }
+
+// В Windows ядро отвечает на отказ общим кодом, а причину пишет в журнал — на языке системы.
+func TestCoreRefused(t *testing.T) {
+	const addr = "vps.example:443"
+	line := func(addr, why string) string {
+		return "ERROR [1 22ms] connection: open connection to " + addr + " using outbound/direct[direct]: dial tcp 203.0.113.5:443: " + why
+	}
+	english := "connectex: No connection could be made because the target machine actively refused it."
+	for _, c := range []struct {
+		name, text string
+		want       bool
+	}{
+		{"отказ по-английски", line(addr, english), true},
+		{"отказ на языке системы", line(addr, "connectex: "+winConnRefused.Error()), true},
+		{"нет ответа", line(addr, "i/o timeout"), false},
+		{"отказал другой порт", line("vps.example:4430", english), false},
+		{"тишина", "", false},
+	} {
+		logs := &LogRing{max: 10}
+		logs.Add(line(addr, english)) // прошлая проверка не считается
+		seen := logs.last()
+		go func() {
+			time.Sleep(30 * time.Millisecond)
+			logs.Add(c.text)
+		}()
+		if got := coreRefused(logs, seen, addr, 200*time.Millisecond); got != c.want {
+			t.Errorf("%s: %v", c.name, got)
+		}
+	}
+	native := &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connectex", winConnRefused)}
+	if !refused(native) || humanErr(native) != "соединение отклонено" {
+		t.Error("отказ Windows не узнан:", humanErr(native))
+	}
+	reset := &net.OpError{Op: "read", Net: "tcp", Err: os.NewSyscallError("wsarecv", winConnReset)}
+	if refused(reset) || humanErr(reset) != "соединение сброшено" {
+		t.Error("обрыв Windows не узнан:", humanErr(reset))
+	}
+}
+
+// Русская Windows пишет ошибки по-русски — следящие за журналом должны их понимать.
+func TestRussianWindowsErrors(t *testing.T) {
+	const reset = "Удаленный хост принудительно разорвал существующее подключение."
+	const refuse = "Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение."
+	tr := func(l string) string { return translateErrors(l, reset, refuse) }
+	smart := "ERROR [1 22ms] connection: open connection to example.com:443 using outbound/direct[direct]: read tcp 10.0.0.2:5->203.0.113.5:443: wsarecv: " + reset
+	if smartFailRe.MatchString(smart) || !smartFailRe.MatchString(tr(smart)) {
+		t.Error("умный режим:", tr(smart))
+	}
+	zap := strings.Replace(smart, "outbound/direct[direct]", "outbound/selector["+tagZapretOut+"]", 1)
+	if _, _, ok := parseZapretFail(tr(zap)); !ok {
+		t.Error("zapret:", tr(zap))
+	}
+	dns := "ERROR dns: exchange: read tcp 10.0.0.2:5->77.88.8.8:853: wsarecv: " + reset
+	if !dnsFailLine(tr(dns), "77.88.8.8") {
+		t.Error("DNS:", tr(dns))
+	}
+	if !refusedText(tr("connectex: " + refuse)) {
+		t.Error("отказ:", tr(refuse))
+	}
+	if english := "dial tcp 203.0.113.5:443: i/o timeout"; tr(english) != english {
+		t.Error("лишняя замена")
+	}
+}
