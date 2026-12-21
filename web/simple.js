@@ -124,7 +124,7 @@ const NaivkaSimple = (() => {
     } catch (e) { err.textContent = e.message.split('\n')[0]; }
   }
 
-  // «Не работает?»: три понятных шага вместо полной диагностики.
+  // «Не работает?»: понятные шаги вместо полной диагностики.
   function trouble() {
     const u = use();
     let dlg;
@@ -135,6 +135,9 @@ const NaivkaSimple = (() => {
         step('Переподключиться', 'Помогает чаще всего: Naivka заново выберет самый быстрый сервер.', 'Переподключить', async () => {
           if (phase() === 'on') await reconnect(); else await press();
         }),
+        needsServer(u) && S.servers.length ? step('Проверить сервер', 'Naivka найдёт, на каком шаге обрывается связь, и скажет, что делать.', 'Проверить', async () => {
+          diagnoseServer(serverById(currentServer().id) || serverById(S.selected) || S.servers[0]);
+        }) : null,
         needsZapret(u) && zapretInfo()?.installed ? step('Подобрать обход заново', 'Если не открываются YouTube или Discord: Naivka по очереди проверит способы обхода и оставит рабочий. Это пара минут.', 'Подобрать', async () => {
           try { await api('/api/zapret/pick', { full: false }); toast('Подбираю способ обхода — пара минут'); } catch (e) { toast(e.message.split('\n')[0], true); }
         }) : null,

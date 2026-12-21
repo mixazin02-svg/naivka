@@ -277,6 +277,7 @@ func (a *App) routes() http.Handler {
 	})
 	api("POST", "/api/select", a.apiSelect)
 	api("POST", "/api/test", a.apiTest)
+	api("POST", "/api/server/diagnose", a.apiDiagnose)
 	api("GET", "/api/test/results", func(*http.Request) (any, error) { return serverTests.view(), nil })
 	api("GET", "/api/conns", func(*http.Request) (any, error) {
 		cl := a.core.Clash()

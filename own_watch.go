@@ -389,7 +389,23 @@ func socks5Connect(c net.Conn, addr string) error {
 		return err
 	}
 	if rep[1] != 0 {
+		if rep[1] == 5 {
+			return errors.New("socks5: connection refused")
+		}
 		return fmt.Errorf("socks5: код %d", rep[1])
 	}
-	return nil
+	// Адрес в конце ответа тоже дочитываем: иначе он попал бы в начало данных самого соединения.
+	n := 4 + 2
+	switch rep[3] {
+	case 3:
+		var l [1]byte
+		if _, err := io.ReadFull(c, l[:]); err != nil {
+			return err
+		}
+		n = int(l[0]) + 2
+	case 4:
+		n = 16 + 2
+	}
+	_, err = io.ReadFull(c, make([]byte, n))
+	return err
 }

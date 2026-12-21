@@ -2592,6 +2592,44 @@ function delayEl(id) {
   return h('span', { class: 'delay ' + cls, title: d.kind === 'tls' ? 'TLS-рукопожатие без подключения' : 'Реальный запрос через сервер' }, `${d.ms} мс` + (d.kind === 'tls' ? ' TLS' : ''));
 }
 
+// «Почему не работает?»: Naivka по шагам проверяет один сервер и говорит, где обрывается связь.
+function diagnoseServer(sv, withoutZapret) {
+  const body = h('div', { class: 'diag', role: 'status' });
+  const extra = h('span', { class: 'row' });
+  const again = h('button', { class: 'btn', onclick: () => run(false) }, 'Проверить снова');
+  const dlg = openDialog(h('h2', null, 'Почему не работает?'), h('p', { class: 'hint' }, sv.name || sv.host), body,
+    h('div', { class: 'row end mt' }, extra, again, h('button', { class: 'btn primary', onclick: () => dlg.close() }, 'Готово')));
+  dlg.classList.add('simple-dialog');
+  async function run(noZapret) {
+    again.disabled = true;
+    extra.replaceChildren();
+    body.replaceChildren(h('p', { class: 'hint' }, noZapret ? 'Проверяю без zapret — он включится обратно сам…' : 'Проверяю сервер — это до полуминуты…'));
+    try {
+      if (!await saveNow()) return;
+      const r = await api('/api/server/diagnose', { id: sv.id, withoutZapret: noZapret });
+      if (!dlg.isConnected) return;
+      body.replaceChildren(
+        h('p', { class: 'diag-title ' + (r.ok ? 'good' : 'bad') }, r.title),
+        h('p', null, r.advice),
+        r.steps.length ? h('ul', { class: 'diag-steps' }, r.steps.map(x => h('li', { class: x.ok ? 'ok' : 'no' }, h('b', null, x.name), ' ', h('span', null, x.text)))) : null);
+      if (r.action === 'nozapret') extra.append(h('button', { class: 'btn', onclick: () => run(true) }, 'Проверить без zapret'));
+      if (r.action === 'fragment') extra.append(h('button', { class: 'btn', onclick: () => maskStart() }, 'Включить маскировку'));
+    } catch (e) {
+      if (dlg.isConnected) body.replaceChildren(h('p', { class: 'err-text' }, e.message.split('\n')[0]));
+    } finally { again.disabled = false; }
+  }
+  async function maskStart() {
+    const own = S.servers.find(x => x.id === sv.id);
+    if (!own) return;
+    own.fragment = 'full';
+    save(0);
+    if (!await saveNow()) return;
+    if (phase() === 'on') { extra.replaceChildren(); body.replaceChildren(h('p', { class: 'hint' }, 'Переподключаюсь…')); await reconnect(); }
+    run(false);
+  }
+  run(!!withoutZapret);
+}
+
 function addConnectionDialog() {
   const choice = (title, note, action) => h('button', {class:'connection-choice', type:'button', onclick:()=>{dlg.close();action();}},
     h('span', null, h('b', null, title), h('small', null, note)), h('span', {'aria-hidden':'true'}, '→'));
@@ -2740,6 +2778,7 @@ function renderServers(force) {
           star),
         h('div', { class: 'scard-mid' },
           h('div', { class: 'scard-delay' }, pingBars(d), delayEl(sv.id) || h('span', { class: 'delay cell-sub' }, 'не проверен')),
+          d && d.error ? h('button', { class: 'btn small', type: 'button', 'data-server-action': 'why', title: 'Найти, на каком шаге обрывается связь с сервером', onclick: () => diagnoseServer(sv) }, 'Почему?') : null,
           nowTag === 's-' + sv.id ? h('span', { class: 'live-tag' }, 'сейчас') : null,
           hist?.length > 1 && window.Companion ? h('small',{class:'hint'},Companion.quality(hist)) : null,
           h('div', { class: 'scard-spark' }, spark(hist, 130, 26))),

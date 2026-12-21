@@ -91,10 +91,19 @@ func TestSocks5Connect(t *testing.T) {
 			io.ReadFull(sv, head) // 5 1 0 3 len
 			io.ReadFull(sv, make([]byte, int(head[4])+2))
 			sv.Write([]byte{5, code, 0, 1, 0, 0, 0, 0, 0, 0})
+			if code == 0 {
+				sv.Write([]byte("данные"))
+			}
 		}()
 		err := socks5Connect(cl, "vps.example:443")
 		if (err == nil) != (code == 0) {
 			t.Fatal(code, err)
+		}
+		if code == 0 { // после ответа идут сразу данные сервера, без остатков адреса
+			b := make([]byte, len("данные"))
+			if _, err := io.ReadFull(cl, b); err != nil || string(b) != "данные" {
+				t.Fatalf("в начале данных мусор: %q %v", b, err)
+			}
 		}
 		cl.Close()
 	}

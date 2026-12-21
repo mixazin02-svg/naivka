@@ -202,6 +202,7 @@ func subscriptionKey(s Server) string {
 	s.ID = ""
 	s.Name = ""
 	s.Fav = false
+	s.Fragment = "" // маскировку включает человек, в ссылках её нет
 	s.SubscriptionID = ""
 	b, _ := json.Marshal(s)
 	sum := sha256.Sum256(b)
@@ -347,6 +348,7 @@ func mergeSubscriptionSettings(dst, current *Settings) {
 	for _, sv := range dst.Servers {
 		if latest, ok := managed[sv.ID]; ok {
 			latest.Fav = sv.Fav
+			latest.Fragment = sv.Fragment // выбор этого компьютера, а не подписки
 			out = append(out, latest)
 			seen[sv.ID] = true
 		} else if sv.SubscriptionID == "" {
@@ -392,6 +394,9 @@ func replaceSubscription(s *Settings, id string, incoming []Server, connected bo
 		if ok && !used[prior.ID] {
 			sv.ID = prior.ID
 			sv.Fav = prior.Fav
+			if sv.Fragment == "" {
+				sv.Fragment = prior.Fragment
+			}
 		} else {
 			sv.ID = "sub-" + id + "-" + subscriptionKey(sv)
 		}

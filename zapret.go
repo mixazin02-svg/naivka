@@ -712,6 +712,25 @@ func (z *Zapret) Stop() {
 	z.stop()
 }
 
+// Paused ненадолго останавливает zapret, выполняет fn и запускает ту же стратегию снова.
+func (z *Zapret) Paused(fn func()) error {
+	z.startMu.Lock()
+	defer z.startMu.Unlock()
+	z.pmu.Lock()
+	strategy, ok := z.strategy, z.running && !z.pick.Active && !z.trial.Active
+	z.pmu.Unlock()
+	if !ok {
+		return errors.New("zapret сейчас не работает или идёт подбор стратегии")
+	}
+	z.stop()
+	fn()
+	if err := z.startLocked(z.a.settingsCopy(), strategy); err != nil {
+		go z.a.applyZapretRoute() // не поднялся — его сайты через сервер
+		return fmt.Errorf("zapret не запустился снова: %s", firstLine(err.Error()))
+	}
+	return nil
+}
+
 func (z *Zapret) stop() {
 	z.pmu.Lock()
 	cmd, done := z.cmd, z.done

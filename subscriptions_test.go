@@ -84,13 +84,14 @@ func TestSubscriptionReplacePreservesSelectionAndFavorites(t *testing.T) {
 	id := s.Servers[0].ID
 	s.Selected = id
 	s.Servers[0].Fav = true
+	s.Servers[0].Fragment = "full"
 	rotated := append([]Server(nil), list...)
 	rotated[0].Password = "rotated"
 	rotated[0].Name = "New name"
 	if e := replaceSubscription(s, "a", rotated, true); e != nil {
 		t.Fatal(e)
 	}
-	if s.Selected != id || s.Servers[0].ID != id || !s.Servers[0].Fav || s.Servers[0].Password != "rotated" {
+	if s.Selected != id || s.Servers[0].ID != id || !s.Servers[0].Fav || s.Servers[0].Fragment != "full" || s.Servers[0].Password != "rotated" {
 		t.Fatal(s.Servers)
 	}
 	before := s.clone()
