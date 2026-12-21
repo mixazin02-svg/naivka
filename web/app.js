@@ -503,6 +503,7 @@ async function flushSettings() {
 async function refreshState() {
   try { ST = await api('/api/state'); window.NaivkaExperience?.observe(ST, PX?.selected === "auto" ? PX?.autoNow : PX?.selected); } catch (_) { return; }
   updateStatus();
+  if (S && !MINI && ST.invite) window.Invites?.ask(ST.invite);
 }
 
 async function refreshProxies() {
@@ -3461,6 +3462,7 @@ function friendLinks(o, f, fresh) {
     h('div', { class: 'row end mt' },
       h('button', { class: 'btn', onclick: () => copy(f.links[cur]) }, 'Скопировать эту'),
       h('button', { class: 'btn', onclick: () => copy(f.links.join('\n')) }, 'Скопировать все'),
+      h('button', { class: 'btn', onclick: () => { d.close(); Invites.make({ links: f.links }, f.name); } }, 'Приглашение для Naivka'),
       h('button', { class: 'btn primary', autofocus: true, onclick: () => d.close() }, 'Готово')));
   show();
 }

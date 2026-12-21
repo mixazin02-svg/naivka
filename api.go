@@ -147,6 +147,9 @@ func (a *App) routes() http.Handler {
 	})
 	api("POST", "/api/settings", a.apiSaveSettings)
 	api("POST", "/api/import", a.apiImport)
+	api("POST", "/api/invite", a.apiInviteMake)
+	api("POST", "/api/invite/open", a.apiInviteOpen)
+	api("POST", "/api/invite/close", a.apiInviteClose)
 	api("POST", "/api/subscriptions/preview", a.apiSubscriptionPreview)
 	api("POST", "/api/subscriptions/preview-update", a.apiSubscriptionPreviewUpdate)
 	api("POST", "/api/subscriptions/add", a.apiSubscriptionAdd)
@@ -462,7 +465,7 @@ func (a *App) routes() http.Handler {
 		}
 		wasRunning := a.core.Running()
 		a.pause()
-		if err := relaunchElevated(true, wasRunning || req.Connect); err != nil {
+		if err := relaunchElevated(true, wasRunning || req.Connect, ""); err != nil {
 			if wasRunning {
 				go a.connect()
 			}
@@ -497,19 +500,21 @@ func (a *App) hostGuard(next http.Handler) http.Handler {
 
 type stateResp struct {
 	CoreStatus
-	Admin        bool   `json:"admin"`
-	OS           string `json:"os"`
-	NeedsRestart bool   `json:"needsRestart"`
-	MixedPort    int    `json:"mixedPort"`
-	Servers      int    `json:"servers"`
-	DataDir      string `json:"dataDir"`
-	Portable     bool   `json:"portable"`
-	Secrets      bool   `json:"secrets"`   // пароли зашифрованы DPAPI
-	Protected    bool   `json:"protected"` // ядро в Program Files
-	Legacy       bool   `json:"legacy"`    // Windows 7/8
-	Install      bool   `json:"install"`   // есть установка своего сервера по SSH
-	ZapretOn     bool   `json:"zapretOn"`  // zapret работает (для режима «Только zapret»)
-	ZapretSince  int64  `json:"zapretSince"`
+	Admin bool `json:"admin"`
+	// Invite — приглашение ждёт ответа в окне.
+	Invite       *inviteView `json:"invite,omitempty"`
+	OS           string      `json:"os"`
+	NeedsRestart bool        `json:"needsRestart"`
+	MixedPort    int         `json:"mixedPort"`
+	Servers      int         `json:"servers"`
+	DataDir      string      `json:"dataDir"`
+	Portable     bool        `json:"portable"`
+	Secrets      bool        `json:"secrets"`   // пароли зашифрованы DPAPI
+	Protected    bool        `json:"protected"` // ядро в Program Files
+	Legacy       bool        `json:"legacy"`    // Windows 7/8
+	Install      bool        `json:"install"`   // есть установка своего сервера по SSH
+	ZapretOn     bool        `json:"zapretOn"`  // zapret работает (для режима «Только zapret»)
+	ZapretSince  int64       `json:"zapretSince"`
 
 	Conflicts []ConflictInfo `json:"conflicts"`          // мешающие программы
 	Reviving  bool           `json:"reviving"`           // ядро упало, сторож поднимает его снова
@@ -568,7 +573,12 @@ func (a *App) apiState(*http.Request) (any, error) {
 			notes[sv.ID] = note
 		}
 	}
+	var invite *inviteView
+	if a.invite != nil {
+		invite = &a.invite.view
+	}
 	return stateResp{
+		Invite:       invite,
 		ServerNotes:  notes,
 		Conflicts:    conflicts,
 		Reviving:     reviving,
@@ -743,25 +753,51 @@ func (a *App) applySelectionNowLocked() {
 }
 
 func (a *App) apiImport(r *http.Request) (any, error) {
-	a.selectionMu.Lock()
-	defer a.selectionMu.Unlock()
 	var req struct {
 		Text string `json:"text"`
 	}
 	if err := decode(r, &req); err != nil {
 		return nil, err
 	}
-	servers, errs, notes := parseShareLinksNotes(req.Text)
+	servers, errs, notes := parseShareLinksNotes(expandInvites(req.Text))
 	if len(servers) == 0 && len(errs) == 0 {
 		return nil, errors.New("Не найдено ни одной ссылки")
 	}
+	added, ns, err := a.addServers(servers, false)
+	if err != nil {
+		return nil, err
+	}
+	if errs == nil {
+		errs, notes = []string{}, []string{}
+	}
+	// notes — по строке на каждую ошибку: «Название» (протокол): причина.
+	return map[string]any{"added": added, "errors": errs, "notes": notes, "settings": ns}, nil
+}
+
+// addServers добавляет серверы и сохраняет настройки; onlyNew — уже добавленные не повторяет.
+func (a *App) addServers(servers []Server, onlyNew bool) (int, *Settings, error) {
+	a.selectionMu.Lock()
+	defer a.selectionMu.Unlock()
 	a.mu.Lock()
 	ns := a.settings.clone()
-	ns.Servers = append(ns.Servers, servers...)
+	known := map[string]bool{}
+	for _, sv := range ns.Servers {
+		known[subscriptionKey(sv)] = true
+	}
+	added := 0
+	for _, sv := range servers {
+		k := subscriptionKey(sv)
+		if onlyNew && known[k] {
+			continue
+		}
+		known[k] = true
+		ns.Servers = append(ns.Servers, sv)
+		added++
+	}
 	ns.normalize()
 	if err := SaveSettings(a.dir, ns); err != nil {
 		a.mu.Unlock()
-		return nil, err
+		return 0, nil, err
 	}
 	a.settings = ns
 	a.mu.Unlock()
@@ -772,11 +808,7 @@ func (a *App) apiImport(r *http.Request) (any, error) {
 	if wasRepairing && !a.isRestarting() {
 		a.applySelectionNowLocked()
 	}
-	if errs == nil {
-		errs, notes = []string{}, []string{}
-	}
-	// notes — по строке на каждую ошибку: «Название» (протокол): причина.
-	return map[string]any{"added": len(servers), "errors": errs, "notes": notes, "settings": ns}, nil
+	return added, ns, nil
 }
 
 func (a *App) apiSelect(r *http.Request) (any, error) {

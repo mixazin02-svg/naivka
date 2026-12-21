@@ -12,7 +12,7 @@ import (
 // запускается на Linux/macOS — это удобно для отладки генератора конфигов.
 
 func isAdmin() bool { return os.Geteuid() == 0 }
-func relaunchElevated(bool, bool) error {
+func relaunchElevated(bool, bool, string) error {
 	return fmt.Errorf("перезапуск с правами поддерживается только в Windows")
 }
 func messageBox(title, text string)    { fmt.Fprintln(os.Stderr, title+": "+text) }
@@ -29,6 +29,7 @@ func createAutostartTask() error {
 	return fmt.Errorf("задача автозапуска поддерживается только в Windows")
 }
 func legacyWindows() bool { return false }
+func registerInvites()    {}
 
 func setAutostart(enable, elevated bool) error {
 	if enable {

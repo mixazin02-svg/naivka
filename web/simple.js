@@ -216,7 +216,13 @@ const NaivkaSimple = (() => {
     const timer = setInterval(fill, 500);
     dlg = openDialog(h('h2', null, 'Сервер'), list,
       more('Добавить сервер', '', pasteBox(() => { last = ''; fill(); toast('Сервер добавлен'); })),
-      h('div', { class: 'row end mt' }, testBtn, h('button', { class: 'btn primary', onclick: () => dlg.close() }, 'Готово')));
+      h('div', { class: 'row end mt' },
+        h('button', { class: 'btn link', onclick: () => {
+          const sv = serverById(S.selected) || serverById(currentServer().id) || S.servers[0];
+          dlg.close();
+          Invites.make({ ids: [sv.id] }, sv.name || sv.host);
+        } }, 'Пригласить друга'),
+        testBtn, h('button', { class: 'btn primary', onclick: () => dlg.close() }, 'Готово')));
     dlg.classList.add('simple-dialog');
     dlg.addEventListener('close', () => clearInterval(timer));
   }
