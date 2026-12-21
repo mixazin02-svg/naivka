@@ -61,6 +61,10 @@ jobs:
             "$xr" version | head -1
             SINGBOX="$d/sing-box" XRAY="$xr" go test -mod=vendor -count=1 -run 'TestProfileCompatWithCores|TestFingerprintConfigWithSingbox|TestXrayConfig|TestXrayRejectedWithCore|TestZapretRouteConfig|TestYouTubeDNS' -v . | grep -vE '^=== '
           done
+      - name: Программа целиком (без окна)
+        run: |
+          go build -mod=vendor -o "$RUNNER_TEMP/naivka-smoke" .
+          node tests/app-smoke.cjs "$RUNNER_TEMP/naivka-smoke"
       - name: Сборка под Windows
         run: |
           GOOS=windows GOARCH=amd64 go build -mod=vendor -o /dev/null .
@@ -86,7 +90,7 @@ jobs:
 
   windows-update:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -100,6 +104,12 @@ jobs:
           $env:NAIVKA_TEST_ZAPRET_ZIP = Join-Path $env:RUNNER_TEMP zapret-2.zip
           Invoke-WebRequest https://github.com/Flowseal/zapret-discord-youtube/releases/download/2.0.0/zapret-discord-youtube-2.0.0.zip -OutFile $env:NAIVKA_TEST_ZAPRET_ZIP
           go test -mod=vendor -count=1 -v -run '^TestZapretReleaseStrategies$' .
+      - name: Настоящий Naivka.exe — запуск, ядро, zapret, приглашение, выход
+        shell: pwsh
+        run: |
+          go build -mod=vendor -ldflags "-H windowsgui" -o "$env:RUNNER_TEMP/smoke/Naivka.exe" .
+          node tests/app-smoke.cjs "$env:RUNNER_TEMP/smoke/Naivka.exe" --full
+          exit $LASTEXITCODE
       - name: Lifecycle and update processes on Windows
         run: go test -v -mod=vendor -count=1 -timeout=3m -run "^(TestVersion|TestUpdate|TestSupervisor|TestFinalUpdate|TestLifecycle|TestExeCandidates|TestRepair|TestHomeLayout|TestUnknownHomeLayout|TestServerScores|TestServerChoice|TestServerScoreTick|TestServerFailback|TestVPSOwnHost|TestServerList)" ./...
 
