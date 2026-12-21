@@ -76,7 +76,7 @@ func (w *WL) Servers(s *Settings) []Server {
 		if !s.WL.IncludeRU && strings.HasPrefix(sv.Name, ruFlag) {
 			continue
 		}
-		if serverUnusable(sv) != "" || (needsXray(sv) && (w.a.xray == nil || !w.a.xray.Present())) {
+		if serverUnusable(sv) != "" || (needsXray(sv) && (w.a.xray == nil || !w.a.xray.Present() || w.a.xray.Rejected(sv) != "")) {
 			continue
 		}
 		out = append(out, sv)
@@ -336,6 +336,8 @@ func (w *WL) View() WLView {
 			it.Why = "не поддерживается"
 		case needsXray(sv) && !xrayOK:
 			it.Why = "нужен Xray"
+		case w.a.xrayRejected(sv) != "":
+			it.Why = "не поддерживается"
 		default:
 			it.Why = "сверх лимита"
 		}

@@ -17,7 +17,7 @@ func TestReportServersShowsSelectionAndActualRoute(t *testing.T) {
 	s.Selected = "b"
 	var out []string
 	line := func(f string, v ...any) { out = append(out, fmt.Sprintf(f, v...)) }
-	reportServers(line, s, &ProxyView{Selected: "s-a", Delays: map[string]int{"s-a": 0, "s-b": 120}}, false)
+	reportServers(line, s, &ProxyView{Selected: "s-a", Delays: map[string]int{"s-a": 0, "s-b": 120}}, false, func(Server) string { return "" })
 	text := strings.Join(out, "\n")
 	for _, want := range []string{
 		"Выбран в настройках: сервер-2; переход на рабочий сервер: true",
@@ -38,7 +38,7 @@ func TestReportServersShowsSelectionAndActualRoute(t *testing.T) {
 
 func reportServersNoCore(s *Settings) bool {
 	var out []string
-	reportServers(func(f string, v ...any) { out = append(out, fmt.Sprintf(f, v...)) }, s, nil, true)
+	reportServers(func(f string, v ...any) { out = append(out, fmt.Sprintf(f, v...)) }, s, nil, true, func(Server) string { return "" })
 	return strings.Contains(strings.Join(out, "\n"), "Трафик сейчас")
 }
 

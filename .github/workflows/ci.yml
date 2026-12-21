@@ -43,15 +43,24 @@ jobs:
           SB_SHA: 735c69efe07748af75f29ab5cb6c75b233980cc8591cb8439b037e2d1d1d00ef
           XR_VER: "26.3.27"
           XR_SHA: 23cd9af937744d97776ee35ecad4972cf4b2109d1e0fe6be9930467608f7c8ae
+          # Свежая версия: у людей стоит она, и она строже к старым профилям.
+          XR_NEW: "26.11.9"
+          XR_NEW_SHA: b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82
         run: |
+          set -o pipefail # иначе упавший go test скрывает grep
           d="$RUNNER_TEMP/cores" && mkdir -p "$d" && cd "$d"
           curl -fsSL -o sb.tgz "https://github.com/SagerNet/sing-box/releases/download/v$SB_VER/sing-box-$SB_VER-linux-amd64.tar.gz"
           curl -fsSL -o xr.zip "https://github.com/XTLS/Xray-core/releases/download/v$XR_VER/Xray-linux-64.zip"
-          printf '%s  sb.tgz\n%s  xr.zip\n' "$SB_SHA" "$XR_SHA" | sha256sum -c -
+          curl -fsSL -o xr-new.zip "https://github.com/XTLS/Xray-core/releases/download/v$XR_NEW/Xray-linux-64.zip"
+          printf '%s  sb.tgz\n%s  xr.zip\n%s  xr-new.zip\n' "$SB_SHA" "$XR_SHA" "$XR_NEW_SHA" | sha256sum -c -
           tar xzf sb.tgz --strip-components=1 "sing-box-$SB_VER-linux-amd64/sing-box"
           unzip -q xr.zip xray
+          mkdir new && unzip -q xr-new.zip xray -d new
           cd "$GITHUB_WORKSPACE"
-          SINGBOX="$d/sing-box" XRAY="$d/xray" go test -mod=vendor -count=1 -run 'TestProfileCompatWithCores|TestFingerprintConfigWithSingbox|TestXrayConfig' -v . | grep -E '^(---|ok|FAIL|PASS)'
+          for xr in "$d/xray" "$d/new/xray"; do
+            "$xr" version | head -1
+            SINGBOX="$d/sing-box" XRAY="$xr" go test -mod=vendor -count=1 -run 'TestProfileCompatWithCores|TestFingerprintConfigWithSingbox|TestXrayConfig|TestXrayRejectedWithCore|TestZapretRouteConfig|TestYouTubeDNS' -v . | grep -vE '^=== '
+          done
       - name: Сборка под Windows
         run: |
           GOOS=windows GOARCH=amd64 go build -mod=vendor -o /dev/null .

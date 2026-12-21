@@ -202,6 +202,16 @@ func TestProfileCompatWithCores(t *testing.T) {
 			sv.Fragment = "full" // и маскировка начала соединения должна приниматься ядром
 		}
 		if needsXray(sv) {
+			if sv.Type == "vless" && sv.Security == "none" && sv.Encryption == "" {
+				// Xray 26.11 не пускает VLESS без шифрования: тогда нужна понятная причина, а не сбой.
+				b, _ := json.Marshal(buildXrayConfig(map[string]Server{"t": sv}, map[string]int{"t": 30001}))
+				p := filepath.Join(dir, name+".json")
+				_ = os.WriteFile(p, b, 0o600)
+				if out, err := exec.Command(xr, "run", "-test", "-c", p).CombinedOutput(); err != nil && !strings.Contains(xrayRejectText(string(out)), "VLESS без шифрования") {
+					t.Errorf("%s: %s", name, out)
+				}
+				continue
+			}
 			run(name, buildXrayConfig(map[string]Server{"t": sv}, map[string]int{"t": 30001}), xr, "run", "-test", "-c")
 			continue
 		}

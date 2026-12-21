@@ -556,6 +556,9 @@ func (a *App) apiState(*http.Request) (any, error) {
 		note := serverUnusable(sv)
 		if note == "" && needsXray(sv) {
 			note = "xray"
+			if why := a.xrayRejected(sv); why != "" {
+				note = why
+			}
 		}
 		if note != "" {
 			if notes == nil {

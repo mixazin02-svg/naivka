@@ -35,6 +35,9 @@ type Xray struct {
 
 	stopping bool
 	revives  crashBudget
+
+	badMu sync.Mutex
+	bad   map[string]string // серверы, которые не принимает установленный Xray: ключ → причина
 }
 
 func newXray(a *App) *Xray {
@@ -300,26 +303,68 @@ func (x *Xray) Sync(servers map[string]Server) map[string]int {
 	}
 	x.pmu.Unlock()
 	x.Stop()
-	ports := map[string]int{}
-	for t := range servers {
-		if p, err := freePort(); err == nil {
-			ports[t] = p
-		}
-	}
-	cfgPath := filepath.Join(x.a.core.runDir(), "xray.json")
-	cb, _ := json.MarshalIndent(buildXrayConfig(servers, ports), "", "  ")
-	if err := os.WriteFile(cfgPath, cb, 0o600); err != nil {
-		x.a.core.logs.Add("[xray] " + err.Error())
+	good, _ := x.splitRejected(servers) // о ком уже знаем — не проверяем заново
+	if len(good) == 0 {
 		return nil
 	}
-	if err := x.start(cfgPath, ports); err != nil {
+	ports, err := x.run(good)
+	if err != nil {
+		if n := x.findRejected(good); n > 0 {
+			var bad map[string]string
+			good, bad = x.splitRejected(good)
+			x.reportRejected(servers, bad)
+			if len(good) == 0 {
+				return nil
+			}
+			ports, err = x.run(good)
+		}
+	}
+	if err != nil {
 		x.a.mon.Event("error", "Xray не запустился: "+firstLine(err.Error())+" — серверы, которым он нужен, пропущены", false)
 		return nil
 	}
 	x.pmu.Lock()
-	x.key, x.ports = key, ports
+	if x.cmd != nil {
+		x.key, x.ports = key, ports
+	}
 	x.pmu.Unlock()
 	return ports
+}
+
+func (x *Xray) reportRejected(servers map[string]Server, bad map[string]string) {
+	tags := make([]string, 0, len(bad))
+	for t := range bad {
+		tags = append(tags, t)
+	}
+	sort.Strings(tags)
+	for i, t := range tags {
+		if i == 3 {
+			x.a.mon.Event("warn", fmt.Sprintf("Xray не принимает ещё серверов: %d — причины в списке серверов", len(tags)-i), false)
+			return
+		}
+		x.a.mon.Event("warn", fmt.Sprintf("Сервер «%s» пропущен: %s", servers[t].Name, bad[t]), false)
+	}
+}
+
+// run пишет конфиг и запускает Xray с этими серверами.
+func (x *Xray) run(servers map[string]Server) (map[string]int, error) {
+	ports := map[string]int{}
+	for t := range servers {
+		p, err := freePort()
+		if err != nil {
+			return nil, err
+		}
+		ports[t] = p
+	}
+	cfgPath := filepath.Join(x.a.core.runDir(), "xray.json")
+	cb, _ := json.MarshalIndent(buildXrayConfig(servers, ports), "", "  ")
+	if err := os.WriteFile(cfgPath, cb, 0o600); err != nil {
+		return nil, err
+	}
+	if err := x.start(cfgPath, ports); err != nil {
+		return nil, err
+	}
+	return ports, nil
 }
 
 func (x *Xray) start(cfgPath string, ports map[string]int) error {

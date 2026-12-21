@@ -598,7 +598,7 @@ func TestSmartObserveAndLists(t *testing.T) {
 
 func TestYouTubeDNS(t *testing.T) {
 	s := DefaultSettings()
-	s.Servers = []Server{{ID: "a", Type: "naive", Name: "A", Host: "a.example", Port: 443, Username: "u", Password: "p"}}
+	s.Servers = []Server{{ID: "a", Type: "trojan", Name: "A", Host: "a.example", Port: 443, Security: "tls", Password: "p"}}
 	s.Selected = "a"
 	s.Zapret.Enabled = true
 	env := ConfigEnv{ZapretActive: true, ZapretRoute: true, ZapretDomains: []string{"youtube.com", "googlevideo.com", "discord.com"}, YouTubeDNS: true}

@@ -98,7 +98,9 @@ type ConfigEnv struct {
 	// ServerProbes — служебные входы для теста скорости: тег сервера или группы → порт.
 	ServerProbes func(tags []string) map[string]int
 	// XrayPorts — серверы xHTTP: тег → локальный вход Xray. Без входа сервер пропускается.
-	XrayPorts     map[string]int
+	XrayPorts map[string]int
+	// XrayBad — серверы, которые установленный Xray не принимает: тег → причина.
+	XrayBad       map[string]string
 	ExternalPorts map[string]int
 	ExternalNaive bool
 	// InlineLists — скачанные текстовые списки по ссылке: id → домены и IP.
@@ -148,6 +150,7 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 	outbounds := []any{M{"type": "direct", "tag": tagDirect}}
 	var serverTags []any
 	selected := tagAuto
+	rejected := ""
 	for _, sv := range s.Servers {
 		if sv.Type == "mieru" || (sv.Type == "naive" && !sv.UoT && env.ExternalNaive) {
 			p := env.ExternalPorts[serverTag(sv)]
@@ -182,7 +185,13 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 		if needsXray(sv) {
 			p := env.XrayPorts[serverTag(sv)]
 			if p == 0 {
-				continue // нет Xray — сервер не может работать
+				if why := env.XrayBad[serverTag(sv)]; why != "" {
+					if sv.ID == s.Selected {
+						return nil, fmt.Errorf("Сервер «%s»: %s", sv.Name, why)
+					}
+					rejected = why
+				}
+				continue // нет Xray или он не принимает сервер — работать он не может
 			}
 			outbounds = append(outbounds, xrayBridge(serverTag(sv), p))
 			serverTags = append(serverTags, serverTag(sv))
@@ -252,6 +261,9 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 			outbounds = append(outbounds, vlessOutbound(sv, tag))
 		}
 		wlTags = append(wlTags, tag)
+	}
+	if len(serverTags) == 0 && len(wlTags) == 0 && rejected != "" {
+		return nil, errors.New("Нет доступных серверов: " + rejected)
 	}
 	if len(serverTags) == 0 && len(wlTags) == 0 {
 		return nil, errors.New("Нет доступных серверов. Проверьте установку компонентов NaïveProxy / Mieru / Xray в настройках и поддержку протокола ядром")

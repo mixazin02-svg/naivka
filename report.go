@@ -272,7 +272,7 @@ func (a *App) buildReport() string {
 	}
 	line("")
 	line("== Серверы ==")
-	reportServers(line, s, a.reportProxies(), a.xray != nil && a.xray.Present())
+	reportServers(line, s, a.reportProxies(), a.xray != nil && a.xray.Present(), a.xrayRejected)
 	line("")
 	line("== Настройки (без паролей, адресов и списков сайтов) ==")
 	var raw any
@@ -327,7 +327,7 @@ func (a *App) reportProxies() *ProxyView {
 
 // reportServers: серверы по номерам (имена и адреса не попадают в отчёт), какой выбран в настройках,
 // через какой реально идёт трафик, последний замер и почему сервер не попал в конфиг.
-func reportServers(line func(string, ...any), s *Settings, px *ProxyView, xray bool) {
+func reportServers(line func(string, ...any), s *Settings, px *ProxyView, xray bool, rejected func(Server) string) {
 	label := func(tag string) string {
 		switch tag {
 		case "":
@@ -372,6 +372,8 @@ func reportServers(line func(string, ...any), s *Settings, px *ProxyView, xray b
 			notes = append(notes, "выбран")
 		}
 		if why := serverUnusable(sv); why != "" {
+			notes = append(notes, "не в конфиге: "+why)
+		} else if why := rejected(sv); why != "" {
 			notes = append(notes, "не в конфиге: "+why)
 		} else if needsXray(sv) && !xray {
 			notes = append(notes, "не в конфиге: нужен Xray")

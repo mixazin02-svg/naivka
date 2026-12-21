@@ -188,9 +188,11 @@ func (a *App) fillEnv(s *Settings, env *ConfigEnv) {
 	}
 	if env.APIPort > 0 {
 		env.XrayPorts = a.xray.Sync(xs)
+		_, env.XrayBad = a.xray.splitRejected(xs)
 	} else if a.xray.Present() { // превью конфига: Xray не запускаем, порты условные
 		env.XrayPorts = map[string]int{}
 		i := 0
+		xs, env.XrayBad = a.xray.splitRejected(xs)
 		for t := range xs {
 			env.XrayPorts[t] = 20000 + i
 			i++
