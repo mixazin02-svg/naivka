@@ -8,10 +8,15 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"errors"
 	"io"
 	"math/big"
 	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -170,4 +175,84 @@ func diagCert(t *testing.T) tls.Certificate {
 		t.Fatal(err)
 	}
 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+}
+
+// Прямая проверка через работающее ядро видит закрытый порт: ядро не должно отвечать «открыто» раньше,
+// чем дозвонилось. SINGBOX=/путь/sing-box go test -run TestDirectProbeThroughCore .
+func TestDirectProbeThroughCore(t *testing.T) {
+	bin := os.Getenv("SINGBOX")
+	if bin == "" {
+		t.Skip("нужен SINGBOX")
+	}
+	ports := make([]int, 4)
+	for i := range ports {
+		p, err := freePort()
+		if err != nil {
+			t.Fatal(err)
+		}
+		ports[i] = p
+	}
+	s := DefaultSettings()
+	s.MixedPort, s.Routing = ports[0], "global"
+	s.Servers = []Server{{ID: "a", Type: "trojan", Name: "A", Host: "127.0.0.1", Port: 9, Security: "tls", Password: "p"}}
+	s.Selected = "a"
+	cfg, err := BuildConfig(s, ConfigEnv{ProbeDirectPort: ports[1], ProbeProxyPort: ports[2]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	b, _ := json.Marshal(cfg)
+	b = withoutRuleSets(b)
+	_ = os.WriteFile(filepath.Join(dir, "c.json"), b, 0o600)
+	cmd := exec.Command(bin, "run", "-D", dir, "-c", filepath.Join(dir, "c.json"))
+	out := &bytes.Buffer{}
+	cmd.Stdout, cmd.Stderr = out, out
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
+	open := diagPeer(t, func([]byte) bool { return false })
+	try := func(addr string) error {
+		var c net.Conn
+		var err error
+		for i := 0; i < 50; i++ {
+			if c, err = net.Dial("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(ports[1]))); err == nil {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		if err != nil {
+			t.Fatalf("ядро не запустилось: %s", out)
+		}
+		defer c.Close()
+		_ = c.SetDeadline(time.Now().Add(5 * time.Second))
+		return socks5Connect(c, addr)
+	}
+	if err := try(open); err != nil {
+		t.Fatalf("открытый порт: %v", err)
+	}
+	if err := try(net.JoinHostPort("127.0.0.1", strconv.Itoa(ports[3]))); err == nil || !refused(err) {
+		t.Fatalf("закрытый порт выглядит открытым: %v", err)
+	}
+}
+
+// withoutRuleSets убирает списки, которые ядро качает из интернета при запуске, и правила с ними.
+// Порядок остальных правил не меняется.
+func withoutRuleSets(b []byte) []byte {
+	var cfg map[string]any
+	_ = json.Unmarshal(b, &cfg)
+	for _, part := range []string{"route", "dns"} {
+		m, _ := cfg[part].(map[string]any)
+		delete(m, "rule_set")
+		rules, _ := m["rules"].([]any)
+		keep := []any{}
+		for _, r := range rules {
+			if rb, _ := json.Marshal(r); !bytes.Contains(rb, []byte(`"rule_set"`)) {
+				keep = append(keep, r)
+			}
+		}
+		m["rules"] = keep
+	}
+	out, _ := json.Marshal(cfg)
+	return out
 }

@@ -59,7 +59,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           for xr in "$d/xray" "$d/new/xray"; do
             "$xr" version | head -1
-            SINGBOX="$d/sing-box" XRAY="$xr" go test -mod=vendor -count=1 -run 'TestProfileCompatWithCores|TestFingerprintConfigWithSingbox|TestXrayConfig|TestXrayRejectedWithCore|TestZapretRouteConfig|TestYouTubeDNS' -v . | grep -vE '^=== '
+            SINGBOX="$d/sing-box" XRAY="$xr" go test -mod=vendor -count=1 -run 'TestProfileCompatWithCores|TestFingerprintConfigWithSingbox|TestXrayConfig|TestXrayRejectedWithCore|TestZapretRouteConfig|TestYouTubeDNS|TestDirectProbeThroughCore' -v . | grep -vE '^=== '
           done
       - name: Программа целиком (без окна)
         run: |

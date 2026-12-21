@@ -378,7 +378,13 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 	}
 
 	// ---------- route ----------
-	rules := []any{M{"action": "sniff"}}
+	rules := []any{}
+	if env.ProbeDirectPort > 0 && env.ProbeProxyPort > 0 {
+		// До sniff: чтобы прочитать начало данных, sniff заранее отвечает «соединение открыто», и проверка
+		// выключенного сервера или закрытого порта видела бы, что всё работает.
+		rules = append(rules, M{"inbound": []any{"probe-direct"}, "outbound": tagDirect})
+	}
+	rules = append(rules, M{"action": "sniff"})
 	if s.Share.Enabled {
 		// раздача — только для устройств домашней сети
 		// (в sing-box «source_ip_is_private: false» значит «условие не задано» — правило отклоняло бы
@@ -398,10 +404,7 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 		}
 	}
 	if env.ProbeDirectPort > 0 && env.ProbeProxyPort > 0 {
-		rules = append(rules,
-			M{"inbound": []any{"probe-proxy"}, "outbound": tagProxy},
-			M{"inbound": []any{"probe-direct"}, "outbound": tagDirect},
-		)
+		rules = append(rules, M{"inbound": []any{"probe-proxy"}, "outbound": tagProxy})
 	}
 	if len(env.ExternalPorts) > 0 {
 		rules = append(rules, M{"process_name": []any{"naive.exe", "mieru.exe", "naive", "mieru"}, "outbound": tagDirect})
