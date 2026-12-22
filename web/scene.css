@@ -34,7 +34,12 @@ div.at { border-radius: 50%; }
 .scene-land { left: 0; top: 0; width: 3800px; height: 6000px; transform-origin: 0 0; transform: translate(var(--cx), var(--land)) scale(var(--k, 1)) translateX(-1900px); transition: transform 1.1s var(--glide); }
 .scene-land > * { position: absolute; left: 0; }
 .land path { transition: fill .9s, stroke .9s, opacity .9s; }
-.scene-ground { width: 100%; height: 5500px; background: var(--ground); transition: background-color .6s; }
+/* Зеркальное продолжение на сверхшироком экране; точка нахлёста — чтобы на стыке не было щели. */
+.scene-land > .wing { transform-origin: 0 0; transform: translateX(1px) scaleX(-1); }
+.scene-land > .wing-r { transform: translateX(7599px) scaleX(-1); }
+.bands { overflow: visible; }
+.wing :is(.peak, .pylon, .rope) { display: none; }
+.scene-ground { width: 11400px; margin-left: -3800px; height: 5500px; background: var(--ground); transition: background-color .6s; }
 .rider { top: 0; }
 /* Открыт раздел — «камера» смотрит в небо: по краям листа чистый цвет состояния. */
 .scene.away .scene-land { transform: translate(var(--cx), calc(var(--land) + 140vh)) scale(var(--k, 1)) translateX(-1900px); }

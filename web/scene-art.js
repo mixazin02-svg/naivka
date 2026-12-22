@@ -89,7 +89,8 @@ window.SCENE_ART = (() => {
     const ease = i => on(i).map((v, k) => v * .45 + off(i)[k] * .55);
     const curve = ([a, b, m, d, f]) => `C600 ${a} 1100 ${b} 1400 ${b}C1610 ${b} 1790 ${m + 34} 1900 ${m}C2010 ${m - 34} 2250 ${d} 2520 ${d}C2900 ${d} 3300 ${f} 3800 ${f}`;
     const back = ([a, b, m, d, f]) => `C3300 ${f} 2900 ${d} 2520 ${d}C2250 ${d} 2010 ${m - 34} 1900 ${m}C1790 ${m + 34} 1610 ${b} 1400 ${b}C1100 ${b} 600 ${a} 0 ${a}`;
-    const band = (g, i) => `M0 ${g(i)[0]}${curve(g(i))}L3800 ${g(i + 1)[4]}${back(g(i + 1))}Z`;
+    const band = (g, i) => `M-3800 ${g(i)[0]}H0${curve(g(i))}H7600V${g(i + 1)[4]}H3800${back(g(i + 1))}H-3800Z`;
+    // Ленты уходят далеко за края рисунка: на сверхшироком экране у них нет стыка.
     const bands = Array.from({ length: N }, (_, i) => {
       const p = path('band b' + i, band(off, i));
       for (const [name, g] of [['--off', off], ['--wait', ease], ['--on', on]]) p.style.setProperty(name, `path("${band(g, i)}")`);

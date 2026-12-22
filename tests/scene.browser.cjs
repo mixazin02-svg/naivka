@@ -124,6 +124,19 @@ async function check(browser, theme) {
       await p.close();
     }
 
+    // Сверхширокий экран: пейзаж доходит до обоих краёв, а в обычном окне лишних копий нет.
+    const wide = await open({ width: 3440, height: 1000 }); await connect(wide); await settled(wide);
+    const reach = () => wide.evaluate(() => {
+      const kids = [...document.querySelectorAll('.scene .land, .scene .scene-ground')].map(e => e.getBoundingClientRect());
+      const lands = [...document.querySelectorAll('.scene .land')].map(e => e.getBoundingClientRect());
+      return { left: Math.min(...lands.map(r => r.left)), right: Math.max(...lands.map(r => r.right)), ground: kids.some(r => r.left <= 0 && r.right >= innerWidth && r.bottom >= innerHeight),
+        gap: Math.max(...[...document.querySelectorAll('.scene .land:not(.wing, .bands)')].map(e => { const m = e.getBoundingClientRect(), l = e.parentNode.querySelector('.wing-l')?.getBoundingClientRect(); return l ? m.left - l.right : 0; })), wings: document.querySelectorAll('.scene .wing').length };
+    });
+    let far = await reach(); assert(far.left <= 0 && far.right >= 3440 && far.ground && far.gap < .1 && far.wings, `${theme}, 3440 px: картина не доходит до края: ${JSON.stringify(far)}`);
+    await wide.setViewportSize({ width: 1280, height: 800 }); await wide.waitForFunction(() => !document.querySelector('.scene .wing')); far = await reach();
+    assert(far.left <= 0 && far.right >= 1280 && far.ground, `${theme}: после сужения окна картина на месте`);
+    await wide.close();
+
     // Простой режим и первый запуск: та же картина, кнопка простого режима — на своём месте.
     let p = await open({ width: 900, height: 700 }, { simple: { enabled: true, use: 'both' } });
     await p.waitForSelector('#simple:not([hidden]) #simplePower'); await p.waitForTimeout(150); await settled(p);

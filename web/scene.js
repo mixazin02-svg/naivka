@@ -6,6 +6,7 @@
 (() => {
   const root = document.documentElement;
   const HORIZON = 300;   // высота горизонта внутри рисунка
+  const WIDTH = 3800;    // ширина рисунка, кнопка — посередине
   const MOOD = { on: 'on', wait: 'wait', revive: 'wait', err: 'err', blocked: 'err' };
   let scene = null, art = '', raf = 0, jump = true, was = '';
 
@@ -29,6 +30,15 @@
     const need = kind();
     if ((root.dataset.scene || '') !== need) { if (need) root.dataset.scene = need; else delete root.dataset.scene; jump = true; }
     return need;
+  }
+
+  // Рисунок шириной 3800 на сверхшироком экране кончается раньше окна: тогда он продолжается зеркально в обе стороны.
+  function widen(need) {
+    if (!!scene.querySelector('.wing') === need) return;
+    if (!need) { scene.querySelectorAll('.wing').forEach(e => e.remove()); return; }
+    for (const e of scene.querySelectorAll('.land:not(.bands)')) for (const side of ['wing-l', 'wing-r']) {
+      const copy = e.cloneNode(true); copy.classList.add('wing', side); e.after(copy);
+    }
   }
 
   function sync() {
@@ -63,6 +73,7 @@
     // Картина растёт вместе с кнопкой: на главной с подключением она меньше — и пейзаж отъезжает.
     scene.style.setProperty('--k', k.toFixed(4));
     scene.style.setProperty('--land', (box.top + r * 1.82 - HORIZON * k).toFixed(1) + 'px');
+    widen(Math.max(box.left + r, innerWidth - box.left - r) > WIDTH / 2 * k);
     if (jump) { void scene.offsetWidth; jump = false; requestAnimationFrame(() => scene?.classList.remove('still')); }
   }
   const ask = () => { raf ||= requestAnimationFrame(sync); };
