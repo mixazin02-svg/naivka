@@ -121,8 +121,8 @@ window.SCENE_ART = (() => {
     const clouds = [[420, 60, 0], [1240, -30, 1], [1560, 72, 1], [2250, 20, 0], [2720, 96, 1], [3180, -10, 0]].map(([x, y, k]) => { const c = px('cloud', 14, 4, path('', PX_CLOUD[k])); c.style.left = x + 'px'; c.style.top = y + 'px'; return c; });
     const sun = at('sun', path('', PX_DISC), path('core', 'M5 3h4v1h1v1h1v4h-1v1h-1v1h-4v-1h-1v-1h-1v-4h1v-1h1z')), moon = at('moon', path('', PX_DISC), path('crater', 'M8 2h3v2h-3zM3 5h2v3h-2zM9 9h3v2h-3zM6 11h1v1h-1z'));
     for (const e of [sun, moon]) { e.setAttribute('viewBox', '0 0 14 14'); e.setAttribute('shape-rendering', 'crispEdges'); }
-    return [...skies(), stars(), field(div('clouds', ...clouds)), sun, moon,
-      field(world, px('rider balloon', 9, 11, path('a', PX_BALLOON[0]), path('b', PX_BALLOON[1]), path('c', PX_BALLOON[2]), path('d', PX_BALLOON[3])), ground(620))];
+    return [...skies(), stars(), field(div('clouds', ...clouds), px('rider balloon', 9, 11, path('a', PX_BALLOON[0]), path('b', PX_BALLOON[1]), path('c', PX_BALLOON[2]), path('d', PX_BALLOON[3]))), sun, moon,
+      field(world, ground(620))];
   }
 
   // «Своя»: круги от кнопки в выбранных человеком цветах.
