@@ -48,9 +48,10 @@
 :root[data-skin="blocks"] :is(h2, h3) { letter-spacing: 0; color: var(--ink); }
 
 /* Светлая поверхность получает собственные читаемые цвета текста и состояний. */
-:root[data-skin="blocks"] :is(.card, .panel, .set-card, .scard, .tile, .preset, .choice, .stage-ready, .own-proto, dialog, .path-pop, .mini, .onb-core, .live-col),
+:root[data-skin="blocks"] :is(.card, .panel, .set-card, .scard, .tile, .preset, .choice, .stage-ready, .own-proto, dialog, .path-pop, .mini, .onb-core, .live-col, .os-tile, .os-head, .os-load, .os-people, .route-pop, .simple-line),
 :root[data-skin="blocks"] .home-calm .stage-head {
-  --ink: #302A22; --muted: #655C4D; --faint: #897B66; --line: #A89577;
+  --ink: #302A22; --muted: #655C4D; --faint: #726550; --line: #A89577;
+  --bg: #F5EAD4; --layer: #F1E5CC; --os-good: #3E7D52; --os-mid: #875A17; --os-bad: #A62F48;
   --surface: #E8D9BC; --raised: #F5EAD4; --tunnel: #A64934; --tunnel-soft: #F2C5AE;
   --on-accent: #FFF3DC; --direct: #346B70; --warn: #875A17; --danger: #A62F48;
   color: var(--ink); border: 2px solid #8D7B61; border-radius: 0; border-image: none;
@@ -101,7 +102,7 @@
 :root[data-skin="blocks"] .switch input:checked + i::after { background: #FFF0D5; transform: translateX(18px); }
 :root[data-skin="blocks"] dialog { box-shadow: 8px 8px #13120F; }
 :root[data-skin="blocks"] dialog::backdrop { background: rgba(17, 16, 14, .82); }
-:root[data-skin="blocks"] .notice { --ink: #302A22; --muted: #655C4D; --faint: #897B66; --tunnel: #A64934; color: var(--ink); border: 2px solid #8D7B61; border-left: 4px solid #477C7D; border-radius: 0; background: #E8D9BC; }
+:root[data-skin="blocks"] .notice { --ink: #302A22; --muted: #655C4D; --faint: #726550; --tunnel: #A64934; color: var(--ink); border: 2px solid #8D7B61; border-left: 4px solid #477C7D; border-radius: 0; background: #E8D9BC; }
 :root[data-skin="blocks"] .notice.warn { border-left-color: #946A20; background: #E9D299; }
 :root[data-skin="blocks"] .notice.error { border-left-color: #9F3346; background: #EDBDB3; }
 :root[data-skin="blocks"] .toast { --ink: #302A22; color: var(--ink); border: 2px solid #BF765A; border-radius: 0; clip-path: var(--px-r); background: #F3DDC0; }

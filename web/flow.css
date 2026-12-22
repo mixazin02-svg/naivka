@@ -68,15 +68,15 @@
 :root:not([data-skin]) .home-calm .stage-status .sub { color: var(--muted); }
 :root:not([data-skin]) .leg-chip { border: 0; background: var(--surface); }
 /* Серверы: компактные строки с доступными действиями вместо плиточной стены. */
-:root:not([data-skin]) .scards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-:root:not([data-skin]) .scard { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 24px; padding: 18px 20px; border-radius: 14px; background: var(--surface); }
-:root:not([data-skin]) .scard:hover { transform: none; background: var(--raised); }
-:root:not([data-skin]) .scard.sel { border-color: color-mix(in srgb, var(--tunnel) 60%, var(--line)); box-shadow: inset 3px 0 var(--tunnel); }
-:root:not([data-skin]) .scard-sub { grid-column: 1 / -1; }
-:root:not([data-skin]) .scard-top { min-width: 0; }
-:root:not([data-skin]) .scard-mid { justify-content: flex-end; }
-:root:not([data-skin]) .scard-spark { max-width: 100px; }
-:root:not([data-skin]) .scard .scard-tools { width: auto; overflow: visible; opacity: 1; }
+:root[data-scene] .scards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+:root[data-scene] .scard { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 24px; padding: 18px 20px; border-radius: 14px; background: var(--surface); }
+:root[data-scene] .scard:hover { transform: none; background: var(--raised); }
+:root[data-scene] .scard.sel { border-color: color-mix(in srgb, var(--tunnel) 60%, var(--line)); box-shadow: inset 3px 0 var(--tunnel); }
+:root[data-scene] .scard-sub { grid-column: 1 / -1; }
+:root[data-scene] .scard-top { min-width: 0; }
+:root[data-scene] .scard-mid { justify-content: flex-end; }
+:root[data-scene] .scard-spark { max-width: 100px; }
+:root[data-scene] .scard .scard-tools { width: auto; overflow: visible; opacity: 1; }
 :root:not([data-skin]) .table th { color: var(--muted); font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; padding: 12px 14px; }
 :root:not([data-skin]) .table td { padding: 14px; border-color: var(--line); }
 /* Настройки без длинной страницы: категории, небольшие экраны и навигация по страницам. */
@@ -137,8 +137,8 @@
 .settings-dialog .settings-item-body { display: block; }
 .settings-view [hidden], .settings-dialog [hidden] { display: none !important; }
 @media (max-width: 1100px) {
-  :root:not([data-skin]) .scard { grid-template-columns: minmax(0, 1fr); }
-  :root:not([data-skin]) .scard-mid { justify-content: flex-start; }
+  :root[data-scene] .scard { grid-template-columns: minmax(0, 1fr); }
+  :root[data-scene] .scard-mid { justify-content: flex-start; }
 }
 @media (max-width: 900px) {
   :root:not([data-skin]) .sidebar { width: 64px; padding: 14px 8px; }
@@ -163,9 +163,9 @@
 }
 @media (max-width: 620px) {
   :root:not([data-skin]) .view { padding: 22px 16px 32px; }
-  :root:not([data-skin]) .scard { padding: 14px; }
-  :root:not([data-skin]) .scard-top { gap: 8px; flex-wrap: wrap; }
-  :root:not([data-skin]) .scard-title { flex-basis: 100px; }
+  :root[data-scene] .scard { padding: 14px; }
+  :root[data-scene] .scard-top { gap: 8px; flex-wrap: wrap; }
+  :root[data-scene] .scard-title { flex-basis: 100px; }
   .settings-layout .settings-workspace { padding: 16px; gap: 12px; }
 }
 @media (max-height: 600px) {

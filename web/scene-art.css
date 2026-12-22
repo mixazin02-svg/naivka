@@ -1,0 +1,213 @@
+/* Цвета и рисунки сцен. Настроение (data-mood) — off, wait, on, err; рисунок берёт цвета из переменных,
+   поэтому смена состояния перекрашивает его плавно. */
+
+/* ---------- «Перевал»: горы ---------- */
+:root[data-scene="pereval"][data-scene][data-scene] {
+  --bg: #1f181c; --nav: #1f181c; --surface: #2a2126; --raised: #372c32; --layer: #2f252a; --line: #43373d;
+  --ink: #fbf4ee; --muted: #cbbcb8; --faint: #a4938f; --r-lg: 18px; --r-md: 12px; --control-radius: 11px;
+  --on-disc: #2b1c1d; --fill: rgba(255, 236, 226, .085); --fill-hover: rgba(255, 236, 226, .15);
+}
+:root[data-scene="pereval"][data-scene][data-scene] body { --on-sky: #f8f1e8; --on-sky-soft: #d7d6d0; }
+:root[data-scene="pereval"][data-scene][data-scene] body[data-state="on"] { --on-sky: var(--on-accent); --on-sky-soft: var(--on-accent); }
+.scene[data-art="pereval"] { --wave: #fff0d2;
+  --far: #41565f; --far-lit: #536972; --snow: #9fb2b8; --snow-lit: #dbe3e1; --mid: #2b3b44; --mid-lit: #354852; --rope: #0f1518; --post: #18232a; }
+.scene[data-art="pereval"][data-mood="wait"] { --far: #8b5560; --far-lit: #b06e68; --snow: #d9a08c; --snow-lit: #ffdcb2; --mid: #5b3846; --mid-lit: #75474f; --rope: #3a2030; --post: #3a2030; }
+.scene[data-art="pereval"][data-mood="err"] { --far: #6b3336; --far-lit: #844243; --snow: #b27a72; --snow-lit: #ecc4b4; --mid: #43242a; --mid-lit: #532d33; }
+.scene[data-art="pereval"][data-mood="on"] { --far: #f08f60; --far-lit: #ffab79; --snow: #ffd9b5; --snow-lit: #fffaf0; --mid: #a4483f; --mid-lit: #c45f49; --rope: #5d2331; --post: #5d2331; }
+[data-art="pereval"] .sky-night { background: linear-gradient(#1c2c36, #456069 460px); }
+[data-art="pereval"] .sky-dawn { background: linear-gradient(#4b4a5c, #b9685c 330px, #f0a878 540px); }
+[data-art="pereval"] .sky-day { background: linear-gradient(#ffa566, #ffdcae 340px); }
+[data-art="pereval"] .sky-err { background: linear-gradient(#37202a, #97463b 440px); }
+/* Свой акцент перекрашивает и день: небо и горы берут оттенок от него. */
+@supports (color: color-mix(in oklab, red, blue)) {
+  .scene[data-art="pereval"][data-mood="on"] { --far: color-mix(in oklab, var(--tunnel) 80%, #a8323a); --far-lit: color-mix(in oklab, var(--tunnel) 88%, #fff); --mid: color-mix(in oklab, var(--tunnel) 36%, #7d2438); --mid-lit: color-mix(in oklab, var(--tunnel) 56%, #8f2c3a); }
+  [data-art="pereval"] .sky-day { background: linear-gradient(var(--tunnel), color-mix(in oklab, var(--tunnel) 40%, #fff4de) 340px); }
+}
+.hills .far { fill: var(--far); } .hills .far-lit { fill: var(--far-lit); } .hills .snow { fill: var(--snow); } .hills .snow-lit { fill: var(--snow-lit); }
+.hills .mid { fill: var(--mid); } .hills .mid-lit { fill: var(--mid-lit); } .hills .rope { fill: none; stroke: var(--rope); stroke-width: 1.8; } .hills .pylon { fill: var(--post); }
+[data-art="pereval"] .near { fill: var(--ground); }
+[data-art="pereval"] .scene-stars { fill: #f3ead9; }
+[data-art="pereval"] .sun { --dip: 3; background: #fff0d2; }
+[data-art="pereval"] .moon { background: radial-gradient(circle at 66% 28%, #d3cbbb 0 9%, transparent 9.6%), radial-gradient(circle at 27% 45%, #d9d1c2 0 12%, transparent 12.6%), radial-gradient(circle at 74% 66%, #d6cebe 0 6%, transparent 6.6%), radial-gradient(circle at 42% 17%, #d9d1c2 0 4%, transparent 4.6%), #e9e2d3; }
+.scene[data-art="pereval"][data-mood="wait"] .sun { --dip: 1.05; background: #ffd9a0; }
+.scene[data-art="pereval"][data-mood="err"] .moon { background: #f3cdbb; }
+.cabin { margin-left: -20px; fill: #d14a30; transform: translate(1648px, 244px); }
+.cabin .grip { fill: #2a171d; } .cabin .glass { fill: #fff1da; }
+/* Общее для картин с днём и ночью. */
+.sky-night { opacity: 1; }
+.scene[data-mood="wait"] .sky-dawn, .scene[data-mood="on"] .sky-day, .scene[data-mood="err"] .sky-err { opacity: 1; }
+.scene-stars { opacity: .8; } .scene:not([data-mood="off"]) .scene-stars { opacity: 0; }
+.scene[data-mood="on"] .sun { --dip: 0; }
+.scene:is([data-mood="wait"], [data-mood="on"]) .moon { --dip: -1.6; opacity: 0; }
+
+/* ---------- «Никогда не проси об этом»: чёрное, золото, грани ---------- */
+:root[data-scene="gold"][data-scene][data-scene] {
+  --bg: #0b0b0b; --nav: #0b0b0b; --surface: #161514; --raised: #211f1c; --layer: #1a1917; --line: #38332a;
+  --ink: #f3ecdc; --muted: #b9b0a0; --faint: #8d8474; --tunnel: #e6ae4c; --tunnel-soft: rgba(230, 174, 76, .14); --on-accent: #15110a;
+  --logo: #e6ae4c; --logo-ink: #0b0b0b; --gold-fill: #e6ae4c; --gold-edge: #6d5529;
+  --on-disc: #0b0b0b; --sheet-r: 0; --row-r: 0;
+  --cut: 18px; --sheet-shape: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 26px 100%, 0 calc(100% - 26px));
+  --title: 600 clamp(24px, 3vw, 40px)/1.1 var(--display); --title-gap: .05em; --head: 600 28px/1.2 var(--display); --chip: #0b0b0b; --seg-out: #161514;
+  --fill: rgba(230, 174, 76, .1); --fill-hover: rgba(230, 174, 76, .22); --field: #161514; --field-in: #0b0b0b; --pick: #e6ae4c; --pick-ink: #15110a;
+}
+:root[data-scene="gold"][data-scene][data-scene] body { --on-sky: #f7ecd2; --on-sky-soft: #d9c9a5; }
+:root[data-scene="gold"][data-scene][data-scene] body:not([data-state="on"]) { --on-disc: #e6ae4c; }
+:root[data-scene="gold"][data-scene][data-scene] body:is([data-state="err"], [data-state="blocked"]) { --on-disc: #ffd9cf; }
+[data-art="gold"] .sky-night { background: #0b0b0b; }
+.scene[data-art="gold"] { --t0: #26231e; --t1: #1f1d1a; --t2: #232120; --t3: #191817; --t4: #1d1c1a; --t5: #151413; --t6: #100f0f; --edge: rgba(230, 174, 76, .07);
+  --g0: #2f2b24; --g1: #262320; --g2: #1f1d1b; --g3: #1a1917; --g4: #211f1c; --g5: #29261f; --city: #14130f; --win-a: #5b4a28; --win-b: #1c1a15; --hud: #6d5529; }
+.scene[data-art="gold"][data-mood="wait"] { --t0: #8d6529; --t1: #654a22; --t2: #48371c; --t3: #302617; --t4: #231d14; --t5: #181511; --t6: #110f0d; --edge: rgba(230, 174, 76, .1);
+  --city: #15120c; --win-a: #c08f3c; --win-b: #3a2f1a; --hud: #e6ae4c; }
+.scene[data-art="gold"][data-mood="on"] { --t0: #f1c169; --t1: #cf963c; --t2: #9d6d29; --t3: #6c4b1f; --t4: #453218; --t5: #281f13; --t6: #15120d; --edge: rgba(255, 220, 150, .13);
+  --g0: #ffdf9f; --g1: #f3bf62; --g2: #d9992f; --g3: #b67a20; --g4: #d59531; --g5: #f7cb78; --city: #1a140a; --win-a: #ffd27a; --win-b: #b07d2f; --hud: #ffdf9f; }
+.scene[data-art="gold"][data-mood="err"] { --t0: #8f3a2a; --t1: #6c2d22; --t2: #4d221b; --t3: #351a16; --t4: #251412; --t5: #19100f; --t6: #110d0c; --edge: rgba(255, 150, 120, .08);
+  --g0: #b0493a; --g1: #933a2e; --g2: #762d24; --g3: #5f241d; --g4: #7a2f26; --g5: #a34336; --city: #170d0b; --win-a: #a34336; --win-b: #2b1512; --hud: #b0493a; }
+.facets path { stroke: var(--edge); stroke-width: 1; }
+.facets .t0 { fill: var(--t0); transition-delay: 0.00s; } .facets .t1 { fill: var(--t1); transition-delay: 0.07s; } .facets .t2 { fill: var(--t2); transition-delay: 0.14s; } .facets .t3 { fill: var(--t3); transition-delay: 0.21s; } .facets .t4 { fill: var(--t4); transition-delay: 0.28s; } .facets .t5 { fill: var(--t5); transition-delay: 0.35s; } .facets .t6 { fill: var(--t6); transition-delay: 0.42s; }
+.gem .g0 { fill: var(--g0); } .gem .g1 { fill: var(--g1); } .gem .g2 { fill: var(--g2); } .gem .g3 { fill: var(--g3); } .gem .g4 { fill: var(--g4); } .gem .g5 { fill: var(--g5); }
+.gem .g-in { opacity: .82; }
+.hud .hud-line { fill: none; stroke: var(--hud); stroke-width: 2.4; } .hud .hud-dot { fill: var(--hud); }
+.city .far { fill: var(--city); } .city .win-a { fill: var(--win-a); } .city .win-b { fill: var(--win-b); transition-delay: .5s; }
+[data-art="gold"] .town { fill: var(--ground); }
+.flyer { margin: -8px 0 0 -24px; fill: #0b0b0b; opacity: 0; transition: opacity .5s; transform: translate(2150px, 176px); } .flyer .lamp { fill: #ffe2a6; } .flyer .tail { fill: #e2553d; }
+.scene[data-art="gold"][data-mood="on"] .flyer { opacity: 1; }
+/* По краям картина темнее: свет держится у кнопки, а подписи читаются. */
+.scene[data-art="gold"]::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .8s; background: linear-gradient(90deg, rgba(11, 11, 11, .92) 12%, rgba(11, 11, 11, .55) 34%, transparent 46% 62%, rgba(11, 11, 11, .6) 82%, rgba(11, 11, 11, .85)); }
+.scene[data-art="gold"][data-mood="on"]:not(.away):not(.simple-on)::after { opacity: 1; }
+:root[data-scene="gold"][data-scene][data-scene] .home-pulse .btn { text-transform: none; }
+/* Прицел вокруг кнопки заменяет кольцо. */
+:root[data-scene="gold"][data-scene][data-scene] :is(.btn.primary.home-connect.home-connect, .simple-power .power.power)::after { display: none !important; }
+:root[data-scene="gold"][data-scene][data-scene][data-bare] .btn.primary.home-connect.home-connect { background: none !important; }
+:root[data-scene="gold"][data-scene][data-scene][data-bare] .btn.primary.home-connect.home-connect::after { display: block !important; inset: 0; border: 0; border-radius: 0; opacity: 1 !important; z-index: -1; animation: none !important; transform: none !important; background: var(--disc) !important; clip-path: polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%); }
+body:has(:is(.home-connect, .simple-power .power):hover) .hud { --hud: #ffdf9f; }
+@media (max-width: 560px) { .scene[data-art="gold"]::after { display: none; } }
+
+/* Срезанный угол с тонкой золотой кромкой — рисунком, без обрезки: списки и подсказки внутри не режутся. */
+:root[data-scene="gold"][data-scene][data-scene] :is(.drawer :is(.card, .panel:not(.os-chip), .set-card, .set-panel), .home-calm .live-col, .home-launch .notice, dialog) { border-radius: 0; clip-path: none; box-shadow: none;
+  background: linear-gradient(315deg, var(--cut-to, #0b0b0b) 12px, #a37a36 12.500px 13.600px, transparent 14px), linear-gradient(150deg, rgba(230, 174, 76, .055), transparent 46%), var(--surface); }
+:root[data-scene="gold"][data-scene][data-scene] .drawer .scard.sel, :root[data-scene="gold"][data-scene][data-scene] .drawer .scard.sel:hover { background: linear-gradient(90deg, #3a2d17, #1d1a16 70%); box-shadow: inset 3px 0 var(--tunnel); }
+:root[data-scene="gold"][data-scene][data-scene] .drawer .scard { background: var(--surface); }
+:root[data-scene="gold"][data-scene][data-scene] .drawer-close { border-radius: 0; }
+
+/* ---------- Naivka Flow: ленты ---------- */
+:root[data-scene="flow"][data-scene][data-scene] { --bg: #14181b; --nav: #14181b; --surface: #1d2226; --raised: #282f34; --layer: #20262a; --line: #343c42; --ink: #f1f4f3; --muted: #aeb8b9; --faint: #87939a; --r-lg: 18px; --r-md: 12px; --control-radius: 11px; --fill: rgba(235, 245, 250, .08); --fill-hover: rgba(235, 245, 250, .15); }
+:root[data-scene="flow"][data-scene][data-scene][data-oled] { --bg: #000; --nav: #000; --surface: #121416; --raised: #1c2023; --layer: #121416; }
+:root[data-scene="flow"][data-scene][data-scene] body:not([data-state="on"]) { --on-disc: var(--ink); }
+:root:is([data-scene="flow"], [data-scene="custom"])[data-scene][data-scene] body[data-state="on"] { --on-sky-soft: var(--ink); }
+[data-art="flow"] .sky-night { background: linear-gradient(#1a2024, #242c31 420px); }
+[data-oled] [data-art="flow"] .sky-night { background: #000; }
+[data-art="flow"] .sky-day { background: linear-gradient(#171d1f, #232b2c 420px); }
+@supports (color: color-mix(in oklab, red, blue)) { [data-art="flow"] .sky-day { background: linear-gradient(color-mix(in oklab, var(--tunnel) 10%, #15191c), color-mix(in oklab, var(--tunnel) 24%, #1b2124) 420px); } }
+.scene[data-art="flow"] { --band: #8b99a1; } .scene[data-art="flow"][data-mood="wait"] { --band: var(--tunnel); } .scene[data-art="flow"][data-mood="on"] { --band: var(--tunnel); } .scene[data-art="flow"][data-mood="err"] { --band: var(--danger); }
+.bands .band { d: var(--off); fill: var(--band); transition: d 1.3s var(--glide), fill .8s; }
+.bands .b0 { fill-opacity: 0.16; transition-delay: 0.00s; } .bands .b1 { fill-opacity: 0.34; transition-delay: 0.03s; } .bands .b2 { fill-opacity: 0.62; transition-delay: 0.06s; } .bands .b3 { fill-opacity: 0.88; transition-delay: 0.09s; } .bands .b4 { fill-opacity: 0.7; transition-delay: 0.12s; } .bands .b5 { fill-opacity: 0.46; transition-delay: 0.15s; } .bands .b6 { fill-opacity: 0.26; transition-delay: 0.18s; } .bands .b7 { fill-opacity: 0.13; transition-delay: 0.21s; }
+.scene[data-art="flow"][data-mood="wait"] .band { d: var(--wait); } .scene[data-art="flow"][data-mood="on"] .band { d: var(--on); }
+[data-art="flow"] .shore { fill: var(--ground); }
+[data-art="flow"] .disc { background: #39434a; } .scene[data-art="flow"][data-mood="on"] .disc { background: var(--tunnel); } .scene[data-art="flow"][data-mood="err"] .disc { background: #6a3536; }
+.scene[data-art="flow"][data-mood="wait"] .disc { background: #2a3237; }
+.packet { width: 22px; height: 7px; margin: -4px 0 0 -11px; border-radius: 4px; background: #fff; opacity: 0; transform: translate(1400px, 316px); }
+
+/* ---------- «Атлас»: топографическая карта ---------- */
+:root[data-scene="atlas"][data-scene][data-scene] { --bg: #f3f0e6; --nav: #f3f0e6; --surface: #fffdf6; --raised: #e6e6d9; --layer: #fbf9f0; --line: #cfd0c0; --r-lg: 8px; --r-md: 6px; --control-radius: 6px; --sheet-r: 10px; --row-r: 3px;
+  --fill: rgba(34, 64, 46, .085); --fill-hover: rgba(34, 64, 46, .16); --field: #fffdf6; --field-in: #f3f0e6; --pick: #226248; --pick-ink: #fffef6;
+  --title: 700 clamp(25px, 3.1vw, 41px)/1.1 Georgia, "Times New Roman", serif; --head: 700 29px/1.15 Georgia, "Times New Roman", serif; }
+:root[data-scene="atlas"][data-scene][data-scene] body { --on-sky: #1b2a23; --on-sky-soft: #33443a; }
+:root[data-scene="atlas"][data-scene][data-scene] body:not([data-state="on"]):not([data-state="err"]):not([data-state="blocked"]) { --on-disc: #202f29; }
+[data-art="atlas"] .sky-night { background: var(--sea); transition: background-color .9s; }
+.scene[data-art="atlas"] { --wave: #226248; --sea: #e9e8dc; --l0: #eceadf; --l1: #eeece2; --l2: #f0eee4; --l3: #f2f0e7; --l4: #f4f2ea; --l5: #f6f4ec; --l6: #f8f6ef; --iso: #b9bdab; --ink-line: #83907f; --route: #226248; }
+.scene[data-art="atlas"][data-mood="wait"] { --sea: #dfe6e2; --l0: #e6e9d9; --l1: #e9ebdb; --l2: #edeedf; --l3: #f0efe1; --l4: #f2efe0; --l5: #f4f0e2; --l6: #f8f5ec; --iso: #a9b19b; }
+.scene[data-art="atlas"][data-mood="on"] { --sea: #bcd8dc; --l0: #cfe0bd; --l1: #dbe6c2; --l2: #e6ebc9; --l3: #efeac9; --l4: #efdfb6; --l5: #e6cda1; --l6: #f8f1e2; --iso: #9aa57f; --ink-line: #5f7360; }
+.scene[data-art="atlas"][data-mood="err"] { --sea: #ead8d0; --l0: #f0e0d6; --l1: #f1e4da; --l2: #f3e8de; --l3: #f4ebe2; --l4: #f5eee6; --l5: #f6f0e9; --l6: #f8f4ee; --iso: #cfaea2; --ink-line: #a5766b; --route: #a02f28; }
+.map path { stroke-width: 1; } .map .l0 { fill: var(--l0); stroke: var(--iso); } .map .l1 { fill: var(--l1); stroke: var(--iso); } .map .l2 { fill: var(--l2); stroke: var(--iso); } .map .l3 { fill: var(--l3); stroke: var(--iso); } .map .l4 { fill: var(--l4); stroke: var(--iso); } .map .l5 { fill: var(--l5); stroke: var(--iso); } .map .l6 { fill: var(--l6); stroke: var(--iso); }
+.map .grid { fill: none; stroke: var(--ink-line); stroke-width: .6; opacity: .4; }
+.map .peak path { fill: var(--ink-line); } .map .peak text { fill: var(--ink-line); font: 500 12px var(--mono); transition: fill .9s; }
+.map .plan { fill: none; stroke: var(--ink-line); stroke-width: 2.2; stroke-dasharray: 2 9; stroke-linecap: round; }
+.map .route { fill: none; stroke: var(--route); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 100 100; stroke-dashoffset: 100; opacity: 0; transition: stroke-dashoffset 1.4s ease-in-out, stroke .6s, opacity .2s; }
+.scene[data-art="atlas"][data-mood="wait"] .route { stroke-dashoffset: 58; opacity: 1; } .scene[data-art="atlas"][data-mood="on"] .route { stroke-dashoffset: 0; opacity: 1; } .scene[data-art="atlas"][data-mood="err"] .route { stroke-dashoffset: 58; opacity: 1; }
+[data-art="atlas"] .edge .paper { fill: var(--ground); } [data-art="atlas"] .edge :is(.rule, .scale) { fill: #202f29; }
+[data-art="atlas"] .disc { background: #fffdf6; box-shadow: inset 0 0 0 4px #202f29; }
+.scene[data-art="atlas"][data-mood="wait"] .disc { box-shadow: inset 0 0 0 2px #202f2955; } .scene[data-art="atlas"][data-mood="on"] .disc { background: #226248; box-shadow: inset 0 0 0 4px #226248, inset 0 0 0 7px #fffdf6; } .scene[data-art="atlas"][data-mood="err"] .disc { background: #a02f28; box-shadow: inset 0 0 0 4px #a02f28, inset 0 0 0 7px #fffdf6; }
+.walker { width: 16px; height: 16px; margin: -8px; border-radius: 50%; background: #fffdf6; box-shadow: inset 0 0 0 4px #226248; opacity: 0; transition: opacity .4s 1.2s; transform: translate(2270px, 240px); }
+.scene[data-art="atlas"][data-mood="on"] .walker { opacity: 1; }
+
+/* ---------- «Пиксели»: мир из точек ---------- */
+:root[data-scene="blocks"][data-scene][data-scene] { --bg: #242320; --nav: #242320; --layer: #242320; --sheet-r: 0; --row-r: 0; --on-disc: #30241f; --fill: #e8d9bc; --fill-hover: #f6e9d0; --field: #f8eed9; --field-in: #f8eed9; --pick: #44382e; --pick-ink: #fff0d5;
+  --chip: #e8d9bc; --chip-ink: #302a22; --seg: #d4c1a1; --seg-out: #d4c1a1; --title: 400 clamp(16px, 2vw, 25px)/1.5 var(--px); --title-gap: 0; --head: 400 20px/1.5 var(--px);
+  --sheet-shape: polygon(0 16px, 8px 16px, 8px 8px, 16px 8px, 16px 0, calc(100% - 16px) 0, calc(100% - 16px) 8px, calc(100% - 8px) 8px, calc(100% - 8px) 16px, 100% 16px, 100% calc(100% - 16px), calc(100% - 8px) calc(100% - 16px), calc(100% - 8px) calc(100% - 8px), calc(100% - 16px) calc(100% - 8px), calc(100% - 16px) 100%, 16px 100%, 16px calc(100% - 8px), 8px calc(100% - 8px), 8px calc(100% - 16px), 0 calc(100% - 16px)); }
+:root[data-scene="blocks"][data-scene][data-scene] body { --on-sky: #fff3dc; --on-sky-soft: #ecdfc6; }
+:root[data-scene="blocks"][data-scene][data-scene] body[data-state="on"] { --on-sky: #2a2622; --on-sky-soft: #38322b; }
+.scene[data-art="blocks"] { --far: #3d4468; --lit: #4b5480; --snow: #a9b3d6; --mid: #2d3350; --mlit: #394066; --grass: #35503f; --tree: #1f2a2c; --tree-lit: #2a3a38; --cloud: #4a5279; }
+.scene[data-art="blocks"][data-mood="wait"] { --far: #8c5f7c; --lit: #a87388; --snow: #ffe0c2; --mid: #654862; --mlit: #7a5670; --grass: #5b6a45; --tree: #33302c; --tree-lit: #45423a; --cloud: #f2b89b; }
+.scene[data-art="blocks"][data-mood="on"] { --far: #a3cfc6; --lit: #b4dacd; --snow: #fff6e2; --mid: #6fb08d; --mlit: #83c09a; --grass: #7fb55b; --tree: #2f5d4c; --tree-lit: #417a5c; --cloud: #fff6e2; }
+.scene[data-art="blocks"][data-mood="err"] { --far: #6a3a46; --lit: #7f4751; --snow: #d9a7a0; --mid: #4c2a35; --mlit: #5d333e; --grass: #6a3c37; --tree: #2f2024; --tree-lit: #40292d; --cloud: #7c444c; }
+/* Текст на земле светлый, на бумажных плашках и карточках — тёмный. */
+:root[data-scene="blocks"][data-scene][data-scene] :is(.home-pulse, .home-launch .stage-status, .lanes-stage) { --ink: #f2e7d1; --muted: #d2c6b0; --tunnel: #f09278; --direct: #8cc4bd; --danger: #f59a97; color: var(--ink); }
+:root[data-scene="blocks"][data-scene][data-scene] .home-calm .status-title { text-shadow: none; }
+:root[data-scene="blocks"][data-scene][data-scene] .home-launch .status-title { color: var(--ink); font-size: 14px; }
+:root[data-scene="blocks"][data-scene][data-scene] .home-pulse > .btn { border-color: transparent; color: var(--ink); box-shadow: none; clip-path: none; }
+:root[data-scene="blocks"][data-scene][data-scene] .home-pulse > .btn:hover { background: #3a352d; }
+:root[data-scene="blocks"][data-scene][data-scene] :is(.sysline, .home-server select, .home-server-link) { border-radius: 0 !important; clip-path: var(--px-r); }
+:root[data-scene="blocks"][data-scene][data-scene] .home-server select { border: 0; box-shadow: none; }
+:root[data-scene="blocks"][data-scene][data-scene] .server-list .live-tag { border-radius: 0; background: #a64934; color: #fff3dc; }
+/* Кольцо из точек вместо ровной окружности. */
+:root[data-scene="blocks"][data-scene][data-scene] :is(.btn.primary.home-connect.home-connect, .simple-power .power.power)::after { inset: -7%; border: 0; border-radius: 0; background: var(--on-sky) !important; animation: none !important;
+  -webkit-mask: var(--px-ring) center / contain no-repeat; mask: var(--px-ring) center / contain no-repeat; --px-ring: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath d='M0 7h1v1h-1zM0 6h1v1h-1zM1 4h1v1h-1zM1 3h1v1h-1zM3 1h1v1h-1zM4 1h1v1h-1zM6 0h1v1h-1zM7 0h1v1h-1zM9 0h1v1h-1zM10 0h1v1h-1zM12 1h1v1h-1zM13 2h1v1h-1zM14 4h1v1h-1zM15 5h1v1h-1zM15 7h1v1h-1zM15 8h1v1h-1zM15 10h1v1h-1zM14 11h1v1h-1zM13 13h1v1h-1zM12 14h1v1h-1zM10 15h1v1h-1zM9 15h1v1h-1zM7 15h1v1h-1zM6 15h1v1h-1zM4 14h1v1h-1zM3 14h1v1h-1zM1 12h1v1h-1zM1 11h1v1h-1zM0 9h1v1h-1zM0 8h1v1h-1z'/%3E%3C/svg%3E"); }
+:root[data-scene="blocks"][data-scene][data-scene][data-bare] body[data-state] { --on-disc: #30241f; --disc: #e8d9bc; } :root[data-scene="blocks"][data-scene][data-scene][data-bare] body[data-state="on"] { --disc: #f7b267; } :root[data-scene="blocks"][data-scene][data-scene][data-bare] body:is([data-state="err"], [data-state="blocked"]) { --disc: #f1a99b; }
+:root[data-scene="blocks"][data-scene][data-scene][data-bare] .btn.primary.home-connect.home-connect { background: none !important; }
+:root[data-scene="blocks"][data-scene][data-scene][data-bare] .home-launch .stage-status { --ink: #302a22; }
+:root[data-scene="blocks"][data-scene][data-scene][data-bare] .notice { background-color: #e8d9bc; } :root[data-scene="blocks"][data-scene][data-scene][data-bare] .notice.error { background-color: #edbdb3; } :root[data-scene="blocks"][data-scene][data-scene][data-bare] .notice.warn { background-color: #e9d299; }
+:root[data-scene="blocks"][data-scene][data-scene][data-bare] .btn.primary.home-connect.home-connect::after { transform: none !important; inset: 0; opacity: 1 !important; z-index: -1; background: var(--disc) !important; --px-ring: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' shape-rendering='crispEdges'%3E%3Cpath d='M4 0h6v1h-6zM2 1h10v1h-10zM1 2h12v1h-12zM1 3h12v1h-12zM0 4h14v1h-14zM0 5h14v1h-14zM0 6h14v1h-14zM0 7h14v1h-14zM0 8h14v1h-14zM0 9h14v1h-14zM1 10h12v1h-12zM1 11h12v1h-12zM2 12h10v1h-10zM4 13h6v1h-6z'/%3E%3C/svg%3E"); }
+[data-art="blocks"] .sky { transition: opacity .6s steps(4); }
+[data-art="blocks"] .sky-night { background: linear-gradient(#1b1f38 0px 56px, #20253f 56px 112px, #262c49 112px 168px, #2d3454 168px 224px, #343c5f 224px 280px, #3b446a 280px); }
+[data-art="blocks"] .sky-dawn { background: linear-gradient(#4c4268 0px 56px, #6d4f73 56px 112px, #92607a 112px 168px, #b9737c 168px 224px, #da8a7c 224px 280px, #f0a582 280px); }
+[data-art="blocks"] .sky-day { background: linear-gradient(#8cc9cb 0px 56px, #9bd1cf 56px 112px, #abd9d2 112px 168px, #bce1d6 168px 224px, #cfe9da 224px 280px, #e0f0de 280px); }
+[data-art="blocks"] .sky-err { background: linear-gradient(#33202a 0px 56px, #432731 56px 112px, #543038 112px 168px, #673a40 168px 224px, #7b4648 224px 280px, #8f5350 280px); }
+[data-art="blocks"] .scene-stars { fill: #f3e6cd; } [data-art="blocks"] .scene-stars rect { rx: 0; }
+.world .far { fill: var(--far); } .world .lit { fill: var(--lit); } .world .snow { fill: var(--snow); } .world .mid { fill: var(--mid); } .world .mlit { fill: var(--mlit); } .world .near { fill: var(--ground); } .world .grass { fill: var(--grass); } .world .tree { fill: var(--tree); } .world .tree-lit { fill: var(--tree-lit); }
+[data-art="blocks"] :is(.land path, .at) { transition-timing-function: steps(5); }
+.clouds { width: 3800px; height: 400px; } .cloud { position: absolute; width: 168px; height: 48px; fill: var(--cloud); transition: fill .6s steps(4); }
+[data-art="blocks"] .sun { --dip: 3; fill: #f7b267; } [data-art="blocks"] .sun .core { fill: #ffe0a3; } .scene[data-art="blocks"][data-mood="wait"] .sun { --dip: 1.05; }
+[data-art="blocks"] .moon { fill: #e8d9bc; } [data-art="blocks"] .moon .crater { fill: #cbb994; } .scene[data-art="blocks"][data-mood="err"] .moon { fill: #f1a99b; } .scene[data-art="blocks"][data-mood="err"] .crater { fill: #d98577; }
+.balloon { width: 72px; height: 88px; opacity: 0; transition: opacity .6s steps(4); transform: translate(2400px, 60px); } .balloon .a { fill: #e26d5a; } .balloon .b { fill: #fff1d6; } .balloon .c { fill: #6d5a45; } .balloon .d { fill: #8a6a49; }
+.scene[data-art="blocks"][data-mood="on"] .balloon { opacity: 1; }
+
+/* ---------- «Своя»: круги в выбранных цветах ---------- */
+:root[data-scene="custom"][data-scene][data-scene] body:not([data-state="on"]) { --on-disc: var(--ink); }
+:root[data-scene="custom"][data-scene][data-scene] { --r-lg: 18px; --r-md: 12px; --control-radius: 11px; --fill: rgba(140, 150, 160, .17); --fill-hover: rgba(140, 150, 160, .28); }
+[data-art="custom"] .sky-night { background: var(--surface); }
+.rings .ring { fill: var(--ink); fill-opacity: .035; transform: scale(.62); transition: transform 1.2s var(--glide), fill .8s, fill-opacity .8s; }
+.rings .r0 { transition-delay: 0.25s; } .rings .r1 { transition-delay: 0.20s; } .rings .r2 { transition-delay: 0.15s; } .rings .r3 { transition-delay: 0.10s; } .rings .r4 { transition-delay: 0.05s; } .rings .r5 { transition-delay: 0.00s; }
+.scene[data-art="custom"][data-mood="wait"] .ring { fill: var(--tunnel); fill-opacity: .06; transform: scale(.8); } .scene[data-art="custom"][data-mood="on"] .ring { fill: var(--tunnel); fill-opacity: .13; transform: none; } .scene[data-art="custom"][data-mood="err"] .ring { fill: var(--danger); fill-opacity: .08; transform: scale(.8); }
+.orbit .moonlet { fill: var(--direct); opacity: 0; } .scene[data-art="custom"][data-mood="on"] .moonlet { opacity: 1; }
+[data-art="custom"] .shore { fill: var(--ground); }
+[data-art="custom"] .disc { background: var(--raised); } .scene[data-art="custom"][data-mood="on"] .disc { background: var(--tunnel); } .scene[data-art="custom"][data-mood="err"] .disc { background: var(--danger); }
+
+/* ---------- движение: пока подключено, по каждой картине кто-то едет ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-effects="off"]) .scene[data-art="pereval"][data-mood="wait"] .sun { animation: scene-breathe 1.8s ease-in-out infinite alternate; }
+  :root:not([data-effects="off"]) .scene[data-mood="wait"] .hud { animation: hud-seek 2.4s steps(24) infinite; }
+  :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="pereval"][data-mood="on"] .cabin { animation: cabin-ride 56s linear infinite; }
+  :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="gold"][data-mood="on"] .flyer { animation: flyer-pass 38s linear infinite; }
+  :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="flow"][data-mood="on"] .packet { animation: packet-run 9s linear infinite; }
+  :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="flow"][data-mood="on"] .p2 { animation-delay: -3.4s; }
+  :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="flow"][data-mood="on"] .p3 { animation-delay: -6.1s; }
+  :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="atlas"][data-mood="on"] .walker { animation: walker-go 48s linear infinite; }
+  :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="blocks"][data-mood="on"] .balloon { animation: balloon-fly 90s steps(120) infinite; }
+  :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="custom"][data-mood="on"] .orbit { animation: orbit-go 60s linear infinite; }
+}
+@keyframes scene-breathe { to { transform: translate(var(--cx), calc(var(--cy) + .82 * var(--r) * 1px)) scale(calc(var(--r) / 100)); } }
+@keyframes hud-seek { from { transform: translate(var(--cx), var(--cy)) scale(calc(var(--r) / 100)) rotate(0); } to { transform: translate(var(--cx), var(--cy)) scale(calc(var(--r) / 100)) rotate(360deg); } }
+@keyframes orbit-go { from { transform: translate(var(--cx), var(--cy)) scale(calc(var(--r) / 100)) rotate(0); } to { transform: translate(var(--cx), var(--cy)) scale(calc(var(--r) / 100)) rotate(360deg); } }
+@keyframes flyer-pass { 0% { transform: translate(700px, 120px); } 44% { transform: translate(3100px, 40px); } 45% { transform: translate(3100px, 40px) scaleX(-1); } 50% { transform: translate(3100px, 90px) scaleX(-1); } 94% { transform: translate(700px, 150px) scaleX(-1); } 95%, 100% { transform: translate(700px, 120px); } }
+@keyframes balloon-fly { from { transform: translate(1000px, 40px); } to { transform: translate(2920px, -20px); } }
+/* Точки лежат на канате: от левой опоры — за правый лес, обратно и за левый. Уезжает кабина всегда из покоя. */
+@keyframes cabin-ride { 0% { transform: translate(1648px, 244px); } 3.058% { transform: translate(1711px, 263px); } 6.117% { transform: translate(1774px, 276px); } 9.223% { transform: translate(1838px, 283px); } 12.33% { transform: translate(1902px, 286px); } 15.39% { transform: translate(1965px, 282px); } 18.5% { transform: translate(2029px, 273px); } 21.65% { transform: translate(2094px, 258px); } 24.76% { transform: translate(2158px, 238px); } 37.72% { transform: translate(2425px, 338px); } 50.68% { transform: translate(2158px, 238px); } 53.79% { transform: translate(2094px, 258px); } 56.94% { transform: translate(2029px, 273px); } 60.05% { transform: translate(1965px, 282px); } 63.11% { transform: translate(1902px, 286px); } 66.21% { transform: translate(1838px, 283px); } 69.32% { transform: translate(1774px, 276px); } 72.38% { transform: translate(1711px, 263px); } 75.44% { transform: translate(1648px, 244px); } 87.72% { transform: translate(1395px, 338px); } 100% { transform: translate(1648px, 244px); } }
+@keyframes packet-run { 0% { transform: translate(600px, 290px); opacity: 0.00; } 9.775% { transform: translate(866px, 297px); opacity: 0.81; } 17.25% { transform: translate(1069px, 302px); opacity: 1.00; } 22.79% { transform: translate(1219px, 305px); opacity: 1.00; } 26.73% { transform: translate(1326px, 307px); opacity: 1.00; } 29.44% { transform: translate(1400px, 308px); opacity: 1.00; } 33.94% { transform: translate(1522px, 303px); opacity: 1.00; } 38.12% { transform: translate(1635px, 291px); opacity: 1.00; } 41.92% { transform: translate(1737px, 273px); opacity: 1.00; } 45.28% { transform: translate(1826px, 252px); opacity: 1.00; } 48.12% { transform: translate(1900px, 231px); opacity: 1.00; } 51.19% { transform: translate(1981px, 210px); opacity: 1.00; } 55.21% { transform: translate(2088px, 189px); opacity: 1.00; } 60% { transform: translate(2217px, 170px); opacity: 1.00; } 65.38% { transform: translate(2362px, 157px); opacity: 1.00; } 71.18% { transform: translate(2520px, 152px); opacity: 1.00; } 78.83% { transform: translate(2728px, 146px); opacity: 1.00; } 85.22% { transform: translate(2901px, 133px); opacity: 1.00; } 90.68% { transform: translate(3048px, 115px); opacity: 0.78; } 95.51% { transform: translate(3179px, 98px); opacity: 0.37; } 100% { transform: translate(3300px, 86px); opacity: 0.00; } }
+@keyframes walker-go { 0% { transform: translate(1080px, 304px); } 2.384% { transform: translate(1161px, 301px); } 4.814% { transform: translate(1244px, 302px); } 7.245% { transform: translate(1328px, 303px); } 9.628% { transform: translate(1409px, 300px); } 11.93% { transform: translate(1487px, 290px); } 14.16% { transform: translate(1560px, 268px); } 16.19% { transform: translate(1625px, 244px); } 17.91% { transform: translate(1681px, 228px); } 19.45% { transform: translate(1734px, 221px); } 20.96% { transform: translate(1785px, 219px); } 22.55% { transform: translate(1839px, 223px); } 24.34% { transform: translate(1900px, 231px); } 26.21% { transform: translate(1963px, 242px); } 27.99% { transform: translate(2023px, 254px); } 29.73% { transform: translate(2081px, 264px); } 31.47% { transform: translate(2141px, 267px); } 33.3% { transform: translate(2203px, 260px); } 35.35% { transform: translate(2270px, 240px); } 37.49% { transform: translate(2338px, 214px); } 39.57% { transform: translate(2406px, 193px); } 41.71% { transform: translate(2478px, 177px); } 44.07% { transform: translate(2557px, 167px); } 46.78% { transform: translate(2650px, 166px); } 50% { transform: translate(2760px, 172px); } 53.22% { transform: translate(2650px, 166px); } 55.93% { transform: translate(2557px, 167px); } 58.29% { transform: translate(2478px, 177px); } 60.43% { transform: translate(2406px, 193px); } 62.51% { transform: translate(2338px, 214px); } 64.65% { transform: translate(2270px, 240px); } 66.7% { transform: translate(2203px, 260px); } 68.53% { transform: translate(2141px, 267px); } 70.27% { transform: translate(2081px, 264px); } 72.01% { transform: translate(2023px, 254px); } 73.79% { transform: translate(1963px, 242px); } 75.66% { transform: translate(1900px, 231px); } 77.45% { transform: translate(1839px, 223px); } 79.04% { transform: translate(1785px, 219px); } 80.55% { transform: translate(1734px, 221px); } 82.09% { transform: translate(1681px, 228px); } 83.81% { transform: translate(1625px, 244px); } 85.84% { transform: translate(1560px, 268px); } 88.07% { transform: translate(1487px, 290px); } 90.37% { transform: translate(1409px, 300px); } 92.76% { transform: translate(1328px, 303px); } 95.19% { transform: translate(1244px, 302px); } 97.62% { transform: translate(1161px, 301px); } 100% { transform: translate(1080px, 304px); } }
+
+/* Выбор темы: вместо схемы окна — её картина. */
+.theme-tile[data-theme] .theme-prev { border: 0; background: var(--shot) center 70% / cover; }
+.theme-tile[data-theme] .theme-prev i { display: none; }
+.theme-tile[data-theme="pereval"] { --shot: url(scene-tile.svg); } .theme-tile[data-theme="dark"] { --shot: url(tile-flow.svg); } .theme-tile[data-theme="atlas"] { --shot: url(tile-atlas.svg); }
+.theme-tile[data-theme="gold"] { --shot: url(tile-gold.svg); } .theme-tile[data-theme="blocks"] { --shot: url(tile-blocks.svg); }
+.theme-tile[data-theme="custom"] .theme-prev { background: radial-gradient(circle at 50% 55%, var(--p3) 0 15px, transparent 15.500px), radial-gradient(circle at 50% 55%, var(--p2) 0 30px, transparent 30.500px), var(--p0); }

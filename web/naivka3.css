@@ -63,7 +63,7 @@
 :root[data-pereval] .drawer :is(h1, .settings-topbar .hint) { text-shadow: none; }
 
 /* ---------- карточки ---------- */
-:root:not([data-skin]) :is(.card, .panel, .tile, .scard, .lanes-stage, .live-col) { box-shadow: var(--elev-1); }
+:root[data-scene] :is(.card, .panel, .tile, .scard, .lanes-stage, .live-col) { box-shadow: var(--elev-1); }
 :root:not([data-skin]) .card { padding: var(--card-pad); }
 .card > h3:first-child, .card > .addon-head h3 { display: flex; align-items: baseline; gap: var(--sp-2); flex-wrap: wrap; }
 .card .ver, .card h3 .ver {
@@ -116,38 +116,38 @@
 /* ---------- серверы ----------
    Строка списка: флаг, имя и протокол, справа задержка и избранное. Действия проявляются при наведении
    и у выбранного сервера; «сейчас» — метка в строке, а не ярлык поверх рамки. */
-:root:not([data-skin]) .server-list.scards { gap: 6px; }
-:root:not([data-skin]) .server-list .scard {
+:root[data-scene] .server-list.scards { gap: 6px; }
+:root[data-scene] .server-list .scard {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 4px 18px;
   padding: 12px 16px 12px 18px;
   border-radius: var(--r-md);
   background: var(--surface);
 }
-:root:not([data-skin]) .server-list .scard:hover { background: color-mix(in srgb, var(--ink) 3%, var(--surface)); border-color: color-mix(in srgb, var(--ink) 16%, var(--line)); }
-:root:not([data-skin]) .server-list .scard.sel {
+:root[data-scene] .server-list .scard:hover { background: color-mix(in srgb, var(--ink) 3%, var(--surface)); border-color: color-mix(in srgb, var(--ink) 16%, var(--line)); }
+:root[data-scene] .server-list .scard.sel {
   background: color-mix(in srgb, var(--tunnel) 8%, var(--surface));
   border-color: color-mix(in srgb, var(--tunnel) 45%, var(--line));
   box-shadow: inset 3px 0 0 var(--tunnel), var(--elev-1);
 }
-:root:not([data-skin]) .server-list .scard.wide { padding: 14px 18px; }
-:root:not([data-skin]) .server-list .scard .scard-tools { opacity: 0; width: auto; overflow: visible; }
-:root:not([data-skin]) .server-list .scard:is(:hover, :focus-within, .sel) .scard-tools { opacity: 1; }
-@media (hover: none) { :root:not([data-skin]) .server-list .scard .scard-tools { opacity: 1; } }
-:root:not([data-skin]) .server-list .scard-mid { gap: 12px; flex-wrap: nowrap; }
-:root:not([data-skin]) .server-list .scard.live::after { content: none; }
-:root:not([data-skin]) .server-list .live-tag {
+:root[data-scene] .server-list .scard.wide { padding: 14px 18px; }
+:root[data-scene] .server-list .scard .scard-tools { opacity: 0; width: auto; overflow: visible; }
+:root[data-scene] .server-list .scard:is(:hover, :focus-within, .sel) .scard-tools { opacity: 1; }
+@media (hover: none) { :root[data-scene] .server-list .scard .scard-tools { opacity: 1; } }
+:root[data-scene] .server-list .scard-mid { gap: 12px; flex-wrap: nowrap; }
+:root[data-scene] .server-list .scard.live::after { content: none; }
+:root[data-scene] .server-list .live-tag {
   display: inline-flex; align-items: center; order: -1; padding: 2px 8px; border-radius: 999px;
   font-size: 11px; font-weight: 600; line-height: 16px; color: var(--tunnel); background: color-mix(in srgb, var(--tunnel) 14%, transparent);
 }
-:root:not([data-skin]) .server-list .scard-grip { left: 4px; top: 50%; transform: translateY(-50%); letter-spacing: -3px; }
-:root:not([data-skin]) .server-list .scard-title b { font-size: 14.5px; }
+:root[data-scene] .server-list .scard-grip { left: 4px; top: 50%; transform: translateY(-50%); letter-spacing: -3px; }
+:root[data-scene] .server-list .scard-title b { font-size: 14.5px; }
 .server-list .proto {
   display: inline-flex; align-items: center; min-height: 18px; padding: 0 7px; border-radius: 999px;
   font-size: 11.5px; color: var(--muted); background: color-mix(in srgb, var(--ink) 7%, transparent); border: 0;
 }
-:root:not([data-skin]) .server-list .scard-delay { min-width: 84px; justify-content: flex-end; }
-:root:not([data-skin]) .server-list .delay { font-variant-numeric: tabular-nums; }
+:root[data-scene] .server-list .scard-delay { min-width: 84px; justify-content: flex-end; }
+:root[data-scene] .server-list .delay { font-variant-numeric: tabular-nums; }
 
 /* Поиск и фильтры — одна панель инструментов над списком. */
 .server-search-field { margin-bottom: var(--sp-3); }
@@ -175,16 +175,16 @@
 
 /* Узкое окно: строка сервера остаётся строкой — задержка справа, действия только у выбранного и под мышью. */
 @media (max-width: 900px) {
-  :root:not([data-skin]) .server-list .scard { grid-template-columns: minmax(0, 1fr) auto; }
-  :root:not([data-skin]) .server-list .scard-mid { justify-content: flex-end; }
-  :root:not([data-skin]) .server-list .scard-top { flex-wrap: nowrap; }
-  :root:not([data-skin]) .server-list .scard-title { flex: 1 1 auto; }
-  :root:not([data-skin]) .server-list .scard:not(.sel):not(:hover):not(:focus-within) .scard-tools { display: none; }
-  :root:not([data-skin]) .server-list .scard.sel .scard-top { flex-wrap: wrap; }
+  :root[data-scene] .server-list .scard { grid-template-columns: minmax(0, 1fr) auto; }
+  :root[data-scene] .server-list .scard-mid { justify-content: flex-end; }
+  :root[data-scene] .server-list .scard-top { flex-wrap: nowrap; }
+  :root[data-scene] .server-list .scard-title { flex: 1 1 auto; }
+  :root[data-scene] .server-list .scard:not(.sel):not(:hover):not(:focus-within) .scard-tools { display: none; }
+  :root[data-scene] .server-list .scard.sel .scard-top { flex-wrap: wrap; }
 }
 @media (max-width: 420px) {
-  :root:not([data-skin]) .server-list .scard { grid-template-columns: minmax(0, 1fr); }
-  :root:not([data-skin]) .server-list .scard-mid { justify-content: flex-start; }
+  :root[data-scene] .server-list .scard { grid-template-columns: minmax(0, 1fr); }
+  :root[data-scene] .server-list .scard-mid { justify-content: flex-start; }
 }
 @media (max-width: 900px) {
   :root[data-pereval] .drawer :is(.view > .title-row:first-child, .view > h1:first-child)::before { display: none; }
