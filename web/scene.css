@@ -225,6 +225,7 @@ body[data-state="on"] .scene-hills .rope { stroke: #5d2331; } body[data-state="o
   :root[data-scene][data-pereval][data-solid] .drawer .scard .scard-tools { opacity: 0; transition: opacity .15s; }
   :root[data-scene][data-pereval][data-solid] .drawer .scard:is(:hover, :focus-within) .scard-tools { opacity: 1; }
 }
+@media (min-width: 901px) { :root[data-scene][data-pereval][data-solid] .drawer .scard-mid { min-width: 350px; } } /* звёздочки стоят в столбик */
 :root[data-scene][data-pereval][data-solid] .server-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 :root[data-scene][data-pereval][data-solid] .server-tools .field { flex: 0 1 220px; }
 
@@ -238,9 +239,11 @@ body[data-state="on"] .scene-hills .rope { stroke: #5d2331; } body[data-state="o
   :root[data-scene][data-pereval][data-solid] .drawer .view > .title-row:first-child > h1, :root[data-scene][data-pereval][data-solid] .drawer .view > h1:first-child, :root[data-scene][data-pereval][data-solid] .settings-topbar h1 { font-size: 22px; }
 }
 @media (max-height: 760px) { :root[data-scene][data-pereval][data-solid] .simple { padding-top: max(14px, 11vh); } }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   :root[data-scene][data-pereval][data-solid] .drawer .scard { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; }
   :root[data-scene][data-pereval][data-solid] .drawer .scard-mid { justify-content: flex-start; }
+}
+@media (max-width: 760px) {
   :root[data-scene][data-pereval][data-solid] .notice { flex-wrap: wrap; }
   :root[data-scene][data-pereval][data-solid] .notice > .grow { flex-basis: calc(100% - 40px); }
 }
