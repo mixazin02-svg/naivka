@@ -94,3 +94,6 @@
 .theme-tile[data-theme="atlas"] .theme-prev i:nth-child(2) { background: #d3ddce; border-radius: 1px; }
 .theme-tile[data-theme="atlas"] .theme-prev i:nth-child(3) { background: #246086; border-radius: 1px; }
 :root[data-atlas] body[data-state] .lanes-box.branches .power { filter: none; }
+/* Акцент и OLED на бумажную карту не действуют — в настройках так и сказано. */
+:root[data-atlas] :is(.accent-row, .oled-check) { display: none; }
+:root[data-atlas] .gold-only { display: block; margin: 8px 0 0; }

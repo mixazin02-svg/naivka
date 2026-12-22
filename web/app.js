@@ -226,9 +226,10 @@ function applyTheme() {
   const custom = !!S && S.theme === 'custom';
   applyCustom(custom ? S.custom : null);
   if (S && S.oled && S.theme !== 'atlas' && S.theme !== 'pereval' && !root.dataset.skin && !custom) root.dataset.oled = ''; else delete root.dataset.oled;
-  // Сплошной фон: в OLED, тематических стилях и своей теме полупрозрачный Mica не нужен.
-  if (S?.theme === 'pereval' || S?.theme === 'atlas' || root.dataset.skin || root.dataset.oled !== undefined || custom) root.dataset.solid = ''; else delete root.dataset.solid;
+  // Окно целиком занимает сцена (scene.js), поэтому полупрозрачный Mica под ним не нужен.
+  root.toggleAttribute('data-solid', !!S);
   Wall.apply(S, TOKEN);
+  window.Scene?.name();
   if (!themeSent) { themeSent = 'dark'; api('/api/window/theme', { dark: true }).catch(() => { themeSent = ''; }); }
 }
 
@@ -335,7 +336,7 @@ function customVars(c) {
   const v = {
     '--bg': bg, '--nav': shiftL(bg, light ? -0.02 : -0.012), '--layer': bg, '--on-ink': bg,
     '--surface': panel, '--raised': shiftL(panel, light ? -0.035 : 0.035), '--line': mixHex(panel, ink, light ? 0.16 : 0.1),
-    '--ink': ink, '--muted': mixHex(ink, bg, 0.4), '--faint': mixHex(ink, bg, 0.62),
+    '--ink': ink, '--muted': mixHex(ink, bg, 0.4), '--faint': mixHex(ink, bg, 0.52),
     '--direct': direct, '--direct-soft': `rgba(${r}, ${g}, ${b}, .15)`, '--chart-direct': direct, 'color-scheme': light ? 'light' : 'dark',
   };
   if (font[1]) { v['--font'] = font[1]; v['--display'] = font[2]; }
@@ -2781,7 +2782,7 @@ function renderServers(force) {
           h('div', { class: 'scard-delay' }, pingBars(d), delayEl(sv.id) || h('span', { class: 'delay cell-sub' }, 'не проверен')),
           d && d.error ? h('button', { class: 'btn small', type: 'button', 'data-server-action': 'why', title: 'Найти, на каком шаге обрывается связь с сервером', onclick: () => diagnoseServer(sv) }, 'Почему?') : null,
           nowTag === 's-' + sv.id ? h('span', { class: 'live-tag' }, 'сейчас') : null,
-          hist?.length > 1 && window.Companion ? h('small',{class:'hint'},Companion.quality(hist)) : null,
+          hist?.length > 1 && window.Companion && hist.some(p => !(p.ms > 0)) ? h('small',{class:'hint'},Companion.quality(hist)) : null,
           h('div', { class: 'scard-spark' }, spark(hist, 130, 26))),
         note ? h('div', { class: 'scard-sub trunc', title: note }, note) : null],
       { drag: !window.ServerListUI||ServerListUI.sortMode()==='manual', off, live: nowTag === 's-' + sv.id }));
@@ -4065,8 +4066,7 @@ function themeTiles() {
 
 function paintCustomPrev(el) {
   const c = S.custom || CUSTOM_DEFAULT;
-  el.style.background = c.bg;
-  el.style.setProperty('--p1', c.ink); el.style.setProperty('--p2', c.panel); el.style.setProperty('--p3', parseHex(S.accent) || ACCENT_DEFAULT);
+  el.style.setProperty('--p0', c.bg); el.style.setProperty('--p1', c.ink); el.style.setProperty('--p2', c.panel); el.style.setProperty('--p3', parseHex(S.accent) || ACCENT_DEFAULT);
 }
 
 // Редактор темы «Своя»: виден, пока она выбрана. Меняется сразу, сохраняется, когда цвет выбран.
