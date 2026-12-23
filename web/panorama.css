@@ -1,18 +1,24 @@
 /* Панорама — главная в обычном окне, когда подключено. Картина темы занимает всё окно, схема лежит прямо в ней:
-   кнопка-солнце — её начало, дороги идут над пейзажем к интернету. На земле — две карточки: скорость и что сейчас открыто. */
+   кнопка-солнце — её начало, дороги идут над пейзажем к интернету. На земле, без рамок, — скорость и то, что сейчас открыто. */
 :root[data-scene][data-scene][data-scene] { --casing: var(--chip); }  /* окантовка дорог на картине */
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama { --deck: clamp(172px, 27vh, 250px); position: relative; display: grid !important; box-sizing: border-box; width: 100%; max-width: none; height: 100%; min-height: 0; overflow: hidden;
-  grid-template-columns: minmax(280px, .8fr) minmax(0, 2fr) !important; grid-template-rows: auto auto auto minmax(0, 1fr) var(--deck) auto; gap: 0 14px;
+  grid-template-columns: minmax(280px, .8fr) minmax(0, 2fr) !important; grid-template-rows: auto auto auto minmax(0, 1fr) var(--deck) auto; gap: 0 clamp(24px, 3.4vw, 60px);
   padding: 26px max(28px, calc((100% - max(1640px, 62vw)) / 2)) 22px; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama > :is(.stage-tiles, .stage-ready, .home-idle-card) { display: none !important; }
 
-/* Верх: слева — состояние, справа — сервер. Обе части лежат на небе. */
+/* Верх: заголовок и одна строка под ним — сколько подключено и какой дорогой. Всё лежит на небе. */
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama > .stage-head, :root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-actions { display: contents !important; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .stage-status { grid-column: 1 / -1; grid-row: 1; justify-self: start; padding: 0 !important; z-index: 2; max-width: 46%; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .status-title { font: var(--title); }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-server { grid-column: 2; grid-row: 1 / 3; justify-self: end; align-self: start; padding: 4px 0 0 !important; z-index: 2; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama > .stage-controls { grid-column: 1; grid-row: 2; display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 6px; margin: 14px 0 0; padding: 0; border: 0; z-index: 5; width: max-content; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama :is(.sysline, .home-parameters > summary, .stage-help) { box-sizing: border-box; height: 32px; margin: 0 !important; padding: 0 13px !important; border-radius: 999px; background: var(--chip) !important; color: var(--chip-ink); font: 550 12.5px/1 var(--font) !important; display: inline-flex; align-items: center; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-server { display: none; } /* сервер выбирают табличкой на дороге */
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama > .stage-controls { grid-column: 1; grid-row: 2; display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 4px; margin: 8px 0 0; padding: 0; border: 0; z-index: 5; width: max-content; color: var(--on-sky); font: 550 14px/1 var(--font); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .stage-status [data-tech] { display: none; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .stage-time { display: block; padding-right: 8px; white-space: nowrap; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .stage-time:empty { display: none; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama :is(.home-parameters > summary, .stage-help, .sysline) { box-sizing: border-box; height: 32px; margin: 0 !important; padding: 0 10px !important; border-radius: 999px; background: none !important; color: var(--on-sky); font: 550 14px/1 var(--font) !important; display: inline-flex; align-items: center; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama :is(.home-parameters > summary, .stage-help):is(:hover, :focus-visible), :root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-parameters[open] > summary { background: var(--chip) !important; color: var(--chip-ink); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .sysline:has(> .sl-ico.on):not(:has(> .sl-warn)), :root[data-scene][data-scene][data-scene] .stage-inner.panorama .sysline > .on { display: none; } /* «Подключено» уже написано заголовком; остаётся только то, что требует внимания */
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .sysline:has(> :not(.on)) { background: var(--chip) !important; color: var(--chip-ink); }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .sl-ms { display: none; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-parameters { position: relative; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-parameters > summary { list-style: none; }
@@ -37,53 +43,73 @@
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .lanes-box.branches { height: 100% !important; min-height: 0 !important; flex: 1; border: 0; border-radius: 0; background: none; overflow: visible; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama :is(.lanes-legend, #procShelf, #connectBtn, .br-node.comp) { display: none !important; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node:is(.route-node, [data-key="net"]) { display: inline-flex; align-items: center; gap: 9px; width: auto; height: 42px; padding: 0 15px 0 6px; border-radius: 999px; background: var(--chip); color: var(--chip-ink); transform: translate(-50%, -50%); transition: scale .3s var(--glide); }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="net"] { transform: translate(-21px, -50%); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="net"] { padding: 0 6px; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama button.br-node.route-node:hover { transform: translate(-50%, -50%); scale: 1.05; } /* отдельно от transform: при смене размера таблички встают на место сразу */
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-txt { display: flex; align-items: baseline; gap: 7px; max-width: none; padding: 0; text-shadow: none; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-txt b { max-width: 150px; font-size: 13.5px; font-weight: 650; color: inherit; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-txt small { display: none; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="net"] .br-txt { display: none; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="proxy"] .br-txt::after { content: ""; align-self: center; width: 5px; height: 5px; margin: -3px 2px 0 3px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); opacity: .7; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="proxy"] .br-txt small { display: block; max-width: 84px; font-size: 12px; color: inherit; opacity: .66; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-disc { width: 30px; height: 30px; border: 0; background: var(--c); }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="net"] .br-disc { background: var(--chip-ink); }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-disc svg { width: 17px; height: 17px; stroke: var(--chip); stroke-width: 2; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-disc .flag { width: 100%; height: 100%; border-radius: 0; object-fit: cover; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf-body { height: 30px; max-width: 132px; padding: 0 11px 0 7px; border: 0; background: var(--chip); color: var(--chip-ink); }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf:is(:hover, :focus-visible) .br-leaf-body { box-shadow: inset 0 0 0 1.5px var(--c); }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-more { border: 0; background: var(--chip); padding: 5px 9px; }
+/* Метки — бусины на самой дороге: значок сервиса, название — при наведении. */
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf-body { width: 32px; height: 32px; max-width: none; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--chip); color: var(--chip-ink); animation: none; box-shadow: none; transition: scale .3s var(--glide); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf-body > .h { display: none; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf .svc { width: 32px; height: 32px; background: none; border-radius: 50%; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf .svc svg { width: 17px; height: 17px; stroke-width: 1.9; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf:is(:hover, :focus-visible, .lit, .drag) .br-leaf-body { scale: 1.24; background: var(--c); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf:is(:hover, :focus-visible, .lit, .drag) .svc svg { stroke: var(--chip); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-name { display: none; position: absolute; left: 50%; bottom: calc(100% + 11px); transform: translateX(-50%); padding: 5px 10px; border-radius: 8px; background: var(--chip); color: var(--chip-ink); font: 600 12.5px/1.3 var(--font); white-space: nowrap; pointer-events: none; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf:is(:hover, :focus-visible, .lit, .drag) .br-name { display: block; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf.up .br-name { bottom: auto; top: calc(100% + 11px); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-more { border: 0; border-radius: 999px; background: var(--chip); padding: 6px 9px; }
 
-/* Земля: карточки. */
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama > .home-pulse { grid-column: 1; grid-row: 5; display: grid !important; grid-template: minmax(0, 1fr) / minmax(0, 1fr); position: relative; padding: 0; border-radius: var(--r-lg); background: var(--surface); overflow: hidden; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-pulse > #homeMetrics { grid-area: 1 / 1; display: grid; grid-template: auto auto minmax(0, 1fr) / auto minmax(0, 1fr); align-items: baseline; gap: 2px 18px; width: 100%; height: 100%; padding: 16px 18px 0 !important; border-radius: inherit; background: none !important; text-align: left; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama #homeMetrics :is(.metric-clock, .metric-route, .metric-off) { display: none !important; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama #homeMetrics .metric-part { grid-column: 1 / -1; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama #homeMetrics .metric-download > span:last-child { font: 650 34px/1.15 var(--num, var(--font)) !important; letter-spacing: -.03em !important; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama #homeMetrics .metric-upload > span:last-child { font-size: 15px; color: var(--muted); }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama #homeMetrics .ins-chart { grid-column: 1 / -1; align-self: stretch; width: calc(100% + 36px); height: 100%; margin: 0 -18px; border-radius: 0; -webkit-mask: none; mask: none; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-pulse > .btn:not(#homeMetrics) { grid-area: 1 / 1; align-self: start; justify-self: end; z-index: 1; width: 32px; height: 32px; min-height: 0; margin: 14px 14px 0 0; padding: 0 !important; border-radius: 10px; display: grid; place-items: center; }
+/* Земля: главная цифра экрана — скорость, под ней её волна; рядом — кто её занимает. Рамок нет: всё лежит прямо на земле. */
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama > .home-pulse { grid-column: 1; grid-row: 5; display: grid !important; grid-template: minmax(0, 1fr) / minmax(0, 1fr); position: relative; padding: 0; background: none; overflow: visible; color: var(--on-ground); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-pulse > #homeMetrics { grid-area: 1 / 1; display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); align-items: baseline; gap: 6px 0; width: 100%; height: 100%; min-height: 0; padding: 0 !important; border-radius: 0; background: none !important; color: inherit; text-align: left; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama #homeMetrics :is(.metric-clock, .metric-route, .metric-off, .metric-download svg) { display: none !important; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama #homeMetrics .metric-download > span:last-child { font: 680 clamp(40px, 6.6vh, 60px)/1 var(--num, var(--font)) !important; letter-spacing: -.045em !important; white-space: nowrap; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama #homeMetrics .metric-upload { color: var(--on-ground-soft); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama #homeMetrics .metric-upload svg { stroke: currentColor; color: inherit; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama #homeMetrics .metric-upload > span:last-child { font-size: 15px; font-weight: 550; white-space: nowrap; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama #homeMetrics .ins-chart { align-self: stretch; width: 100%; height: 100%; min-height: 0; margin: 0; border-radius: 0; -webkit-mask: linear-gradient(90deg, transparent, #000 26%); mask: linear-gradient(90deg, transparent, #000 26%); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-pulse > .btn:not(#homeMetrics) { grid-area: 1 / 1; align-self: end; justify-self: start; z-index: 1; width: 30px; height: 30px; min-height: 0; margin: 0; padding: 0 !important; border-radius: 10px; display: grid; place-items: center; background: none; color: var(--on-ground-soft); opacity: 0; transition: opacity .2s; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-pulse:is(:hover, :focus-within) > .btn:not(#homeMetrics) { opacity: 1; background: var(--raised); }
+@media (hover: none) { :root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-pulse > .btn:not(#homeMetrics) { opacity: 1; } }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-pulse > .btn:not(#homeMetrics):is(:hover, :focus-visible) { background: var(--surface); color: var(--ink); }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-pulse > #diagramExpand, :root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-pulse > .ins-ring-btn { display: none !important; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-pulse > #homeAddress.btn { margin-right: 52px; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-pulse > #diagramExpand + .btn { margin-left: 34px; }
 
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama > .live-col { grid-column: 2; grid-row: 5; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(220px, 270px); grid-template-rows: auto repeat(var(--slots, 3), minmax(0, 1fr)); gap: 0 20px; max-height: none; min-height: 0; align-self: stretch; padding: 14px 16px 14px 18px; border-radius: var(--r-lg); background: var(--surface); overflow: hidden; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-col > .live-head { grid-column: 1 / 3; grid-row: 1; flex-direction: row; align-items: center; justify-content: space-between; padding: 0 0 4px; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-col > .live-empty { grid-column: 1 / 3; align-self: center; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-col > .live-row { position: relative; align-items: center; padding: 0 0 3px; border: 0; border-radius: 0; background: none; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama > .live-col { grid-column: 2; grid-row: 5; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(220px, 260px); grid-template-rows: auto repeat(var(--slots, 3), minmax(0, 1fr)); gap: 0 30px; max-height: none; min-height: 0; align-self: stretch; padding: 0; background: none; color: var(--on-ground); overflow: visible; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-col > .live-head { grid-column: 1 / 3; grid-row: 1; flex-direction: row; align-items: center; justify-content: flex-start; padding: 0 0 6px; border: 0; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-head > b { display: none; } /* «Сейчас» ясно и так: рядом бегут скорости */
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-head .seg { flex-wrap: nowrap; gap: 18px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-head .seg button { width: auto; min-height: 0; height: 30px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; clip-path: none; color: var(--on-ground-soft); font: 600 14.5px/1 var(--font); white-space: nowrap; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-head .seg button[aria-pressed="true"] { color: var(--on-ground); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-head .seg button:hover { color: var(--on-ground); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-col > .live-empty { grid-column: 1 / 3; align-self: center; color: var(--on-ground-soft); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-col > .live-row { position: relative; align-items: center; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-row .svc { width: 32px; height: 32px; border-radius: 50%; background: var(--surface); transition: background-color .2s; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-row .svc svg { width: 17px; height: 17px; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-row:is(:hover, :focus-visible) .svc { background: var(--c); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-row:is(:hover, :focus-visible) .svc svg { stroke: var(--bg); }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-row .live-name small { display: none; }
-/* Полоска под строкой — доля скорости, цвет — дорога, по которой идёт трафик. */
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-row::after { content: ""; position: absolute; left: 36px; right: 0; bottom: 1px; height: 3px; border-radius: 3px; background: linear-gradient(var(--c), var(--c)) 0 / calc(100% * var(--share, 0)) 100% no-repeat, var(--fill); transition: background-size .8s var(--glide); }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-row .live-speed { margin: 0; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-row:hover .live-name b { color: var(--c); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-row .live-name b { font-size: 14.5px; font-weight: 600; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-row .live-speed { margin: 0; font-size: 14px; color: var(--on-ground-soft); }
+/* Чёрточка под строкой — доля скорости, цвет — дорога, по которой идёт трафик. */
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-row::after { content: ""; position: absolute; left: 42px; right: 0; bottom: 0; height: 2px; border-radius: 2px; background: var(--c); transform: scaleX(var(--share, 0)); transform-origin: 0 50%; transition: transform .8s var(--glide); }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-col > .btn.small { display: none; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-col > .ins-session { grid-column: 3; grid-row: 1 / -1; display: flex; align-items: center; justify-content: flex-start; margin: 0; padding: 0 0 0 20px; border-top: 0; border-left: 1px solid var(--line); visibility: inherit; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-col > .ins-session { grid-column: 3; grid-row: 1 / -1; display: flex; align-items: center; justify-content: flex-end; margin: 0; padding: 0; border: 0; visibility: inherit; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama :is(.ins-session-total b, .ins-legend li b) { font-family: var(--num, var(--font)); font-variant-numeric: tabular-nums; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama > .home-pins { grid-column: 1 / -1; grid-row: 6; }
 
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .home-server:not(:has(select)) > b { display: none; } /* «Только zapret» уже написано слева */
 
 
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-head .seg { flex-wrap: nowrap; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-head .seg button { white-space: nowrap; }
 @media (max-width: 1159px) {
   :root[data-scene][data-scene][data-scene] .stage-inner.panorama > .live-col { grid-template-columns: repeat(2, minmax(0, 1fr)) 118px; }
-  :root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-col > .ins-session { padding-left: 14px; }
   :root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-col .ins-legend { display: none; }
 }
 @media (max-width: 999px) {
@@ -115,19 +141,18 @@
 @keyframes pano-show { from { opacity: 0; translate: 0 -8px; } }
 
 /* ---------- по темам ---------- */
-/* «Пиксели»: дороги клетками в тёмной окантовке, таблички с пиксельными углами, карточки бумажные. */
+/* «Пиксели»: дороги клетками в тёмной окантовке, таблички и бусины с пиксельными углами. */
 :root[data-scene="blocks"][data-scene][data-scene] { --casing: #302a22; }
-:root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama > .home-pulse { --ink: #302a22; --muted: #665a47; --tunnel: #a8452e; --direct: #2f7175; color: var(--ink); }
-:root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama > :is(.home-pulse, .live-col) { clip-path: var(--px-r); }
-:root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .home-pulse > .btn { color: var(--ink); }
-:root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .home-pulse > .btn:not(#homeMetrics):hover { background: var(--fill-hover); }
 :root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama :is(.br-node.route-node, .br-node[data-key="net"], .br-leaf-body, .home-parameters > summary, .stage-help) { border-radius: 0; clip-path: var(--px-r); }
 :root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama :is(.br-disc, .br-leaf .svc) { border-radius: 0; }
+:root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama :is(.home-pulse, .live-col) { --tunnel: #f08a6c; --chart-tunnel: #f08a6c; --direct: #8cc3b8; --chart-direct: #8cc3b8; --ink: var(--on-ground); --muted: var(--on-ground-soft); }
+:root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .br-leaf-body { background: var(--c); }
+:root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .br-leaf .svc svg { stroke: var(--chip-ink); }
+:root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .live-row .svc { border-radius: 0; clip-path: var(--px-r); background: var(--chip); }
+:root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .live-row .svc svg { stroke: var(--chip-ink); }
+:root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .live-row::after { border-radius: 0; height: 4px; }
 :root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .br-node .br-disc svg { stroke: var(--chip-ink); }
 :root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="net"] .br-disc svg { stroke: var(--chip); }
-:root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .br-leaf .svc { background: var(--c); }
-:root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .br-leaf .svc svg { stroke: var(--chip-ink); }
-:root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .live-row::after { border-radius: 0; height: 4px; }
 /* «Никогда не проси об этом»: свет бьёт от кнопки, верх уходит в тень — там подписи. */
 .scene[data-art="gold"][data-pano][data-mood="on"]:not(.away):not(.simple-on)::after { background: linear-gradient(180deg, rgba(11, 11, 11, .95) 30px, rgba(11, 11, 11, .74) 130px, transparent 250px); }
 :root[data-scene="gold"][data-scene][data-scene] .stage-inner.panorama :is(.br-node.route-node, .br-node[data-key="net"], .sysline, .home-parameters > summary) { border-radius: 0; clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }

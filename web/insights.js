@@ -95,7 +95,8 @@
       for (let i = n - 1; i >= 0; i--) ctx.lineTo(x(i), y(base[i]));
       ctx.closePath();
       const grad = ctx.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, color); grad.addColorStop(1, 'transparent');
+      ctx.fillStyle = color; // «transparent» — прозрачный чёрный: на светлой земле он давал серую дымку
+      grad.addColorStop(0, color); grad.addColorStop(1, /^#[0-9a-f]{6}$/i.test(ctx.fillStyle) ? ctx.fillStyle + '00' : 'transparent');
       ctx.globalAlpha = alpha; ctx.fillStyle = grad; ctx.fill();
       ctx.globalAlpha = 1; ctx.beginPath();
       top.forEach((v, i) => { const X = x(i), Y = y(v + base[i]); i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });

@@ -273,6 +273,18 @@ button.br-node:hover .br-disc { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c
 .br-leaf[data-dead="true"] { --c: var(--faint) !important; opacity: .7; }
 .br-leaf .why { position: absolute; left: 50%; transform: translateX(-50%); top: calc(100% + 8px); background: var(--ink); color: var(--on-ink); border-radius: 9px; padding: 7px 10px;
   font-size: 11.5px; line-height: 1.4; white-space: normal; width: 230px; display: none; pointer-events: none; }
+/* Табличка сервера на дороге открывает короткий список. */
+.server-pop { width: 290px; }
+.server-pop .sm-list { display: grid; gap: 2px; max-height: min(330px, 50vh); overflow: auto; }
+.server-pop .sm-flag { width: 24px; height: 24px; flex: none; display: grid; place-items: center; }
+.server-pop .sm-flag .ico { width: 17px; height: 17px; }
+.server-pop .sm-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.server-pop button small { padding: 0; }
+.server-pop .sm-list button[aria-current="true"] { background: var(--tunnel-soft); }
+.server-pop .sm-list button[aria-current="true"]::after { margin-left: 0; }
+.server-pop .sm-all { justify-content: center; margin-top: 4px; color: var(--tunnel); font-weight: 600; }
+.stage-time { display: none; }
+.br-name { display: none; }
 .br-leaf .why span + span::before { content: " "; }
 .br-leaf.up .why { top: auto; bottom: calc(100% + 8px); }
 .br-leaf:hover:not(.drag) .why, .br-leaf:focus-visible .why { display: block; }

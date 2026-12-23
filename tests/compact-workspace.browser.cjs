@@ -91,7 +91,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await page.evaluate(async()=>{await InterfacePolish.togglePin('firefox.exe');S.rules=[];ST.running=true;updateStatusNow();});
   // Visible site/process labels and the computer button remain functional
   // in compact mode. Hidden labels must still never leave stray canvas stems.
-  await page.setViewportSize({width:1920,height:1080});await page.evaluate(()=>{
+  await page.setViewportSize({width:800,height:900});await page.waitForFunction(()=>!document.querySelector('.panorama'));await page.evaluate(()=>{
    S.theme='dark';S.telegram.enabled=true;S.zapret.enabled=true;AD.telegram.running=true;AD.zapret.running=true;applyTheme();updateStatusNow();renderLanes();
    window.stemCalls=0;const original=CanvasRenderingContext2D.prototype.quadraticCurveTo;
    CanvasRenderingContext2D.prototype.quadraticCurveTo=function(...args){if(this.canvas.classList.contains('br-canvas'))stemCalls++;return original.apply(this,args);};
@@ -101,6 +101,12 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   assert(await page.locator('.br-leaf[data-kind="site"][data-hidden="false"]').count()>0,'no site labels in compact view');
   await page.evaluate(()=>{document.querySelector('.br-leaves').style.display='none';stemCalls=0;});await page.waitForTimeout(150);assert.equal(await page.evaluate(()=>stemCalls),0,'hidden labels must not leave canvas stems');
   await page.evaluate(()=>{document.querySelector('.br-leaves').style.removeProperty('display');renderLanes();});await page.waitForFunction(()=>stemCalls>0);
+  // На панораме значки лежат на самой дороге, без ножек: сервисы или программы — как выбрано в списке справа.
+  await page.setViewportSize({width:1920,height:1080});await page.waitForSelector('.panorama');
+  const beads=kind=>page.waitForFunction(kind=>{const on=[...document.querySelectorAll('.br-leaf[data-hidden="false"]')].filter(e=>e.getBoundingClientRect().width>0);return on.length>0&&on.every(e=>e.dataset.kind===kind);},kind);
+  await beads('site');await page.evaluate(()=>{stemCalls=0;});await page.waitForTimeout(150);assert.equal(await page.evaluate(()=>stemCalls),0,'beads on the road have no stems');
+  await page.getByRole('button',{name:'Программы',exact:true}).click();await beads('process');
+  await page.getByRole('button',{name:'Сервисы',exact:true}).click();await beads('site');
   // На панораме схема и так во всё окно, а её начало — большая кнопка; узел «Компьютер» и «Развернуть» — у раскладки узкого окна.
   assert.equal(await page.locator('#diagramExpand').isVisible(),false);assert.equal(await page.locator('#connectBtn').isVisible(),false);
   await page.setViewportSize({width:800,height:900});await page.waitForFunction(()=>!document.querySelector('.panorama')&&document.querySelector('#connectBtn').offsetWidth>0);

@@ -31,7 +31,7 @@
 div.at { border-radius: 50%; }
 .at :is(path, circle) { transition: fill .7s, stroke .7s, opacity .7s; }
 .scene .wave { opacity: 0; box-shadow: inset 0 0 0 5px var(--wave, var(--tunnel)); transition: none; }
-.scene-land { left: 0; top: 0; width: 3800px; height: 6000px; transform-origin: 0 0; transform: translate(var(--cx), var(--land)) scale(var(--k, 1)) translateX(-1900px); transition: transform 1.1s var(--glide); }
+.scene-land { left: 0; top: 0; width: 3800px; height: 6000px; transform-origin: 0 0; transform: translate(var(--lx, var(--cx)), var(--land)) scale(var(--k, 1)) translateX(-1900px); transition: transform 1.1s var(--glide); }
 .scene-land > * { position: absolute; left: 0; }
 .land path { transition: fill .9s, stroke .9s, opacity .9s; }
 /* Зеркальное продолжение на сверхшироком экране; точка нахлёста — чтобы на стыке не было щели. */
@@ -100,7 +100,7 @@ div.at { border-radius: 50%; }
 :root[data-scene][data-scene][data-scene] .home-calm :is(.lanes-stage, .home-pulse) { border: 0 !important; background: none; box-shadow: none; }
 :root[data-scene][data-scene][data-scene] .home-calm .home-pulse { padding: 0; }
 :root[data-scene][data-scene][data-scene] .home-calm .home-pulse > .btn:not(:hover) { background: none; }
-:root[data-scene][data-scene][data-scene] .home-calm .home-pulse > #homeMetrics { flex: 1 1 320px; min-width: 0; }
+:root[data-scene][data-scene][data-scene] .home-calm .home-pulse > #homeMetrics { flex: 1 1 250px; min-width: 0; }
 :root[data-scene][data-scene][data-scene] .home-calm .lanes-box { background: none; }
 :root[data-scene][data-scene][data-scene] .home-calm .live-col { border: 0 !important; background: var(--surface); box-shadow: none; border-radius: var(--r-lg); padding: 18px 16px; }
 :root[data-scene][data-scene][data-scene] .home-calm .live-hint { display: none; }
@@ -199,8 +199,11 @@ div.at { border-radius: 50%; }
 :root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) .btn:not(.primary, .link) { background-color: var(--chip); color: var(--chip-ink); }
 :root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) .btn:not(.primary, .link):hover { background-color: var(--surface); }
 :root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) :is(input, select) { background-color: var(--chip) !important; color: var(--chip-ink); }
-:root[data-scene][data-scene][data-scene] .drawer-close { top: calc(var(--band) / 2 - 11px); right: max(20px, calc(50% - 574px)); transform: translateY(-50%); border: 0; background: var(--chip); color: var(--chip-ink); border-radius: 50%; }
-:root[data-scene][data-scene][data-scene] .drawer-close:hover { transform: translateY(-50%) rotate(90deg); }
+:root[data-scene][data-scene][data-scene] .drawer-close { top: calc(var(--band) / 2 - 11px); right: max(20px, calc(50% - 574px)); transform: translateY(-50%); border: 0; background: none; color: var(--on-disc); border-radius: 50%; box-shadow: none; }
+:root[data-scene][data-scene][data-scene] .drawer-close svg { transition: transform .3s var(--glide); }
+:root[data-scene][data-scene][data-scene] .drawer-close:hover { transform: translateY(-50%); background: none; }
+:root[data-scene][data-scene][data-scene] .drawer-close:hover svg { transform: rotate(90deg); }
+:root[data-scene][data-scene][data-scene][data-bare] .drawer-close { background: var(--chip); color: var(--chip-ink); } /* со своим фоном солнца нет */
 :root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) .lean-info { color: var(--on-sky); border-color: currentColor; background: none; }
 :root[data-scene][data-scene][data-scene][data-bare] .drawer-body { background: var(--sheet); }
 :root[data-scene][data-scene][data-scene][data-bare] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) { text-shadow: 0 1px 12px rgba(0, 0, 0, .55); }

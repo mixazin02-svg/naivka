@@ -86,9 +86,12 @@ async function behaviour(p) {
   await p.keyboard.press('Escape'); assert.equal(await p.getByRole('menuitem').count(), 0);
   await p.locator('.own-status .own-unit', { hasText: 'Hysteria2' }).click(); await p.waitForSelector('.scard[data-id="a2"]');
 
-  // Серверы: выбранный — крупно сверху и с флагом.
-  assert.match(await p.locator('.srv-hero').textContent(), /Нидерланды/);
-  assert.equal(await p.locator('.srv-hero .flag').count(), 1);
+  // Серверы: выбранный раскрыт прямо в списке — с флагом, крупным пингом и действиями.
+  const current = p.locator('.scard.sel');
+  assert.equal(await current.count(), 1);
+  assert.match(await current.textContent(), /Нидерланды/);
+  assert.equal(await current.locator('.flag').count(), 1);
+  assert(await current.locator('.sh-ping').isVisible() && await current.locator('.sh-acts .btn').count() > 0, 'the current server shows its ping and actions');
 }
 
 async function layout(p, theme) {

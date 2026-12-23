@@ -84,7 +84,7 @@ window.Sections = (() => {
       return [curve(base.map((v, i) => [x(i), y(v)])), color];
     });
     const el = s('svg', { class: 'crest', viewBox: '0 0 1000 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
-      ...used.reverse().flatMap(([d, color], i) => [i ? line(d, 'cut') : null, s('path', { d: d + end, class: 'hill', style: 'fill:' + color })]).filter(Boolean),
+      ...used.reverse().flatMap(([d, color]) => { const top = line(d, 'rim'), fill = s('path', { d: d + end, class: 'hill' }); for (const e of [fill, top]) e.style.setProperty('--h', color); return [fill, top]; }),
       rows.some(r => up(r) > 0) ? line(curve(rows.map((r, i) => [x(i), y(up(r))])), 'up') : null);
     el.style.setProperty('--step', (-100 / (n - 2)).toFixed(3) + '%');
     return el;
