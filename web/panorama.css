@@ -36,9 +36,9 @@
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama > .lanes-stage { grid-column: 1 / -1; grid-row: 1 / 5; margin: 0; min-height: 0; z-index: 1; border-radius: 0; container-type: size; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .lanes-box.branches { height: 100% !important; min-height: 0 !important; flex: 1; border: 0; border-radius: 0; background: none; overflow: visible; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama :is(.lanes-legend, #procShelf, #connectBtn, .br-node.comp) { display: none !important; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node:is(.route-node, [data-key="net"]) { display: inline-flex; align-items: center; gap: 9px; width: auto; height: 42px; padding: 0 15px 0 6px; border-radius: 999px; background: var(--chip); color: var(--chip-ink); transform: translate(-50%, -50%); transition: transform .3s var(--glide); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node:is(.route-node, [data-key="net"]) { display: inline-flex; align-items: center; gap: 9px; width: auto; height: 42px; padding: 0 15px 0 6px; border-radius: 999px; background: var(--chip); color: var(--chip-ink); transform: translate(-50%, -50%); transition: scale .3s var(--glide); }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="net"] { transform: translate(-21px, -50%); }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama button.br-node.route-node:hover { transform: translate(-50%, -50%) scale(1.05); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama button.br-node.route-node:hover { transform: translate(-50%, -50%); scale: 1.05; } /* отдельно от transform: при смене размера таблички встают на место сразу */
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-txt { display: flex; align-items: baseline; gap: 7px; max-width: none; padding: 0; text-shadow: none; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-txt b { max-width: 150px; font-size: 13.5px; font-weight: 650; color: inherit; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-txt small { display: none; }
