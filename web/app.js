@@ -975,6 +975,13 @@ function segmented(options, get, set, label) {
   return wrap;
 }
 
+// Кнопка, которая открывает меню со второстепенными действиями, и строка такого меню.
+const menuItem = (pic, label, run, attrs = {}) => h('button', { role: 'menuitem', ...attrs, onclick: () => { closeRoutePop(); run(); } }, svgIcon(pic), label);
+const moreButton = (label, items) => h('button', { class: 'btn', type: 'button', 'aria-haspopup': 'menu',
+  onclick: e => QuickActions.menu(h('div', { class: 'route-pop server-action-menu', role: 'menu', 'aria-label': label }, ...items()), e.currentTarget) }, label);
+// Ползунок закрашен до ручки: сколько закрасить, стиль узнаёт отсюда.
+const fillRange = r => { r.style.setProperty('--v', (r.value - r.min) / (r.max - r.min) * 100 + '%'); return r; };
+
 // Подтверждение перед удалением — его можно выключить в настройках («Спрашивать перед удалением»).
 async function ask(msg) {
   if (S.confirm === false) return true;
@@ -1304,6 +1311,11 @@ const tgOn = () => S.telegram && S.telegram.enabled && AD && AD.telegram && AD.t
 const ICONS = {
   search: 'M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15l6 6',
   plus: 'M5 12h14M12 5v14',
+  close: 'M6 6l12 12M18 6L6 18',
+  star: 'M12 3.5l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.8l6-.8z',
+  pencil: 'M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19zM13.5 7l3.5 3.5',
+  link: 'M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.3 1.3M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.3-1.3',
+  scales: 'M12 4v16M8 20h8M5 7h14M5 7l-2.5 6h5zM19 7l-2.5 6h5z',
   clock: 'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M12 7v5l4 2',
   filter: 'M4 7h16M7 12h10M10 17h4',
   download: 'M12 4v16M5 13l7 7 7-7',
@@ -2498,7 +2510,7 @@ function viewDiag() {
   const pick = v => { diagTab = v; sessionStorage.setItem('naivka-diag', v); render(); mark(); };
   const tabs = segmented([['now', 'Сейчас'], ['conns', 'Соединения'], ['traffic', 'Трафик'], ['check', 'Проверить сайт'], ['speed', 'Скорость']],
     () => diagTab, pick, 'Раздел диагностики');
-  const logBtn = h('button', { class: 'btn small diag-log', type: 'button', title: 'Журнал Naivka и ядра; там же — «Собрать отчёт»', onclick: () => pick('logs') }, svgIcon('doc'), 'Журнал');
+  const logBtn = h('button', { class: 'btn diag-log', type: 'button', title: 'Журнал Naivka и ядра; там же — «Собрать отчёт»', onclick: () => pick('logs') }, svgIcon('doc'), 'Журнал');
   const mark = () => {
     logBtn.setAttribute('aria-pressed', String(diagTab === 'logs'));
     tabs.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === diagTab)));
@@ -2508,9 +2520,10 @@ function viewDiag() {
   return h('div', { class: 'view diagnostics', style: 'max-width:none' },
     h('div', { class: 'title-row' }, title),
     h('div', { class: 'diag-nav' }, tabs, logBtn,
-      h('button', { class: 'btn small', type: 'button', 'aria-haspopup': 'menu', onclick: e => QuickActions.menu(h('div', { class: 'route-pop', role: 'menu', 'aria-label': 'Ещё' },
-        [['clock', 'Уведомления', window.Companion && Companion.history], ['gauge', 'Проверить плавность', () => window.NaivkaReliability?.measure()], ['doc', 'Последний замер', () => window.NaivkaReliability?.last()]]
-          .filter(x => x[2]).map(([icon, name, run]) => h('button', { role: 'menuitem', onclick: () => { closeRoutePop(); run(); } }, svgIcon(icon), name))), e.currentTarget) }, 'Ещё')), body);
+      moreButton('Ещё', () => [
+        window.Companion && Companion.history && menuItem('bell', 'Уведомления', Companion.history),
+        menuItem('gauge', 'Проверить плавность', () => window.NaivkaReliability?.measure()),
+        menuItem('doc', 'Последний замер', () => window.NaivkaReliability?.last())])), body);
 }
 
 const checkRoads = state => [['direct', 'globe', 'Напрямую'], ['zapret', 'bolt', 'Через zapret'], ['proxy', 'server', 'Через сервер']].map(([key, icon, label]) => ({ key, icon, label, state, note: state === 'wait' ? 'проверяю' : 'не проверялось' }));
@@ -2714,14 +2727,14 @@ function diagnoseServer(sv, withoutZapret) {
 }
 
 function addConnectionDialog() {
-  const choice = (title, note, action) => h('button', {class:'connection-choice', type:'button', onclick:()=>{dlg.close();action();}},
-    h('span', null, h('b', null, title), h('small', null, note)), h('span', {'aria-hidden':'true'}, '→'));
+  const choice = (pic, title, note, action) => h('button', {class:'connection-choice', type:'button', onclick:()=>{dlg.close();action();}},
+    svgIcon(pic), h('span', null, h('b', null, title), h('small', null, note)));
   const dlg = openDialog(h('h2', null, 'Добавить подключение'),
     h('p', {class:'hint'}, 'Выберите, что у вас есть'),
     h('div', {class:'connection-choices'},
-      choice('Добавить подписку', 'Одна ссылка со списком серверов и автообновлением', ()=>SubscriptionsUI.add()),
-      choice('Вставить ссылки', 'Одна или несколько ссылок на серверы', importLinksDialog),
-      choice('Добавить сервер', 'Ввести адрес и параметры вручную', ()=>editServer(null))),
+      choice('sync', 'Добавить подписку', 'Одна ссылка со списком серверов и автообновлением', ()=>SubscriptionsUI.add()),
+      choice('link', 'Вставить ссылки', 'Одна или несколько ссылок на серверы', importLinksDialog),
+      choice('server', 'Добавить сервер', 'Ввести адрес и параметры вручную', ()=>editServer(null))),
     h('div', {class:'row end'}, h('button', {class:'btn',onclick:()=>dlg.close()}, 'Отмена')));
 }
 
@@ -3698,6 +3711,7 @@ function importLinksDialog() {
 // ---------- правила ----------
 const KIND = { domain: 'домен', ip: 'IP', process: 'программа' };
 const ACTION = { proxy: 'Через сервер', direct: 'Напрямую', zapret: 'Через zapret', block: 'Блокировать' };
+const ACTION_PIC = { proxy: 'server', direct: 'globe', zapret: 'bolt', block: 'ban' };
 const ruleKey = r => r.kind + '|' + r.value.toLowerCase();
 const shownValue = r => r.kind === 'domain' ? displayDomain(r.value) : r.value;
 
@@ -3762,10 +3776,10 @@ function viewRules() {
       h('div', { id: 'ruleSearch' }),
       h('button', { class: 'btn primary', onclick: () => addRulesDialog('') }, svgIcon('plus'), 'Добавить'),
       h('button', { class: 'btn', onclick: pickProcesses }, 'Выбрать программы'),
-      h('details', { class: 'secondary-actions' }, h('summary', { class: 'btn' }, 'Ещё'), h('div', { class: 'row' },
-        h('button', { class: 'btn', onclick: importRulesFile }, 'Импорт'),
-        h('button', { class: 'btn', onclick: exportRulesDialog }, 'Экспорт'),
-        h('button', { class: 'btn danger', id: 'rulesClear', onclick: clearRules }, 'Удалить все правила')))),
+      moreButton('Ещё', () => [
+        menuItem('download', 'Импорт', importRulesFile),
+        menuItem('upload', 'Экспорт', exportRulesDialog),
+        menuItem('trash', 'Удалить все правила', clearRules, { id: 'rulesClear', class: 'danger', disabled: !S.rules.length })])),
     h('div', { class: 'rl-board', id: 'ruleBody' }),
 
     head('Готовые списки', 'Готовые списки сайтов обновляются сами раз в сутки.',
@@ -3970,8 +3984,8 @@ function ruleMenu(key, anchor) {
   const r = ruleByKey(key);
   if (!r) return;
   QuickActions.menu(h('div', { class: 'route-pop server-action-menu', role: 'menu', 'aria-label': 'Куда направить' }, h('b', null, shownValue(r)),
-    ...Object.entries(ACTION).filter(([v]) => ruleFits(r, v)).map(([v, t]) => h('button', { role: 'menuitemradio', 'aria-checked': String(r.action === v), onclick: () => { closeRoutePop(); ruleMove(key, v); } }, t)),
-    h('button', { role: 'menuitem', class: 'danger', onclick: () => { closeRoutePop(); ruleRemove(key); } }, 'Удалить')), anchor);
+    ...Object.entries(ACTION).filter(([v]) => ruleFits(r, v)).map(([v, t]) => menuItem(ACTION_PIC[v], t, () => ruleMove(key, v), { role: 'menuitemradio', 'aria-checked': String(r.action === v) })),
+    menuItem('trash', 'Удалить', () => ruleRemove(key), { class: 'danger' })), anchor);
 }
 
 function ruleChip(r, hits, heat) {
@@ -3979,7 +3993,7 @@ function ruleChip(r, hits, heat) {
   const chip = h('div', { class: 'rl-chip', draggable: 'true', 'data-key': key, title: `${KIND[r.kind]}: ${r.value}` + (hits ? `\nСоединений за сеанс: ${hits}` : '') },
     h('button', { class: 'rl-name', type: 'button', 'aria-haspopup': 'menu', 'aria-label': `${name} — ${ACTION[r.action]}`, onclick: e => ruleMenu(key, e.currentTarget) },
       Sections.ico(ruleIcon(r)), h('b', null, name), hits ? h('small', null, `${hits}×`) : null),
-    h('button', { class: 'rl-x', type: 'button', title: 'Удалить', 'aria-label': `Удалить ${r.value}`, onclick: () => ruleRemove(key) }, '×'));
+    h('button', { class: 'rl-x', type: 'button', title: 'Удалить', 'aria-label': `Удалить ${r.value}`, onclick: () => ruleRemove(key) }, svgIcon('close')));
   chip.style.setProperty('--heat', heat.toFixed(2));
   chip.addEventListener('dragstart', e => { ruleDrag = key; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', name); chip.classList.add('dragging'); $('#ruleBody')?.classList.add('dragging'); });
   chip.addEventListener('dragend', () => { ruleDrag = ''; document.querySelectorAll('#ruleBody, .rl-chip').forEach(x => x.classList.remove('dragging')); document.querySelectorAll('.rl-lane').forEach(x => x.classList.remove('over')); renderRules(); });
@@ -3989,7 +4003,7 @@ function ruleChip(r, hits, heat) {
 function ruleLane(action, icon, list, total) {
   const lane = h('section', { class: 'paper rl-lane ' + action, 'data-action': action, 'aria-label': ACTION[action] },
     h('header', null, h('i', null, svgIcon(icon)), h('h3', null, ACTION[action]), total ? h('span', { class: 'num' }, total) : null,
-      h('button', { class: 'rl-add', type: 'button', title: 'Добавить: ' + ACTION[action].toLowerCase(), 'aria-label': 'Добавить: ' + ACTION[action].toLowerCase(), onclick: () => addRulesDialog('', '', action) }, '+')),
+      h('button', { class: 'btn small rl-add', type: 'button', title: 'Добавить: ' + ACTION[action].toLowerCase(), 'aria-label': 'Добавить: ' + ACTION[action].toLowerCase(), onclick: () => addRulesDialog('', '', action) }, svgIcon('plus'))),
     h('div', { class: 'rl-list' }, list.length ? list : h('p', { class: 'rl-none' }, total ? 'Ничего не найдено' : 'Перетащите сюда')));
   const fits = () => ruleDrag && ruleFits(ruleByKey(ruleDrag), action);
   lane.addEventListener('dragover', e => { if (fits()) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; lane.classList.add('over'); } });
@@ -4007,8 +4021,6 @@ function renderRules() {
   patch('ruleSearch', String(S.rules.length > 6 || !!ruleFilter), () => S.rules.length > 6 || ruleFilter
     ? h('input', { type: 'search', class: 'search', placeholder: 'Найти правило', 'aria-label': 'Найти правило', value: ruleFilter, oninput: e => { ruleFilter = e.target.value; renderRules(); } })
     : null);
-  const clear = $('#rulesClear');
-  if (clear) clear.disabled = !S.rules.length;
   const q = ruleFilter.trim().toLowerCase(), LIMIT = 300;
   const visible = S.rules.filter(r => !q || r.value.toLowerCase().includes(q) || shownValue(r).toLowerCase().includes(q));
   const shown = visible.slice(0, LIMIT), hits = shown.map(hitsOf), max = Math.max(1, ...hits);
@@ -4278,9 +4290,9 @@ function wallBox() {
   const slider = (key, label, max, unit, min = 0) => {
     const out = h('b', { class: 'num' }, S.wall[key] + unit);
     const r = h('input', { type: 'range', min, max, step: 1, value: S.wall[key], 'aria-label': label,
-      oninput: () => { S.wall[key] = +r.value; out.textContent = r.value + unit; Wall.apply(S, TOKEN); },
+      oninput: () => { fillRange(r); S.wall[key] = +r.value; out.textContent = r.value + unit; Wall.apply(S, TOKEN); },
       onchange: () => save() });
-    return h('label', { class: 'wall-slider' }, h('span', null, label), r, out);
+    return h('label', { class: 'wall-slider' }, h('span', null, label), fillRange(r), out);
   };
   const flag = (key, title, desc) => h('label', { class: 'check' },
     h('input', { type: 'checkbox', checked: !!S.wall[key], onchange: e => { S.wall[key] = e.target.checked; save(); Wall.apply(S, TOKEN); } }),
@@ -4464,7 +4476,7 @@ function experienceSettings() {
     h('label', { class: 'check', 'data-pic': 'gauge' },
       h('input', { type: 'checkbox', checked: !S.experience.keepEffects, onchange: e => { S.experience.keepEffects = !e.target.checked; window.NaivkaExperience.configure(S.experience); save(); rerenderFxNote(); } }),
       h('span', null, h('b', null, 'Снижать эффекты, если компьютер не успевает'), h('small', null, 'Naivka изредка замеряет плавность окна и при заметных рывках убирает часть анимации.'))),
-    h('label', { class: 'field' }, h('span', null, 'Громкость'), h('input', { type: 'range', min: 0, max: 100, value: S.experience.volume, 'aria-label': 'Громкость', oninput: e => { S.experience.volume = Number(e.target.value); window.NaivkaExperience.configure(S.experience); save(); } })),
+    h('label', { class: 'field' }, h('span', null, 'Громкость'), fillRange(h('input', { type: 'range', min: 0, max: 100, value: S.experience.volume, 'aria-label': 'Громкость', oninput: e => { fillRange(e.target); S.experience.volume = Number(e.target.value); window.NaivkaExperience.configure(S.experience); save(); } }))),
   ];
 }
 
@@ -5045,9 +5057,9 @@ function zapretCard(z) {
       h('select', { 'aria-label': 'Стратегия', disabled: pick.active, onchange: e => { S.zapret.strategy = e.target.value; save(0); } },
         z.strategies.map(n => h('option', { value: n, selected: n === zs.strategy }, n))),
       h('button', { class: 'btn' + (z.degraded ? ' primary' : ''), disabled: pick.active || noAdmin, onclick: () => pickStrategy(false), title: 'Останавливается на первой стратегии, которая открыла всё' }, 'Подобрать автоматически'),
-      h('details', { class: 'secondary-actions' }, h('summary', { class: 'btn' }, 'Другие проверки'), h('div', { class: 'row' },
-        h('button', { class: 'btn', disabled: pick.active || noAdmin, onclick: () => pickStrategy(true), title: 'Проверяет все стратегии и выбирает самую быструю' }, 'Проверить все стратегии'),
-        h('button', { class: 'btn', disabled: pick.active || noAdmin, onclick: () => startTrial(z) }, 'Проверить вручную'))),
+      moreButton('Другие проверки', () => [
+        menuItem('bolt', 'Проверить все стратегии', () => pickStrategy(true), { disabled: pick.active || noAdmin, title: 'Проверяет все стратегии и выбирает самую быструю' }),
+        menuItem('eye', 'Проверить вручную', () => startTrial(z), { disabled: pick.active || noAdmin })]),
       z.latest && z.installed !== z.latest ? h('button', { class: 'btn', disabled: !!z.busy, onclick: () => act('/api/zapret/install') }, `Обновить до ${z.latest}`) : null) : null,
     installed && !pick.active && !trial.active ? sitesBox(z) : null,
     results,

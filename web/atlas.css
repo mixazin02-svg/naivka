@@ -27,7 +27,6 @@
   --chart-direct: var(--direct);
   --r-lg: 6px;
   --r-md: 4px;
-  --control-radius: 5px;
   --shadow: 0 8px 26px #26352b24;
 }
 :root[data-atlas] :is(.brand, h1, .status-title, .live-head h3) {
@@ -54,17 +53,7 @@
 }
 :root[data-atlas] .home-compact .status-title { font-size: clamp(26px, 3vw, 40px); }
 :root[data-atlas] :is(.stage-head select, .live-speed, .scard-ms, .table) { font-variant-numeric: tabular-nums; }
-:root[data-atlas][data-solid] .btn.primary {
-  background: var(--tunnel);
-  border-color: var(--tunnel);
-  color: var(--on-accent);
-  border-radius: 5px;
-  box-shadow: none;
-}
-:root[data-atlas] .btn.primary:hover:enabled { background: #174b35; }
-:root[data-atlas] .btn:disabled { opacity: .65; }
 :root[data-atlas] .home-pulse { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
-:root[data-atlas] .home-pulse > .btn { border-radius: 3px; }
 :root[data-atlas] .lanes-box {
   background-color: var(--surface);
   background-image: radial-gradient(circle, #c5cbbe 0.8px, transparent 1px);
@@ -87,8 +76,6 @@
 }
 :root[data-atlas] .server-list .scard.sel { background: var(--tunnel-soft); }
 :root[data-atlas] .server-list .scard:hover { background: var(--raised); }
-:root[data-atlas] :is(dialog, select, option, .connection-choice) { background-color: var(--surface); color: var(--ink); }
-:root[data-atlas] :focus-visible { outline: 2px solid var(--direct); outline-offset: 2px; }
 .theme-tile[data-theme="atlas"] .theme-prev { background: #f2f0e7; border: 1px solid #c7cbbd; }
 .theme-tile[data-theme="atlas"] .theme-prev i:nth-child(1) { background: #24573f; border-radius: 1px; }
 .theme-tile[data-theme="atlas"] .theme-prev i:nth-child(2) { background: #d3ddce; border-radius: 1px; }

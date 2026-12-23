@@ -23,8 +23,7 @@
 .home-launch .status-title::before { display: none; }
 body[data-state="off"] .home-launch .status-title { display: none; }
 body:is([data-state="err"], [data-state="blocked"]) .home-launch .status-title { color: var(--danger); }
-.home-launch .home-server select { width: auto; min-width: 180px; max-width: 280px; text-align: center; text-align-last: center; border-radius: 999px; padding-left: 18px; font-size: 14px; }
-:root:is([data-skin="gold"], [data-skin="blocks"]) .home-launch .home-server select { border-radius: 0; }
+.home-launch .home-server select { width: auto; min-width: 180px; max-width: 280px; justify-content: center; text-align: center; text-align-last: center; padding-left: 36px; font-size: 14px; }
 
 /* Кнопка — плоский диск с гравированным кольцом, вокруг шкала делений, как у ручки прибора.
    Наведение — деления окрашиваются по кругу; подключение — по шкале бежит метка. Без свечения. */

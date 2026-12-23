@@ -86,10 +86,6 @@
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama > .live-col { grid-column: 2; grid-row: 5; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(220px, 260px); grid-template-rows: auto repeat(var(--slots, 3), minmax(0, 1fr)); gap: 0 30px; max-height: none; min-height: 0; align-self: stretch; padding: 0; background: none; color: var(--on-ground); overflow: visible; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-col > .live-head { grid-column: 1 / 3; grid-row: 1; flex-direction: row; align-items: center; justify-content: flex-start; padding: 0 0 6px; border: 0; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-head > b { display: none; } /* «Сейчас» ясно и так: рядом бегут скорости */
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-head .seg { flex-wrap: nowrap; gap: 18px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-head .seg button { width: auto; min-height: 0; height: 30px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; clip-path: none; color: var(--on-ground-soft); font: 600 14.5px/1 var(--font); white-space: nowrap; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-head .seg button[aria-pressed="true"] { color: var(--on-ground); }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-head .seg button:hover { color: var(--on-ground); }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-col > .live-empty { grid-column: 1 / 3; align-self: center; color: var(--on-ground-soft); }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-col > .live-row { position: relative; align-items: center; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .live-row .svc { width: 32px; height: 32px; border-radius: 50%; background: var(--surface); transition: background-color .2s; }
@@ -161,3 +157,7 @@
 :root[data-scene="gold"][data-scene][data-scene] .stage-inner.panorama .live-row::after { border-radius: 0; }
 /* «Атлас»: маршрут карты сменяют живые дороги. */
 .scene[data-art="atlas"][data-pano][data-mood="on"] :is(.route, .plan, .walker) { opacity: 0; transition: opacity .5s; }
+
+/* Со своим фоном окна земли под цифрами нет — подкладываем её, иначе на светлой картинке их не прочесть. */
+:root[data-scene][data-scene][data-scene][data-bare] .stage-inner.panorama::before { content: ""; grid-column: 1 / -1; grid-row: 5; margin: -16px -18px -12px; border-radius: var(--r-lg); background: var(--ground); opacity: .93; }
+:root[data-scene]:is([data-skin="gold"], [data-skin="blocks"])[data-scene][data-bare] .stage-inner.panorama::before { border-radius: 0; }

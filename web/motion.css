@@ -72,9 +72,6 @@ body[data-state="on"] .home-calm #homeMetrics .metric-download { box-shadow: ins
 
 /* ---------- Кнопки: нажатие, волна от точки щелчка ---------- */
 .btn, .nav-item, .scard, .tile, .feedback, .drawer-close { -webkit-tap-highlight-color: transparent; }
-.btn { transition: transform .18s var(--ease-out), background-color .2s, border-color .2s, color .2s, box-shadow .25s, filter .2s; }
-.btn:active:not(:disabled) { transform: scale(.965); }
-.btn.primary { position: relative; }
 .fx-ripple { position: absolute; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%) scale(0); width: var(--r); height: var(--r);
   background: currentColor; opacity: .22; animation: ripple .6s var(--ease-out) forwards; }
 @keyframes ripple { to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }

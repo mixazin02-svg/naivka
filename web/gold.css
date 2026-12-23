@@ -15,13 +15,12 @@
   --gold-shape: polygon(0 0, calc(100% - var(--gold-cut)) 0, 100% var(--gold-cut), 100% 100%, var(--gold-cut) 100%, 0 calc(100% - var(--gold-cut)));
   --font: "Exo 2", "Segoe UI", system-ui, sans-serif;
   --display: "Jura", "Segoe UI", system-ui, sans-serif;
-  --control-radius: 0; --r-lg: 0; --r-md: 0;
+  --r-lg: 0; --r-md: 0;
   --shadow: 0 20px 60px rgba(0, 0, 0, .6);
 }
 :root[data-skin="gold"] body { --lit: 0; background: var(--bg); }
 :root[data-skin="gold"] body[data-state="on"] { --lit: 1; }
 :root[data-skin="gold"] ::selection { background: #DEB66A; color: #17140D; }
-:root[data-skin="gold"] :focus-visible { outline: 2px solid var(--tunnel); outline-offset: 3px; }
 
 /* Крупные грани дают глубину; мелкая фактура остаётся за пределами текста. */
 :root[data-skin="gold"] .ambient { background: radial-gradient(ellipse at 12% 56%, #30271A 0, transparent 55%), #100F0E; }
@@ -66,45 +65,17 @@
 :root[data-skin="gold"] .settings-workspace > h2 { font-size: 18px; line-height: 1.4; }
 :root[data-skin="gold"] :is(.settings-categories button, .settings-tabs button) { border-radius: 0; font-family: var(--display); font-weight: 600; letter-spacing: .035em; }
 :root[data-skin="gold"] .settings-categories button[aria-current="true"] { background: var(--gold-fill); color: var(--on-accent); }
-:root[data-skin="gold"] .settings-tabs { border-bottom-color: var(--gold-edge); }
-:root[data-skin="gold"] .settings-tabs button[aria-pressed="true"] { color: var(--tunnel); background: #28271F; box-shadow: inset 0 -2px var(--tunnel); }
 :root[data-skin="gold"] :is(.settings-control, .settings-action, .settings-open) { border-radius: 0; border-color: var(--line); background: #1B1A18; }
 :root[data-skin="gold"] .settings-control:has(input:checked) { background: linear-gradient(90deg, #322B1E, #211F1C); border-color: var(--gold-edge); }
 :root[data-skin="gold"] :is(.settings-action, .settings-open) { clip-path: var(--gold-shape); }
-:root[data-skin="gold"] .settings-info { border-radius: 0; color: var(--tunnel); background: #161513; }
 :root[data-skin="gold"] .settings-pager { border-top-color: var(--gold-edge); }
 :root[data-skin="gold"] .settings-context { color: var(--tunnel); }
 
 /* Общая геометрия 36/32 px сохраняется. Срез не меняет размеры и положение текста. */
-:root[data-skin="gold"] :is(.btn, .seg button) { font-family: var(--display); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-:root[data-skin="gold"] .btn { --gold-cut: 6px; border-radius: 0; border: 1px solid #72603D; background: #201E1C; color: var(--ink); box-shadow: none; clip-path: var(--gold-shape); }
-:root[data-skin="gold"] .btn:hover:not(:disabled) { border-color: var(--tunnel); background: #2B2D25; }
-:root[data-skin="gold"] .btn.primary { background: var(--gold-fill); border-color: transparent; color: var(--on-accent); }
-:root[data-skin="gold"] .btn.primary:hover:not(:disabled) { background: #F0D294; }
-:root[data-skin="gold"] .btn:active:not(:disabled) { transform: none; background: #343428; }
-:root[data-skin="gold"] .btn.primary:active:not(:disabled) { background: #D2AA5D; }
-:root[data-skin="gold"] .btn:disabled { opacity: 1; color: var(--faint); border-color: var(--line); background: #171614; }
-:root[data-skin="gold"] .btn.danger { color: var(--danger); border-color: #8A4E4B; }
-:root[data-skin="gold"] .btn.danger:hover:not(:disabled) { background: var(--danger-soft); border-color: var(--danger); }
-:root[data-skin="gold"] .btn.link { clip-path: none; border: 0; background: none; color: var(--tunnel); }
-:root[data-skin="gold"] .btn.link:hover:not(:disabled) { background: none; text-decoration: underline; }
 :root[data-skin="gold"] :is(.btn, .theme-tile, .nav-item, .scard):focus-visible { outline-offset: -4px; }
-:root[data-skin="gold"] :is(input[type=text], input[type=search], input[type=number], input[type=password], input[type=url], select, textarea) { border-radius: 0; background: #121110; border-color: #47504D; }
-:root[data-skin="gold"] :is(input, select, textarea):focus-visible { outline-color: var(--tunnel); }
-:root[data-skin="gold"] :is(.check, .choice, .proc) input { accent-color: var(--tunnel); }
-:root[data-skin="gold"] .seg { border-radius: 0; border-color: var(--line); background: #121110; }
-:root[data-skin="gold"] .seg button { border-radius: 0; }
-:root[data-skin="gold"] .seg button[aria-pressed="true"] { background: var(--gold-fill); color: var(--on-accent); box-shadow: none; }
-:root[data-skin="gold"] .choice:has(input:checked) { border-color: var(--gold-edge); background: #2A281F; box-shadow: none; }
-:root[data-skin="gold"] :is(.switch i, .switch i::after) { border-radius: 0; }
-:root[data-skin="gold"] .switch input:checked + i { background: var(--gold-fill); }
-:root[data-skin="gold"] dialog { background: #171614; border: 1px solid var(--gold-edge); border-radius: 0; box-shadow: var(--shadow); }
-:root[data-skin="gold"] dialog::backdrop { background: rgba(3, 6, 8, .8); }
 :root[data-skin="gold"] .notice { border-radius: 0; border: 1px solid var(--line); border-left: 3px solid var(--tunnel); background: #1F1D1B; }
 :root[data-skin="gold"] .notice.error { border-left-color: var(--danger); }
 :root[data-skin="gold"] .notice.warn { border-left-color: var(--warn); }
-:root[data-skin="gold"] .toast { background: #24291F; border: 1px solid var(--gold-edge); color: var(--ink); border-radius: 0; }
-:root[data-skin="gold"] .toast.bad { border-color: var(--danger); color: var(--danger); }
 
 /* Карточки серверов и миниатюра темы используют ту же палитру и срезы. */
 :root[data-skin="gold"] .scard.sel { background: linear-gradient(110deg, #332B1C, #201E1C); border-color: var(--tunnel); color: var(--ink); box-shadow: inset 3px 0 var(--tunnel); }
@@ -124,7 +95,6 @@
 /* Главный экран: янтарный маршрут, холодные прямые соединения и матовые узлы. */
 :root[data-skin="gold"] .home-calm .stage-head { background: linear-gradient(120deg, #25251D, #1B1A17 65%); border-color: var(--gold-edge); }
 :root[data-skin="gold"] .home-calm .status-title { color: #F0E9D9; font-family: var(--display); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-:root[data-skin="gold"] .home-server select { background: #191816; border-color: var(--gold-edge); }
 :root[data-skin="gold"] .home-led { border-radius: 0; transform: rotate(45deg); }
 :root[data-skin="gold"] .home-calm .stage-tiles .tile { border-radius: 0; border-color: var(--line); background: #1C1B19; }
 :root[data-skin="gold"] .tile-k { color: var(--tunnel); }

@@ -62,11 +62,27 @@
     if (main) new MutationObserver(m => m.forEach(r => r.addedNodes.forEach(n => n.nodeType === 1 && n.classList.contains('stage-inner') && enter(n)))).observe(main, { childList: true });
   }
 
-  // Волна от точки щелчка по кнопке.
+  // Выбранная вкладка переезжает со старого места. Раздел после щелчка могут собрать заново,
+  // поэтому новую вкладку ищем там же, где щёлкнули.
+  const TABS = ':is(.seg, .settings-tabs, .vps-tabs) button';
+  function slide(e) {
+    const b = e.target.closest?.(TABS), old = b?.parentElement.querySelector('button[aria-pressed="true"]');
+    if (calm() || !old || old === b) return;
+    const from = old.getBoundingClientRect(), at = b.getBoundingClientRect();
+    requestAnimationFrame(() => {
+      const now = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2)?.closest(TABS);
+      if (now?.getAttribute('aria-pressed') !== 'true') return;
+      const to = now.getBoundingClientRect();
+      now.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scaleX(${from.width / to.width})` }, { transform: 'none' }],
+        { pseudoElement: '::before', duration: 320, easing: 'cubic-bezier(.2, .9, .25, 1)' });
+    });
+  }
+
+  // Волна от точки щелчка по пункту меню. У кнопок отклик свой: они проседают (controls.css).
   function ripple(e) {
     if (calm() || e.button !== 0) return;
-    const b = e.target.closest('.btn, .nav-item, .feedback');
-    if (!b || b.disabled || b.closest('.home-launch')) return;
+    const b = e.target.closest('.nav-item, .feedback');
+    if (!b || b.disabled) return;
     const r = b.getBoundingClientRect(), s = Math.hypot(r.width, r.height) * 2;
     const cs = getComputedStyle(b);
     if (cs.position === 'static') b.classList.add('fx-host');
@@ -116,6 +132,7 @@
     states();
     ticks();
     document.addEventListener('pointerdown', ripple, { passive: true });
+    document.addEventListener('click', slide, true);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

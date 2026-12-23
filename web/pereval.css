@@ -22,7 +22,6 @@
   --on-ink: #19171a;
   --r-lg: 13px;
   --r-md: 9px;
-  --control-radius: 9px;
 }
 
 .theme-tile[data-theme="pereval"] .theme-prev {
@@ -64,9 +63,6 @@
 }
 :root[data-pereval] .stage-inner:not(.home-compact) > .stage-head { position: relative; }
 :root[data-pereval] :is(h1, .stage-status, .settings-topbar .hint) { text-shadow: 0 1px 4px #161516; }
-:root[data-pereval] :is(.stage-head, .title-row, .settings-topbar) :is(select, input, .btn:not(.primary)) {
-  background-color: #201e20;
-}
 :root[data-pereval] :is(.lanes-stage, .live-col, .home-pulse, .panel, .card, .scard) {
   border: 1px solid var(--line);
   background-color: var(--surface);
@@ -78,8 +74,6 @@
 }
 :root[data-pereval] :is(.br-leaf-body, .scard:hover) { background-color: var(--raised); }
 :root[data-pereval] .scard.sel { border-color: var(--tunnel); background: var(--tunnel-soft); }
-:root[data-pereval] :is(dialog, select, option) { background-color: var(--surface); color: var(--ink); }
-:root[data-pereval] :focus-visible { outline: 2px solid var(--direct); outline-offset: 2px; }
 
 /* Cable starts at (250,102) in the 1200 × 180 landscape. Move only the cabin. */
 @media (min-width: 1101px) and (min-height: 761px) {
