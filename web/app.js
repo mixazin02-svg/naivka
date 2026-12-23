@@ -1350,7 +1350,7 @@ function renderLanes() {
   if (free > 0) box.style.setProperty('--lanes-free', free + 'px');
   const Y0 = (top + bottom) / 2;
   const nodeX = { proxy: 500, tg: 500, zapret: 500, direct: 500 };
-  const mc = document.documentElement.dataset.skin === 'blocks';
+  const mc = document.documentElement.dataset.skin === 'blocks' && !document.querySelector('.stage-inner.panorama');
   if (!mc) {
     const lsv = $('#lanesSvg');
     if (lsv && lsv.firstChild) { lsv.replaceChildren(); delete lsv.dataset.built; flowsBegin('lane:'); flowsEnd('lane:'); }
@@ -1653,6 +1653,9 @@ function renderBranches(lanes) {
     return { key: 'proc:' + x.exe.toLowerCase(), kind: 'process', exe: x.exe, label, route, speed: x.speed,
       icon: SVC_ICONS[PROC_ICON[label] || 'app'] };
   });
+  // На картине темы программа и её сайт одной дорогой — одна метка (Discord и discord.com).
+  const same = lb.closest('.panorama') ? new Set(apps.map(x => x.label + '|' + x.route)) : null;
+  if (same) for (let i = top.length - 1; i >= 0; i--) if (same.has(top[i].label + '|' + top[i].route)) top.splice(i, 1);
   top.unshift(...apps);
   const rates = lastSpeeds();
   const directions = { proxy: [rates.pd, rates.pu], direct: [rates.dd, rates.du], zapret: [rates.zd, rates.zu], tg: [rates.td, rates.tu] };
@@ -1863,7 +1866,8 @@ function renderLive() {
   // Перерисовываем по смыслу, а скорость обновляем в уже стоящих строках — без мигания и сброса перетаскивания.
   box.classList.toggle('live-idle',!sites.length&&!procs.length);
   const grouping=WorkspaceUI.activity();
-  const limit=innerHeight<=800?3:5;
+  // В панораме строки стоят в две колонки.
+  const limit=box.closest('.panorama')?(innerHeight<700?2:innerHeight<940?3:4)*(innerWidth<1000?1:2):innerHeight<=800?3:5;
   const shownSites=grouping==='services'?sites.slice(0,limit):[];
   const shownProcs=grouping==='programs'?procs.slice(0,limit):[];
   const sig = JSON.stringify([on, grouping, limit, sites.map(g => [g.key, groupRoute(g), (siteRule(g) || {}).action]), procs.map(x => [x.exe, (procRule(x.exe) || {}).action,groupRoute(x)])]);
@@ -1897,9 +1901,11 @@ function renderLive() {
     else if(focusedGroup)box.querySelector(`[data-activity="${focusedGroup}"]`)?.focus({preventScroll:true});
   }
   const speeds = new Map([...sites.map(g => ['site:' + g.key, g.speed]), ...procs.map(x => ['proc:' + x.exe, x.speed])]);
+  const top = Math.max(1, ...[...box.querySelectorAll('.live-row')].map(el => speeds.get(el.dataset.key) || 0));
   for (const el of box.querySelectorAll('.live-row')) {
     const v = speeds.get(el.dataset.key) || 0;
     el.querySelector('.live-speed').textContent = v >= 1024 ? fmtSpeed(v) : '';
+    el.style.setProperty('--share', (v / top).toFixed(3));
   }
 }
 // ---------- талисман и достижения ----------

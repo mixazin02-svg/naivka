@@ -26,14 +26,30 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   for(const theme of ['dark','pereval','atlas','gold','blocks','custom'])for(const [width,height]of [[1280,720],[1920,1080],[600,900],[320,720]]){
    await page.setViewportSize({width,height});await page.evaluate(theme=>{S.theme=theme;applyTheme();updateStatus();renderLive();document.querySelector('#main').scrollTop=0;},theme);await page.evaluate(()=>document.fonts.ready);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    const geometry=await page.locator('#homeConnect').evaluate(e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,width:r.width};});assert(geometry.top>=0&&geometry.bottom<=height&&geometry.width>=80,`${theme}/${width}: primary action outside viewport`);
+   // Обычное окно — панорама: схема лежит на картине темы, под ней две карточки. Узкое — прежняя колонка.
+   const pano=width>1000;assert.equal(await page.locator('.stage-inner').evaluate(e=>e.classList.contains('panorama')),pano,`${theme}/${width}: panorama only in a roomy window`);
    assert(await page.locator('.stage-inner').evaluate(e=>e.classList.contains('home-compact')));assert.equal(await page.locator('#tileIp').isVisible(),false);
    const overflow=await page.locator('#main').evaluate(e=>{const m=e.getBoundingClientRect();return {bad:e.scrollWidth>e.clientWidth+2,width:e.clientWidth,scroll:e.scrollWidth,nodes:[...e.querySelectorAll('*')].filter(x=>{const r=x.getBoundingClientRect();return r.width&&r.right>m.right+2}).slice(0,12).map(x=>({id:x.id,cls:String(x.className),width:x.getBoundingClientRect().width}))};});
    assert(!overflow.bad,`${theme}/${width}: horizontal overflow `+JSON.stringify(overflow));
    if(width<=1000){const g=await page.locator('#lanesCard').boundingBox(),a=await page.locator('#liveCol').boundingBox();assert(a.y>=g.y+g.height-2,'activity overlaps the diagram');}
    assert((await page.locator('#lanesBox').boundingBox()).height>=240,'diagram collapsed to zero height');
-   assert((await page.locator('#liveCol .live-row').count())<=5);assert(await page.locator('#liveCol').isVisible());
-   if(width>1000){const fill=await page.evaluate(()=>{const main=document.querySelector('#main').getBoundingClientRect(),card=document.querySelector('#lanesCard').getBoundingClientRect(),box=document.querySelector('#lanesBox').getBoundingClientRect();return {gap:main.bottom-card.bottom,inside:card.bottom-box.bottom};});assert(fill.gap<=65,`${theme}/${width}: unused height below diagram: ${fill.gap}`);assert(fill.inside<=85,`${theme}/${width}: unused height inside diagram card: ${fill.inside}`);}
-   if (theme === 'blocks') {
+   assert((await page.locator('#liveCol .live-row').count())<=(pano?8:5));assert(await page.locator('#liveCol').isVisible());
+   if(width>1000){const fill=await page.evaluate(()=>{const main=document.querySelector('#main').getBoundingClientRect(),card=document.querySelector('#lanesCard').getBoundingClientRect(),box=document.querySelector('#lanesBox').getBoundingClientRect();return {gap:main.bottom-document.querySelector('#liveCol').getBoundingClientRect().bottom,inside:card.bottom-box.bottom};});assert(fill.gap<=65,`${theme}/${width}: unused height below the cards: ${fill.gap}`);assert(fill.inside<=85,`${theme}/${width}: unused height inside diagram card: ${fill.inside}`);}
+   if (pano) {
+     await page.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && /^pano-/.test(a.animationName || '')));
+     // Дороги начинаются у кнопки-солнца: таблички стоят на своих точках, ничего не вылезает за карточки и не налезает на шапку.
+     const look = await page.evaluate(() => {
+       const rect = q => document.querySelector(q).getBoundingClientRect(), box = rect('#lanesBox');
+       const nodes = [...document.querySelectorAll('#lanesBox .br-node:not(.comp)')].map(n => { const r = n.getBoundingClientRect(), disc = n.querySelector('.br-disc').getBoundingClientRect(), net = n.dataset.key === 'net';
+         return { key: n.dataset.key, l: r.left, t: r.top, r: r.right, b: r.bottom, drift: Math.hypot((net ? disc.x + disc.width / 2 : r.x + r.width / 2) - box.x - parseFloat(n.style.left), r.y + r.height / 2 - box.y - parseFloat(n.style.top)) }; });
+       const heads = ['#statusTitle', '#homeConnect', '#homeServerSelect', '.stage-controls > :last-child'].map(rect);
+       const cards = ['.home-pulse', '#liveCol'].map(q => { const r = rect(q); return { top: r.top, over: [...document.querySelectorAll(q + ' :is(.live-row, .metric-download, .ins-ring)')].some(e => { const b = e.getBoundingClientRect(); return b.width && (b.bottom > r.bottom + 1 || b.right > r.right + 1); }) }; });
+       return { nodes, cards, box: box.bottom, clash: nodes.filter(n => n.r > innerWidth || heads.some(h => n.l < h.right && h.left < n.r && n.t < h.bottom && h.top < n.b)).map(n => n.key) };
+     });
+     assert(look.nodes.length >= 2 && look.nodes.every(n => n.drift < 1.2), `${theme}/${width} sign drift: ${JSON.stringify(look.nodes)}`);
+     assert.deepEqual(look.clash, [], `${theme}/${width}: route signs overlap the header`);
+     assert(look.cards.every(c => !c.over && c.top >= look.box - 1), `${theme}/${width}: cards ${JSON.stringify(look.cards)}`);
+   } else if (theme === 'blocks') {
      // Pixels renders an independent SVG grid, not the canvas with HTML discs.
      assert(await page.locator('#lanesSvg svg').first().isVisible());
    } else {
@@ -47,9 +63,18 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    }
    if(process.env.CONTROL_SCREENSHOTS&&[1920,1280,320].includes(width))await page.screenshot({path:path.join(process.env.CONTROL_SCREENSHOTS,`home-${theme}-${width}.png`)});
   }
+  // Предупреждение на панораме отодвигает схему вниз, а не ложится на кнопку и дороги.
+  for(const theme of ['pereval','blocks'])for(const [width,height]of [[1180,820],[1000,640],[822,545]]){
+   await page.setViewportSize({width,height});await page.evaluate(theme=>{S.theme=theme;applyTheme();ST.failover={from:'Нидерланды',to:'Германия',toId:'b',why:'проверка связи',since:Date.now()/1000-60,toMs:60};updateStatusNow();},theme);
+   await page.waitForSelector('.panorama .failover-note');await page.waitForFunction(()=>!document.querySelector('#homeConnect').getAnimations().length);await page.waitForTimeout(120);
+   const over=await page.evaluate(()=>{const n=document.querySelector('#notices').getBoundingClientRect(),d=document.querySelector('.home-pulse').getBoundingClientRect();return ['#homeConnect','.br-node.route-node','.br-node[data-key="net"]'].flatMap(q=>[...document.querySelectorAll(q)]).map(e=>e.getBoundingClientRect()).filter(r=>r.top<n.bottom||r.bottom>d.top).length;});
+   assert.equal(over,0,`${theme}/${width}: notice covers the diagram`);
+  }
+  await page.evaluate(()=>{delete ST.failover;updateStatusNow();});await page.setViewportSize({width:320,height:720});
   await page.evaluate(()=>{ST.running=false;updateStatusNow();});
   // Отключено, компактная главная: только большая кнопка по центру, схема и карточка «Готово» скрыты.
   assert(await page.locator('.stage-inner').evaluate(e=>e.classList.contains('home-launch')));assert(!(await page.locator('#lanesCard').isVisible()));assert(!(await page.locator('#idleConnect').isVisible()));
+  await page.waitForFunction(()=>!document.querySelector('#homeConnect').getAnimations().length); // кнопка доехала на место
   const launch=await page.evaluate(()=>{const b=document.querySelector('#homeConnect').getBoundingClientRect(),m=document.querySelector('#main').getBoundingClientRect();return {dx:Math.abs(b.left+b.width/2-(m.left+m.width/2)),dy:Math.abs(b.top+b.height/2-(m.top+m.height/2)),w:b.width,h:b.height,mh:m.height};});
   assert(launch.w>=120&&Math.abs(launch.w-launch.h)<2,'launch button is a large circle '+JSON.stringify(launch));assert(launch.dx<4&&launch.dy<launch.mh*.2,'launch button is centred '+JSON.stringify(launch));
   await page.setViewportSize({width:1897,height:1031});
@@ -76,6 +101,9 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   assert(await page.locator('.br-leaf[data-kind="site"][data-hidden="false"]').count()>0,'no site labels in compact view');
   await page.evaluate(()=>{document.querySelector('.br-leaves').style.display='none';stemCalls=0;});await page.waitForTimeout(150);assert.equal(await page.evaluate(()=>stemCalls),0,'hidden labels must not leave canvas stems');
   await page.evaluate(()=>{document.querySelector('.br-leaves').style.removeProperty('display');renderLanes();});await page.waitForFunction(()=>stemCalls>0);
+  // На панораме схема и так во всё окно, а её начало — большая кнопка; узел «Компьютер» и «Развернуть» — у раскладки узкого окна.
+  assert.equal(await page.locator('#diagramExpand').isVisible(),false);assert.equal(await page.locator('#connectBtn').isVisible(),false);
+  await page.setViewportSize({width:800,height:900});await page.waitForFunction(()=>!document.querySelector('.panorama')&&document.querySelector('#connectBtn').offsetWidth>0);
   await page.getByRole('button',{name:'Развернуть схему',exact:true}).click();assert(await page.locator('.br-leaves').isVisible());
   await page.getByRole('button',{name:'Свернуть схему',exact:true}).click();assert(await page.locator('.br-leaves').isVisible());
   const computer=page.locator('#connectBtn');assert.equal(await computer.getAttribute('aria-hidden'),null);assert.equal(await computer.evaluate(e=>e.tabIndex),0);
@@ -83,10 +111,11 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   const connects=await page.evaluate(()=>apiCalls.filter(x=>x.url==='/api/connect').length);const reconnectControl=await page.locator('#homeIdle').isVisible()?page.locator('#idleConnect'):await page.locator('.home-launch').count()?page.locator('#homeConnect'):computer;await reconnectControl.focus();await page.keyboard.press('Enter');await page.waitForFunction(()=>!busy);assert.equal(await page.evaluate(()=>apiCalls.filter(x=>x.url==='/api/connect').length),connects+1);assert.equal(await page.evaluate(()=>ST.running),true);
   await page.evaluate(()=>{window.paintCalls=0;const clear=CanvasRenderingContext2D.prototype.clearRect;CanvasRenderingContext2D.prototype.clearRect=function(...args){if(this.canvas.classList.contains('br-canvas'))paintCalls++;return clear.apply(this,args);};main.setAttribute('inert','');renderLanes();});await page.waitForTimeout(200);assert.equal(await page.evaluate(()=>paintCalls),0,'covered main continues painting');
   await page.evaluate(()=>{main.removeAttribute('inert');renderLanes();});await page.waitForFunction(()=>paintCalls>0);
-  await page.setViewportSize({width:1280,height:720});await page.evaluate(()=>{S.telegram.enabled=false;S.zapret.enabled=false;AD.telegram.running=false;AD.zapret.running=false;updateStatusNow();});
+  await page.setViewportSize({width:800,height:900});await page.evaluate(()=>{S.telegram.enabled=false;S.zapret.enabled=false;AD.telegram.running=false;AD.zapret.running=false;updateStatusNow();});
   await page.evaluate(()=>{S.zapretOnly=true;ST.zapretOn=true;ST.running=false;updateStatusNow();});assert((await page.locator('#sysLine').textContent()).includes('без VPN'));assert((await page.locator('#homeMetrics').textContent()).includes('zapret'));assert(!(await page.locator('#homeMetrics').textContent()).includes('через сервер'));await page.evaluate(()=>{S.zapretOnly=false;ST.zapretOn=false;ST.running=true;updateStatusNow();});
   await page.getByRole('button',{name:'Развернуть схему',exact:true}).click();assert(await page.locator('.stage-inner').evaluate(e=>e.classList.contains('diagram-expanded')));await page.getByRole('button',{name:'Свернуть схему',exact:true}).click();
-  await page.getByRole('button',{name:'Программы',exact:true}).click();assert.equal(await page.evaluate(()=>S.experience.activity),'programs');assert.equal(await page.locator('#liveCol .live-row').count(),3);assert((await page.locator('#liveCol .live-row small').first().textContent()).includes('через сервер'));
+  await page.setViewportSize({width:1280,height:720});await page.waitForSelector('.panorama');
+  await page.getByRole('button',{name:'Программы',exact:true}).click();assert.equal(await page.evaluate(()=>S.experience.activity),'programs');assert.equal(await page.locator('#liveCol .live-row').count(),6);assert((await page.locator('#liveCol .live-row small').first().textContent()).includes('через сервер'));
   await page.locator('#liveCol .live-row').first().focus();await page.evaluate(()=>{window.focusKey=document.activeElement.dataset.key;STATS.top[0].route='direct';renderLive();});assert.equal(await page.evaluate(()=>document.activeElement.dataset.key),await page.evaluate(()=>focusKey));assert((await page.locator('#liveCol .live-row small').first().textContent()).includes('напрямую'));await page.keyboard.press('Enter');await page.locator('.quick-route-dialog').waitFor();assert((await page.locator('.quick-route-dialog').textContent()).includes('Правило действует на всю программу'));assert((await page.locator('.quick-route-facts').textContent()).includes('напрямую'));await page.keyboard.press('Escape');await page.locator('.quick-route-dialog').waitFor({state:'detached'});assert(await page.locator('#liveCol .live-row').first().evaluate(e=>e===document.activeElement));
   await page.locator('#homeAddress').click();assert((await page.locator('dialog .full-address').first().textContent()).includes('2001:db8:'));await page.getByRole('dialog').getByRole('button',{name:'Закрыть',exact:true}).click();await page.locator('dialog').waitFor({state:'detached'});
   await page.evaluate(()=>{S.showIp=false;renderTiles();});await page.locator('#homeAddress').click();assert.equal(await page.locator('dialog .full-address').count(),0);await page.getByRole('dialog').getByRole('button',{name:'Закрыть',exact:true}).click();await page.locator('dialog').waitFor({state:'detached'});await page.evaluate(()=>{S.showIp=true;renderTiles();});

@@ -14,14 +14,14 @@ const base = {
   rules: [], ruleLists: [], subscriptions: [], selected: 'auto', achievements: false, mascot: false,
   mixedPort: 2080, dnsRemote: '1.1.1.1', dnsDirect: 'https://common.dot.dns.yandex.net/dns-query',
   testUrl: 'https://example.com', testInterval: '3m', logLevel: 'info', experience: { effects: 'off' },
-  extraOutbounds: '', extraRules: '', override: '', ownServer: true, wall: {}, zapret: { enabled: true }, telegram: {}, wl: {},
+  extraOutbounds: '', extraRules: '', override: '', ownServer: true, wall: {}, zapret: { enabled: true, strategy: 'general' }, telegram: {}, wl: {},
   share: { enabled: false, auth: true, port: 2090, password: 'x' }, simple: { enabled: false, use: 'both' },
 };
 // У каждой темы своё окно и своя заглушка: проверки идут одновременно и не мешают друг другу.
 function backend() {
   let settings = JSON.parse(JSON.stringify(base));
   const state = { running: false, starting: false, admin: true, os: 'windows', core: { present: true, version: '1.14', naive: true, cronet: true }, download: {}, dataDir: 'C:\\Naivka', mixedPort: 2080 };
-  const addons = { zapret: { installed: '72.5', running: false, pick: {}, trial: {} }, telegram: {}, updates: { zapret: {}, telegram: {}, core: {}, naive: {}, mieru: {}, xray: {} } };
+  const addons = { zapret: { installed: '72.5', running: false, strategies: ['general'], targets: [], pick: {}, trial: {} }, telegram: {}, updates: { zapret: {}, telegram: {}, core: {}, naive: {}, mieru: {}, xray: {} } };
   const calls = [];
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -151,7 +151,19 @@ async function check(browser, theme) {
     // Движение: полные эффекты — по картине кто-то едет; «без эффектов» и просьба системы — ничего не движется.
     p = await open({ width: 1280, height: 800 }, { experience: { effects: 'full' } }); await connect(p);
     assert((await running(p)).includes(RIDER[theme]), `${theme}: ${RIDER[theme]}`);
-    await p.evaluate(() => go('servers')); await p.waitForSelector('.scene.away', { state: 'attached' }); await p.waitForTimeout(100); assert(!(await running(p)).includes(RIDER[theme]), `${theme}: за открытым разделом движение стоит`);
+    // Раздел: картина не пропадает — стоит полосой сверху, солнце и название в ней, список начинается под горизонтом.
+    for (const [width, height, name] of [[1280, 800, 'servers'], [1000, 560, 'settings'], [420, 720, 'servers'], [600, 480, 'settings'], [420, 720, 'bypass']]) {
+      await p.setViewportSize({ width, height }); await p.evaluate(v => go(v), name); await p.waitForSelector('.scene.away', { state: 'attached' }); await p.waitForTimeout(150);
+      await p.waitForFunction(() => !document.querySelector('.scene').getAnimations({ subtree: true }).some(a => a instanceof CSSTransition));
+      const band = await p.evaluate(q => {
+        const rect = e => { if (e.tagName !== 'H1') return e.getBoundingClientRect(); const t = document.createRange(); t.selectNodeContents(e.firstChild); return t.getBoundingClientRect(); }, body = rect(document.querySelector('#drawerBody')), sun = rect(document.querySelector('.scene ' + q)), h1 = rect(document.querySelector('#drawerBody h1')), x = rect(document.querySelector('#drawerClose'));
+        const [first, ...rest] = document.querySelector('#drawerBody .view').children, next = rest.map(rect).find(r => r.height), head = [document.querySelector('#drawerBody h1'), ...first.querySelectorAll('button:not(.lean-info), input')].map(rect).filter(r => r.width);
+        return { edge: body.top, next: next.top, sun: [sun.top, sun.bottom], under: sun.left < h1.right && h1.left < sun.right, head: Math.max(...head.map(r => r.bottom)), top: Math.min(h1.top, x.top), clash: head.some(r => r.left < x.right && x.left < r.right && r.top < x.bottom && x.top < r.bottom) };
+      }, art[1]);
+      const at = `${theme}, ${name}, ${width}×${height}: ${JSON.stringify(band)}`;
+      assert(band.edge >= 60 && band.sun[0] >= -1 && band.sun[1] <= band.edge && band.head <= band.edge && band.top >= 0 && band.next >= band.edge && !band.clash && !band.under, at);
+      if (width >= 1000) assert((await running(p)).includes(RIDER[theme]), `${theme}, ${width}×${height}: в полосе раздела картина живая (${await p.evaluate(() => document.documentElement.dataset.effects)}): ${await running(p)}`);
+    }
     await p.close();
     for (const [effects, media] of [['off', {}], ['full', { reducedMotion: 'reduce' }]]) {
       p = await open({ width: 1280, height: 800 }, { experience: { effects } }, media); await connect(p);

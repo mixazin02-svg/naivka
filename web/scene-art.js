@@ -16,6 +16,7 @@ window.SCENE_ART = (() => {
   const land = (top, height, cls, ...kids) => { const e = make('svg', { class: 'land ' + cls, viewBox: `0 ${top} 3800 ${height}`, width: 3800, height }, ...kids); e.style.top = top + 'px'; return e; };
   const ground = top => { const e = div('scene-ground'); e.style.top = top + 'px'; return e; };
   const field = (...kids) => div('scene-land', ...kids);
+  const rays = (...kids) => div('scene-land rays', ...kids); // слои, которые расходятся от самой кнопки
   // Рисунок вокруг кнопки: 100 единиц — её радиус.
   const at = (cls, ...kids) => make('svg', { class: 'at ' + cls, viewBox: '-100 -100 200 200' }, ...kids);
   const skies = () => ['night', 'dawn', 'day', 'err'].map(n => div('sky sky-' + n));
@@ -78,7 +79,7 @@ window.SCENE_ART = (() => {
       path('hud-dot', 'M-3-146h6l-3 6zM-3 146h6l-3-6zM146-3v6l-6-3zM-146-3v6l6-3z'));
     const flyer = make('svg', { class: 'rider flyer', viewBox: '-24 -8 48 16', width: 48, height: 16 },
       path('hull', 'M-20 2L-8-3H9L20 0L10 4H-9ZM-4-3L-1-7H6L5-3Z'), path('lamp', 'M19-1h4v2h-4z'), path('lamp tail', 'M-23 1h3v2h-3z'));
-    return [div('sky sky-night'), field(land(-460, 860, 'facets', ...FACETS.map((d, i) => path('t' + i, d)))), hud, at('gem', ...gem),
+    return [div('sky sky-night'), rays(land(-460, 860, 'facets', ...FACETS.map((d, i) => path('t' + i, d)))), hud, at('gem', ...gem),
       field(land(-460, 860, 'city', path('far', CITY_FAR), path('win win-a', WIN_A), path('win win-b', WIN_B)), flyer, land(-460, 860, 'town', path('', CITY_NEAR)), ground(360))];
   }
 
@@ -96,7 +97,7 @@ window.SCENE_ART = (() => {
       for (const [name, g] of [['--off', off], ['--wait', ease], ['--on', on]]) p.style.setProperty(name, `path("${band(g, i)}")`);
       return p;
     });
-    return [div('sky sky-night'), div('sky sky-day'), field(land(-160, 620, 'bands', ...bands), div('rider packet'), div('rider packet p2'), div('rider packet p3')),
+    return [div('sky sky-night'), div('sky sky-day'), rays(land(-160, 620, 'bands', ...bands), div('rider packet'), div('rider packet p2'), div('rider packet p3')),
       div('at wave'), div('at disc'), field(land(-160, 1100, 'shore', path('', 'M0 356C500 350 900 372 1400 366S2300 348 2800 358S3500 366 3800 358V940H0Z')), ground(700))];
   }
 
@@ -109,7 +110,7 @@ window.SCENE_ART = (() => {
     let scale = '';
     for (let x = 0; x < 3800; x += 100) scale += `M${x} 336h50v5h-50z`;
     const peaks = PEAKS.map(([x, y, h]) => make('g', { class: 'peak' }, path('', `M${x - 5} ${y + 4}L${x} ${y - 5}L${x + 5} ${y + 4}Z`), make('text', { x: x + 9, y: y + 5 }, String(h))));
-    return [div('sky sky-night'), field(land(-300, 700, 'map', ...LAND.map((d, i) => path('l' + i, d, { 'fill-rule': 'evenodd' })), path('grid', grid), ...peaks,
+    return [div('sky sky-night'), rays(land(-300, 700, 'map', ...LAND.map((d, i) => path('l' + i, d, { 'fill-rule': 'evenodd' })), path('grid', grid), ...peaks,
       path('plan', ROUTE), path('route', ROUTE, { pathLength: 100 })), div('rider walker')), div('at wave'), div('at disc'),
       field(land(300, 60, 'edge', path('paper', 'M0 332H3800V360H0Z'), path('rule', 'M0 332H3800V334H0ZM0 343H3800V344H0Z'), path('scale', scale)), ground(345))];
   }

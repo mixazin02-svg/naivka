@@ -6,6 +6,9 @@
 (() => {
   const root = document.documentElement;
   const HORIZON = 300;   // высота горизонта внутри рисунка
+  const GROUND = 356;    // здесь в рисунке начинается земля
+  const PEAK = -130;     // а здесь кончаются самые высокие вершины
+  const RAYS = 160;      // столько от кнопки до нижнего края у слоёв, которые от неё расходятся
   const WIDTH = 3800;    // ширина рисунка, кнопка — посередине
   const MOOD = { on: 'on', wait: 'wait', revive: 'wait', err: 'err', blocked: 'err' };
   let scene = null, art = '', raf = 0, jump = true, was = '';
@@ -41,6 +44,33 @@
     }
   }
 
+  // Место кнопки без её собственного сдвига: пока она едет, картина уже знает, где она остановится.
+  function rest(el) {
+    const r = el.getBoundingClientRect(), m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+    const w = el.offsetWidth || r.width, h = el.offsetHeight || r.height;
+    return { left: r.left + r.width / 2 - m.e - w / 2, top: r.top + r.height / 2 - m.f - h / 2, width: w };
+  }
+  // Кнопка едет на новое место вместе со своим солнцем, а не перескакивает раньше него.
+  let place = null;
+  function ride(button, box) {
+    const now = button && { button: button.id, x: box.left + box.width / 2, y: box.top + box.width / 2 }, old = place;
+    place = now;
+    if (!now || !old || jump || old.button !== now.button || Math.hypot(old.x - now.x, old.y - now.y) < 6) return;
+    if (root.dataset.effects === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    button.animate([{ transform: `translate(${old.x - now.x}px, ${old.y - now.y}px)` }, { transform: 'none' }], { duration: 1100, easing: getComputedStyle(root).getPropertyValue('--glide').trim() || 'ease' });
+  }
+
+  // Солнце в полосе раздела стоит посередине, но не под названием и не под кнопками; если тесно — за крестиком.
+  function spot(open, small) {
+    const title = document.querySelector('#drawerBody h1'), close = document.getElementById('drawerClose').getBoundingClientRect(), want = open.left + open.width * .52;
+    if (!title) return want;
+    const line = document.createRange(); line.selectNodeContents(title);
+    const head = title.closest('.title-row, .settings-topbar') || title, end = line.getBoundingClientRect(), left = end.right + small + 30;
+    const stops = [...head.querySelectorAll('.btn, input')].map(e => e.getBoundingClientRect()).filter(b => b.width && b.left > end.right).map(b => b.left);
+    const right = Math.min(close.left, ...stops) - small - 14;
+    return left > right ? close.left + close.width / 2 : Math.max(left, Math.min(right, want));
+  }
+
   function sync() {
     raf = 0;
     const need = name(), simpleBox = document.getElementById('simple');
@@ -63,17 +93,35 @@
     // При первом запуске кнопки не видно: луна встаёт над приветствием.
     const welcome = document.querySelector('.onb'), high = Math.max(36, Math.min(74, innerHeight * .1));
     root.toggleAttribute('data-welcome', !!welcome);
-    const box = welcome ? { left: innerWidth / 2 - high, top: innerHeight * .18 - high, width: high * 2 } : anchor()?.getBoundingClientRect();
+    const pano = !welcome && !simpleOn && document.querySelector('.stage-inner.panorama'), deck = pano && document.getElementById('homePulse');
+    scene.toggleAttribute('data-pano', !!pano);
+    const button = welcome ? null : anchor();
+    // Открыт раздел: «камера» отходит — картина становится полосой над содержимым, солнце стоит в ней же.
+    const open = scene.classList.contains('away') && drawer.parentElement.getBoundingClientRect(), band = open && parseFloat(getComputedStyle(drawer).paddingTop);
+    const small = Math.max(15, band * .21);
+    const box = open ? { left: spot(open, small) - small, top: open.top + band * .38 - small, width: small * 2 } : welcome ? { left: innerWidth / 2 - high, top: innerHeight * .18 - high, width: high * 2 } : button && rest(button);
     if (!box || !box.width) return;
-    const r = box.width / 2, k = r / 84;
+    const r = box.width / 2;
+    let k = r / 84, land = box.top + r * 1.82 - HORIZON * k, rays = k;
+    const lx = box.left + r;
+    if (open) { k = (band - 4) / 250; land = open.top + band - 3 - GROUND * k; rays = Math.max(k, (open.top + band - box.top - r) / RAYS); }
+    else if (deck) {
+      // Панорама: «камера» отъехала вправо вместе с кнопкой. Земля начинается прямо над карточками, вершины достают до верха,
+      // а то, что расходится от кнопки (грани света, ленты, карта), растёт так, чтобы дойти до земли.
+      const edge = deck.getBoundingClientRect().top - 22;
+      k = Math.max(.5, Math.min(1.3, (edge - 34) / (GROUND - PEAK)));
+      land = edge - GROUND * k; rays = Math.max(k, (edge + 6 - box.top - r) / RAYS);
+    }
     scene.classList.toggle('still', jump);
     scene.style.setProperty('--cx', (box.left + r).toFixed(1) + 'px');
     scene.style.setProperty('--cy', (box.top + r).toFixed(1) + 'px');
     scene.style.setProperty('--r', r.toFixed(1));
-    // Картина растёт вместе с кнопкой: на главной с подключением она меньше — и пейзаж отъезжает.
     scene.style.setProperty('--k', k.toFixed(4));
-    scene.style.setProperty('--land', (box.top + r * 1.82 - HORIZON * k).toFixed(1) + 'px');
-    widen(Math.max(box.left + r, innerWidth - box.left - r) > WIDTH / 2 * k);
+    scene.style.setProperty('--rk', rays.toFixed(4));
+    scene.style.setProperty('--land', land.toFixed(1) + 'px');
+    widen(Math.max(lx, innerWidth - lx) > WIDTH / 2 * k);
+    if (!open) ride(button, box);
+    else if (button) place = { button: button.id, x: box.left + r, y: box.top + r }; // вернётся на главную тоже вместе с солнцем
     if (jump) { void scene.offsetWidth; jump = false; requestAnimationFrame(() => scene?.classList.remove('still')); }
   }
   const ask = () => { raf ||= requestAnimationFrame(sync); };
@@ -84,6 +132,7 @@
     const main = document.getElementById('main'), simple = document.getElementById('simple'), drawer = document.getElementById('drawer');
     new MutationObserver(ask).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-skin', 'data-atlas', 'data-custom', 'data-pereval', 'data-wall'] });
     new MutationObserver(ask).observe(document.body, { childList: true, attributes: true, attributeFilter: ['data-state', 'class'] });
+    const body = document.getElementById('drawerBody'); if (body) new MutationObserver(ask).observe(body, { childList: true });
     if (drawer) new MutationObserver(ask).observe(drawer, { attributes: true, attributeFilter: ['class', 'hidden'] });
     if (main) {
       new MutationObserver(ask).observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });

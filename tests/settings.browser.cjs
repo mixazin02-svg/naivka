@@ -130,7 +130,16 @@ const server = http.createServer(async (req, res) => {
       await category('Перехват трафика'); await tab(0);
     }
     await controlGeometry(); await alignedTraffic();
-    assert.match(await p.locator('#drawer').evaluate(e => getComputedStyle(e).backgroundColor), /^rgb\([\d,\s]+\)$/, 'Mica drawer must be opaque without a custom wallpaper');
+    // Раздел лежит на картине темы, а она сплошная: сквозь прозрачное окно Windows ничего не просвечивает.
+    const holes = async () => p.evaluate(async b64 => {
+      const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob());
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+      const r = document.querySelector('#drawer').getBoundingClientRect(), d = x.getImageData(r.left + 1, r.top + 1, r.width - 2, r.height - 2).data;
+      let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] < 255) n++; return n;
+    }, (await p.screenshot({ omitBackground: true })).toString('base64'));
+    assert.equal(await p.evaluate(() => document.documentElement.classList.contains('mica') && getComputedStyle(document.body).backgroundColor), 'rgba(0, 0, 0, 0)');
+    assert.equal(await holes(), 0, 'Mica section must be opaque without a custom wallpaper');
     async function scan(label) {
       const visited = new Set();
       const expected = await p.locator('.settings-item').evaluateAll(es => es.flatMap((e, i) => {
@@ -333,14 +342,19 @@ const server = http.createServer(async (req, res) => {
             top: [{ host: 'chatgpt.com', speed: 600000, total: 4e9, route: 'proxy' }, { host: 'twitch.tv', speed: 200000, total: 2e9, route: 'proxy' }] };
           srvGeo['preview-nl'] = { info: { countryCode: 'NL', city: 'Амстердам' } };
           ip.data = { proxy: { info: { countryCode: 'NL', ip: '203.0.113.11', city: 'Амстердам' } } };
-          view = 'overview'; document.querySelector('#drawer').style.display = 'none';
+          view = 'overview'; document.querySelector('#drawer').style.display = 'none'; document.querySelector('#drawer').classList.remove('open');
           main.replaceChildren(viewOverview()); applyTheme(); applySections(); updateStatusNow();
           renderLanes();
           document.querySelectorAll('.nav-item').forEach(e => e.dataset.view === view ? e.setAttribute('aria-current', 'page') : e.removeAttribute('aria-current'));
         }, previewTheme);
         await scaled.evaluate(async () => { await document.fonts.ready; }); await scaled.waitForTimeout(1800);
-        if (previewTheme === 'gold') assert.equal(await scaled.locator('.route-node').count(), 3, 'the new theme preserves the actual branch diagram');
-        else {
+        assert.equal(await scaled.locator('.route-node').count(), 3, 'the home panorama shows every real route');
+        const column = await scaled.locator('.route-node').evaluateAll(es => es.map(e => ({ x: parseFloat(e.style.left), tab: e.tabIndex, tag: e.tagName })));
+        assert(column.every(n => Math.abs(n.x - column[0].x) < .5 && n.tab === 0 && n.tag === 'BUTTON'), 'route signs share one column and support keyboard focus');
+        // Пиксельная схема клетками — в полном виде.
+        if (previewTheme === 'blocks') {
+          await scaled.evaluate(() => { S.experience = { ...S.experience, home: 'full' }; updateStatusNow(); renderLanes(); });
+          await scaled.waitForSelector('.lanes [data-route]');
           const nodes = await scaled.locator('.lanes [data-route]').evaluateAll(es => es.map(e => {
             const r = e.getBoundingClientRect(); return { route: e.dataset.route, x: r.x + r.width / 2, y: r.y + r.height / 2, tab: e.tabIndex, role: e.getAttribute('role') };
           }));
@@ -357,13 +371,14 @@ const server = http.createServer(async (req, res) => {
             const kept = document.activeElement === focused;
             Object.assign(sample, old); renderLanes(); focused.blur(); return kept;
           }), 'traffic updates preserve keyboard focus on a pixel route node');
+          await scaled.evaluate(() => { S.experience = { ...S.experience, home: 'compact' }; updateStatusNow(); renderLanes(); }); await scaled.waitForSelector('.panorama .route-node');
         }
         const overflow = await scaled.locator('#main').evaluate(e => e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2);
         assert.equal(overflow, false, 'main screen fits with the themed headings and controls');
         if (process.env.SETTINGS_SCREENSHOTS) await scaled.screenshot({ path: path.join(process.env.SETTINGS_SCREENSHOTS, `${name}-home.png`) });
         await scaled.evaluate(() => {
           Branches.unmount(); main.replaceChildren(); view = 'servers';
-          document.querySelector('#drawer').style.removeProperty('display');
+          document.querySelector('#drawer').style.removeProperty('display'); document.querySelector('#drawer').classList.add('open');
           drawerBody.replaceChildren(viewServers()); renderServers();
           document.querySelectorAll('.nav-item').forEach(e => e.dataset.view === view ? e.setAttribute('aria-current', 'page') : e.removeAttribute('aria-current')); railMark();
         });

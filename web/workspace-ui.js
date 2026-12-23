@@ -3,6 +3,18 @@
 const WorkspaceUI=(()=>{
   const prefs=()=>{S.experience ||= {};return S.experience;};
   const compact=()=>![1,2].includes(S.layout?.version)&&prefs().home!=='full';
+  const roomy=matchMedia('(min-width: 821px) and (min-height: 540px)');
+  roomy.addEventListener('change',()=>{if(typeof S!=='undefined'&&S&&document.querySelector('#lanesCard')){apply();renderLanes();}});
+  // Панорама: обычное окно, подключено, схема — ветви. Схема живёт прямо в картине темы, а кнопка — её начало.
+  function panorama(root){
+    if(root.classList.contains('home-launch'))root.dataset.launched='1';
+    const yes=compact()&&roomy.matches&&!!document.documentElement.dataset.scene&&!root.classList.contains('home-launch')&&(prefs().diagram||'branches')==='branches';
+    if(root.classList.contains('panorama')===yes)return;
+    root.classList.toggle('panorama',yes);
+    // Только что подключились (до этого был экран с одной кнопкой) — подписи и карточки выходят следом за солнцем.
+    if(yes&&root.dataset.launched){root.classList.add('arrive');setTimeout(()=>root.classList.remove('arrive'),2200);}
+    delete root.dataset.launched;requestAnimationFrame(()=>{if(root.isConnected){renderLanes();renderLive();}});
+  }
   function apply(root=document.querySelector('.stage-inner')){
     if(!root||!S)return;
     const was=root.classList.contains('home-compact'),small=compact();root.classList.toggle('home-compact',small);root.classList.toggle('diagram-expanded',!!prefs().expanded);
@@ -13,11 +25,12 @@ const WorkspaceUI=(()=>{
   }
   function home(root){
     const head=root.querySelector('.stage-head'),controls=root.querySelector('.stage-controls');
+    const sys=root.querySelector('#sysLine');sys.remove();
     const button=h('button',{id:'homeConnect',class:'btn primary home-connect',type:'button'},'Подключить');
-    const sys=root.querySelector('#sysLine');head.append(h('div',{class:'home-actions'},button,sys));
+    head.append(h('div',{class:'home-actions'},button));
     const parameters=h('details',{class:'home-parameters'},h('summary',null,'Параметры подключения'),h('div',{class:'row'},[...controls.children].filter(e=>!e.classList.contains('stage-help'))));
     const help=controls.querySelector('.stage-help');if(help)help.textContent='Проверить соединение';
-    controls.replaceChildren(parameters,help);
+    controls.replaceChildren(sys,parameters,help);
     const summary=h('div',{id:'homePulse',class:'home-pulse'},
       h('button',{id:'homeMetrics',class:'btn',onclick:()=>openDiag('now'),'aria-label':'Скорость и сеанс: подробности'},
         h('span',{class:'metric-off'},'Скорость и сеанс'),
@@ -109,5 +122,5 @@ const WorkspaceUI=(()=>{
       h('p',{class:'hint'},sv.subscriptionId?'Сервер управляется подпиской. Обновить или удалить её можно в разделе «Серверы».':'Ключи и пароли доступны в редакторе. Выбор сервера выполняется отдельной кнопкой.'),
       h('div',{class:'row'},h('button',{class:'btn primary',onclick:async()=>{if(await selectServer(sv.id))d.close();}},'Выбрать сервер'),h('button',{class:'btn',onclick:async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Проверяю…';await testServers(sv.id);if(d.isConnected){const v=delayFor(sv.id);b.disabled=false;b.textContent=v?.ms?'Задержка: '+v.ms+' мс':'Проверить задержку';}}},'Проверить задержку'),h('button',{class:'btn',onclick:()=>{d.close();diagnoseServer(sv);}},'Почему не работает?'),h('button',{class:'btn',disabled:!!sv.subscriptionId,onclick:()=>{d.close();editServer(sv);}},'Изменить'),h('button',{class:'btn',onclick:()=>{d.close();qrDialog(sv);}},'QR-код'),h('button',{class:'btn',onclick:()=>{d.close();Invites.make({ids:[sv.id]},sv.name||sv.host);}},'Пригласить друга'),own&&ST?.install?h('button',{class:'btn',onclick:()=>{d.close();vpsDialog(own);}},'Мониторинг и аудит VPS'):null),h('div',{class:'row end mt'},h('button',{class:'btn',onclick:()=>d.close()},'Закрыть')));
   }
-  return {home,apply,status,pulse,activity,activityHeader,ruleGroups,routing,server};
+  return {home,apply,panorama,status,pulse,activity,activityHeader,ruleGroups,routing,server};
 })();
