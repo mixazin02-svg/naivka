@@ -157,10 +157,9 @@ window.OwnStatus = (() => {
       h('button', { class: 'own-unit add', type: 'button', disabled: !can, title: 'Поставить ещё протоколы или панель на этот сервер',
         onclick: () => installServerDialog({ host: o.host, port: o.sshPort || 22, user: o.sshUser || 'root', name: o.name || '' }) }, '+ протокол')));
 
-    const act = (label, run) => h('button', { role: 'menuitem', onclick: () => { closeRoutePop(); run(); } }, label);
     const menu = e => QuickActions.menu(h('div', { class: 'route-pop server-action-menu', role: 'menu', 'aria-label': 'Действия с сервером' }, h('b', null, o.name || o.host),
-      act('Сменить IP', () => vpsAddressDialog(o)), act('Обновить доступы', () => ownFriends(o)), act(o.paidUntil ? 'Изменить дату оплаты' : 'Напомнить об оплате', () => paidDialog(o)),
-      act('Убрать сервер из списка', () => ownForget(o))), e.currentTarget);
+      menuItem('swap', 'Сменить IP', () => vpsAddressDialog(o)), menuItem('sync', 'Обновить доступы', () => ownFriends(o)), menuItem('bell', o.paidUntil ? 'Изменить дату оплаты' : 'Напомнить об оплате', () => paidDialog(o)),
+      menuItem('trash', 'Убрать сервер из списка', () => ownForget(o), { class: 'danger' })), e.currentTarget);
     const main = h('div', { class: 'own-main' },
       h('div', { class: 'own-name' }, cc ? flag(cc, true) : null, h('div', { class: 'os-word' }, h('b', null, o.name || o.host), h('small', null, `${o.host} · SSH ${o.sshUser || 'root'}@${o.sshPort || 22}`))),
       h('div', { class: 'own-state', 'data-state': H.state, role: 'status' }, h('span', { class: 'os-led', 'data-state': H.state, 'aria-hidden': 'true' }), h('b', null, H.word),

@@ -23,8 +23,7 @@
 .home-launch .status-title::before { display: none; }
 body[data-state="off"] .home-launch .status-title { display: none; }
 body:is([data-state="err"], [data-state="blocked"]) .home-launch .status-title { color: var(--danger); }
-.home-launch .home-server select { width: auto; min-width: 180px; max-width: 280px; text-align: center; text-align-last: center; border-radius: 999px; padding-left: 18px; font-size: 14px; }
-:root:is([data-skin="gold"], [data-skin="blocks"]) .home-launch .home-server select { border-radius: 0; }
+.home-launch .home-server select { width: auto; min-width: 180px; max-width: 280px; justify-content: center; text-align: center; text-align-last: center; padding-left: 36px; font-size: 14px; }
 
 /* Кнопка — плоский диск с гравированным кольцом, вокруг шкала делений, как у ручки прибора.
    Наведение — деления окрашиваются по кругу; подключение — по шкале бежит метка. Без свечения. */
@@ -73,14 +72,26 @@ body:is([data-state="err"], [data-state="blocked"]) .launch-dial .dial-index { f
 /* Меню — только значки; название раздела всплывает рядом при наведении. */
 @media (min-width: 901px) {
   :root[data-labels="minimal"]:not([data-nav="wheel"]) .sidebar { width: 72px; padding-left: 10px; padding-right: 10px; }
-  :root[data-labels="minimal"]:not([data-nav="wheel"]) :is(.brand span, .nav-label, .feedback span, .nav-key, .petal) { display: none !important; }
+  :root[data-labels="minimal"]:not([data-nav="wheel"]) :is(.brand span, .feedback span, .nav-key, .petal) { display: none !important; }
   :root[data-labels="minimal"]:not([data-nav="wheel"]) .rail::before, :root[data-labels="minimal"]:not([data-nav="wheel"]) .rail::after { display: none !important; }
   :root[data-labels="minimal"]:not([data-nav="wheel"]) .nav-item { display: flex !important; justify-content: center; padding: 0 !important; grid-template-columns: 1fr; }
   :root[data-labels="minimal"]:not([data-nav="wheel"]) .nav-ic { width: 21px; height: 21px; }
+  /* Открытый раздел подписан: значок чуть приподнимается, под ним — слово. */
+  :root[data-labels="minimal"]:not([data-nav="wheel"]) .nav-label { display: block; position: absolute; left: 50%; bottom: 5px; overflow: visible; transform: translate(-50%, 6px); opacity: 0; pointer-events: none;
+    font: 600 10px/1 var(--font); letter-spacing: -.02em; text-transform: none; white-space: nowrap; }
+  :root[data-labels="minimal"]:not([data-nav="wheel"]) .nav-count { display: none; }
+  :root[data-labels="minimal"][data-skin="blocks"]:not([data-nav="wheel"]) .nav-item { margin-inline: -4px; }
+  :root[data-labels="minimal"][data-skin="blocks"]:not([data-nav="wheel"]) .nav-label { bottom: 6px; font-size: 9px; letter-spacing: -.035em; }
+  :root[data-labels="minimal"]:not([data-nav="wheel"]) .nav-item[aria-current="page"] .nav-label { transform: translate(-50%, 0); opacity: 1; }
+  :root[data-labels="minimal"]:not([data-nav="wheel"]) .nav-item[aria-current="page"] .nav-ic { translate: 0 -7px; }
   :root[data-labels="minimal"]:not([data-nav="wheel"]) .brand { justify-content: center; padding: 6px 0; margin: 0; }
   :root[data-labels="minimal"]:not([data-nav="wheel"]) .feedback { justify-content: center; padding: 0 !important; }
   :root[data-labels="minimal"]:not([data-nav="wheel"]) .side-foot > .pet:not(.free) { width: 50px; height: 66px; margin-left: 0; }
   :root[data-labels="minimal"]:not([data-nav="wheel"]) .nav-badge { position: absolute; top: 6px; right: 8px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-labels="minimal"]:not([data-effects="off"]) .nav-item .nav-label { transition: transform .3s var(--ease-out), opacity .2s; }
+  :root[data-labels="minimal"]:not([data-effects="off"]) .nav-item .nav-ic { transition: transform .25s var(--ease-spring), translate .3s var(--ease-out); }
 }
 .lean-tip { position: fixed; z-index: 90; pointer-events: none; padding: 6px 10px; border-radius: 8px; font: 500 12.5px/1.3 var(--font); white-space: nowrap;
   background: var(--ink); color: var(--on-ink, var(--bg)); box-shadow: 0 8px 24px -8px rgba(0, 0, 0, .5); opacity: 0; transform: translateX(-4px); transition: opacity .15s, transform .2s var(--ease-out, ease); }
@@ -111,3 +122,7 @@ body:is([data-state="err"], [data-state="blocked"]) .launch-dial .dial-index { f
 /* Точечно: строки-пояснения и подписи полей, которые понятны по значкам и спискам. */
 :root[data-labels="minimal"] :is(#serverOrderHint, .scard.wide > .scard-sub, .theme-tile > small, .settings-action p.hint) { display: none !important; }
 :root[data-labels="minimal"] .server-sort-field > span { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Под названием и так написаны время и способ — адрес прокси второй строкой не нужен. */
+.stage-inner.home-compact .stage-status > [data-tech] { display: none; }
+:root[data-scene="blocks"] .stage-inner.home-launch .home-server > b { color: var(--on-ground); }

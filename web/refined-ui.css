@@ -21,7 +21,6 @@
 :root:not([data-skin]) .home-compact.diagram-expanded .lanes-box{height:clamp(380px,48vh,540px)!important}
 :root:not([data-skin]) .live-col{background:var(--surface);border:1px solid var(--line);border-radius:17px;box-shadow:inset 0 1px #ffffff07}
 :root:not([data-skin]) .home-pulse{padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:13px}
-:root:not([data-skin]) .home-pulse>.btn{background:transparent;border-radius:9px}
 /* Shared controls inherit their geometry and colour from the selected theme. */
 .home-pulse #homeMetrics {
   display: flex;
@@ -35,7 +34,6 @@
 .metric-download .ico { color: var(--tunnel); }
 .metric-upload .ico { color: var(--direct); }
 .home-pulse #diagramExpand { margin-inline-start: auto; }
-:root:not([data-skin]) .home-pulse > .btn { border-radius: var(--r-md); }
 :root:not([data-skin]) .home-pulse > .btn:hover { background: var(--raised); }
 :root:not([data-skin]) .home-pulse > #diagramExpand[aria-expanded="true"] { background: var(--tunnel-soft); }
 :root:not([data-skin]) .home-pulse,
@@ -71,8 +69,6 @@
 .diag-nav .diag-log { margin-inline-start: auto; }
 .diag-nav .diag-log[aria-pressed="true"] { outline: 2px solid var(--tunnel); outline-offset: 1px; }
 :root .view.diagnostics > .title-row { margin-bottom: 14px; }
-:root .view :is(.server-list,.card,.panel,.settings-workspace,.diag-nav) :focus-visible,
-:root .home-pulse > button:focus-visible { outline: 2px solid var(--direct); outline-offset: 2px; }
 @media (max-width: 760px) {
   .diag-nav .seg { width: 100%; }
   .diag-nav .seg button { flex: 1 1 100px; }

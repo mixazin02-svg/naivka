@@ -30,7 +30,7 @@ const WorkspaceUI=(()=>{
     head.append(h('div',{class:'home-actions'},button));
     const parameters=h('details',{class:'home-parameters'},h('summary',null,'Параметры подключения'),h('div',{class:'row'},[...controls.children].filter(e=>!e.classList.contains('stage-help'))));
     const help=controls.querySelector('.stage-help');if(help)help.textContent='Проверить соединение';
-    controls.replaceChildren(sys,parameters,help);
+    controls.replaceChildren(h('span',{class:'stage-time num',id:'stageTime'}),sys,parameters,help);
     const summary=h('div',{id:'homePulse',class:'home-pulse'},
       h('button',{id:'homeMetrics',class:'btn',onclick:()=>openDiag('now'),'aria-label':'Скорость и сеанс: подробности'},
         h('span',{class:'metric-off'},'Скорость и сеанс'),
@@ -65,6 +65,8 @@ const WorkspaceUI=(()=>{
         zapretOnly() ? 'zapret ' + fmtBytes((t[4] || 0) + (t[5] || 0))
           : 'через сервер ' + fmtBytes((t[0] || 0) + (t[1] || 0))
       ];
+      const time=document.querySelector('#stageTime');
+      if(time){const v=on&&!zapretOnly()?values[2]:'';if(time.textContent!==v)time.textContent=v;time.title=document.querySelector('#statusSub')?.textContent||'';}
       metrics.querySelectorAll('.metric-part').forEach((part, i) => {
         part.hidden = !on;
         const value = on ? values[i] : '';
@@ -83,7 +85,7 @@ const WorkspaceUI=(()=>{
   }
   const activity=()=>prefs().activity==='programs'?'programs':'services';
   function activityHeader(){
-    return h('div',{class:'live-head'},h('b',null,'Сейчас'),h('div',{class:'seg',role:'group','aria-label':'Группировка активности'},[['services','Сервисы'],['programs','Программы']].map(([key,title])=>h('button',{'data-activity':key,'aria-pressed':String(activity()===key),onclick:()=>{prefs().activity=key;save();renderLive();document.querySelector(`[data-activity="${key}"]`)?.focus();}},title))));
+    return h('div',{class:'live-head'},h('b',null,'Сейчас'),h('div',{class:'seg',role:'group','aria-label':'Группировка активности'},[['services','Сервисы'],['programs','Программы']].map(([key,title])=>h('button',{'data-activity':key,'aria-pressed':String(activity()===key),onclick:()=>{prefs().activity=key;save();renderLive();renderLanes();document.querySelector(`[data-activity="${key}"]`)?.focus();}},title))));
   }
   let routingSeq=0;
   async function routing(flush=true){

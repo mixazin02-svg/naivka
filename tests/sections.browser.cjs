@@ -86,9 +86,12 @@ async function behaviour(p) {
   await p.keyboard.press('Escape'); assert.equal(await p.getByRole('menuitem').count(), 0);
   await p.locator('.own-status .own-unit', { hasText: 'Hysteria2' }).click(); await p.waitForSelector('.scard[data-id="a2"]');
 
-  // Серверы: выбранный — крупно сверху и с флагом.
-  assert.match(await p.locator('.srv-hero').textContent(), /Нидерланды/);
-  assert.equal(await p.locator('.srv-hero .flag').count(), 1);
+  // Серверы: выбранный раскрыт прямо в списке — с флагом, крупным пингом и действиями.
+  const current = p.locator('.scard.sel');
+  assert.equal(await current.count(), 1);
+  assert.match(await current.textContent(), /Нидерланды/);
+  assert.equal(await current.locator('.flag').count(), 1);
+  assert(await current.locator('.sh-ping').isVisible() && await current.locator('.sh-acts .btn').count() > 0, 'the current server shows its ping and actions');
 }
 
 async function layout(p, theme) {
@@ -113,6 +116,22 @@ async function layout(p, theme) {
     }
   }
   assert.deepEqual(problems, [], 'sections fit the window');
+  // Включённая кнопка-фильтр читается в каждой теме: надпись отличается от своей плашки.
+  await p.evaluate(() => go('servers')); await settle(p);
+  const contrast = await p.evaluate(() => {
+    const tools = document.querySelector('.servers-view .server-tools'), out = [];
+    for (const host of [tools, document.querySelector('.scard .sh-acts')]) {
+      const b = h('button', { class: 'btn small', 'aria-pressed': 'true', style: 'transition:none' }, 'Избранное');
+      host.append(b);
+      const s = getComputedStyle(b), rgb = c => c.match(/[\d.]+/g).map(Number);
+      const lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+      const bg = rgb(s.backgroundColor), a = lum(bg.slice(0, 3)), t = lum(rgb(s.color).slice(0, 3));
+      out.push(bg.length > 3 && bg[3] < 1 ? 0 : (Math.max(a, t) + .05) / (Math.min(a, t) + .05));
+      b.remove();
+    }
+    return out;
+  });
+  assert(contrast.every(c => c >= 4.5), theme + ': a switched-on button stays readable, contrast ' + contrast.map(c => c.toFixed(1)));
 }
 
 (async () => {

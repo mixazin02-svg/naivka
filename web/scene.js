@@ -60,17 +60,6 @@
     button.animate([{ transform: `translate(${old.x - now.x}px, ${old.y - now.y}px)` }, { transform: 'none' }], { duration: 1100, easing: getComputedStyle(root).getPropertyValue('--glide').trim() || 'ease' });
   }
 
-  // Солнце в полосе раздела стоит посередине, но не под названием и не под кнопками; если тесно — за крестиком.
-  function spot(open, small) {
-    const title = document.querySelector('#drawerBody h1'), close = document.getElementById('drawerClose').getBoundingClientRect(), want = open.left + open.width * .52;
-    if (!title) return want;
-    const line = document.createRange(); line.selectNodeContents(title);
-    const head = title.closest('.title-row, .settings-topbar') || title, end = line.getBoundingClientRect(), left = end.right + small + 30;
-    const stops = [...head.querySelectorAll('.btn, input')].map(e => e.getBoundingClientRect()).filter(b => b.width && b.left > end.right).map(b => b.left);
-    const right = Math.min(close.left, ...stops) - small - 14;
-    return left > right ? close.left + close.width / 2 : Math.max(left, Math.min(right, want));
-  }
-
   function sync() {
     raf = 0;
     const need = name(), simpleBox = document.getElementById('simple');
@@ -98,13 +87,17 @@
     const button = welcome ? null : anchor();
     // Открыт раздел: «камера» отходит — картина становится полосой над содержимым, солнце стоит в ней же.
     const open = scene.classList.contains('away') && drawer.parentElement.getBoundingClientRect(), band = open && parseFloat(getComputedStyle(drawer).paddingTop);
-    const small = Math.max(15, band * .21);
-    const box = open ? { left: spot(open, small) - small, top: open.top + band * .38 - small, width: small * 2 } : welcome ? { left: innerWidth / 2 - high, top: innerHeight * .18 - high, width: high * 2 } : button && rest(button);
+    // В разделе солнце — это и есть кнопка возврата: оно стоит за крестиком, а нажатие ведёт его обратно на главную.
+    const back = open && document.getElementById('drawerClose').getBoundingClientRect(), small = open && back.width * .68;
+    const box = open ? { left: back.left + back.width / 2 - small, top: back.top + back.height / 2 - small, width: small * 2 } : welcome ? { left: innerWidth / 2 - high, top: innerHeight * .18 - high, width: high * 2 } : button && rest(button);
     if (!box || !box.width) return;
     const r = box.width / 2;
-    let k = r / 84, land = box.top + r * 1.82 - HORIZON * k, rays = k;
-    const lx = box.left + r;
-    if (open) { k = (band - 4) / 250; land = open.top + band - 3 - GROUND * k; rays = Math.max(k, (open.top + band - box.top - r) / RAYS); }
+    let k = r / 84, land = box.top + r * 1.82 - HORIZON * k, rays = k, lx = box.left + r;
+    if (open) {
+      // Пейзаж в полосе целиком, с вершинами, и стоит правее названия, а не едет за солнцем в угол.
+      k = (band - 10) / (GROUND - PEAK) * 1.12; land = open.top + band - 3 - GROUND * k; lx = open.left + open.width * .74;
+      rays = Math.max(k, (open.top + band - box.top - r) / RAYS);
+    }
     else if (deck) {
       // Панорама: «камера» отъехала вправо вместе с кнопкой. Земля начинается прямо над карточками, вершины достают до верха,
       // а то, что расходится от кнопки (грани света, ленты, карта), растёт так, чтобы дойти до земли.
@@ -114,6 +107,7 @@
     }
     scene.classList.toggle('still', jump);
     scene.style.setProperty('--cx', (box.left + r).toFixed(1) + 'px');
+    scene.style.setProperty('--lx', lx.toFixed(1) + 'px');
     scene.style.setProperty('--cy', (box.top + r).toFixed(1) + 'px');
     scene.style.setProperty('--r', r.toFixed(1));
     scene.style.setProperty('--k', k.toFixed(4));

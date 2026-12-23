@@ -31,7 +31,7 @@
 div.at { border-radius: 50%; }
 .at :is(path, circle) { transition: fill .7s, stroke .7s, opacity .7s; }
 .scene .wave { opacity: 0; box-shadow: inset 0 0 0 5px var(--wave, var(--tunnel)); transition: none; }
-.scene-land { left: 0; top: 0; width: 3800px; height: 6000px; transform-origin: 0 0; transform: translate(var(--cx), var(--land)) scale(var(--k, 1)) translateX(-1900px); transition: transform 1.1s var(--glide); }
+.scene-land { left: 0; top: 0; width: 3800px; height: 6000px; transform-origin: 0 0; transform: translate(var(--lx, var(--cx)), var(--land)) scale(var(--k, 1)) translateX(-1900px); transition: transform 1.1s var(--glide); }
 .scene-land > * { position: absolute; left: 0; }
 .land path { transition: fill .9s, stroke .9s, opacity .9s; }
 /* Зеркальное продолжение на сверхшироком экране; точка нахлёста — чтобы на стыке не было щели. */
@@ -83,7 +83,7 @@ div.at { border-radius: 50%; }
 :root[data-scene][data-scene][data-scene] .home-calm:not(.home-launch) .home-actions { display: contents; }
 :root[data-scene][data-scene][data-scene] .home-calm:not(.home-launch) .home-connect { grid-column: 2; grid-row: 1 / 3; margin-top: 14px; }
 :root[data-scene][data-scene][data-scene] .home-calm:not(.home-launch) .home-server { grid-column: 3; grid-row: 1 / 3; justify-self: end; width: min(250px, 100%); min-width: 0; padding: 14px 0 0; border: 0; gap: 8px; align-items: flex-end; }
-:root[data-scene][data-scene][data-scene] .home-server select { min-height: 44px; border: 0; border-radius: var(--control-radius, 14px); background-color: var(--chip); color: var(--chip-ink); }
+.home-server select { min-height: 44px; }
 :root[data-scene][data-scene][data-scene] .home-server-link { align-self: flex-end; padding: 5px 12px; border-radius: 999px; background: var(--chip); color: var(--chip-ink); font-size: 12.5px; }
 :root[data-scene][data-scene][data-scene] .home-calm:not(.home-launch) .sysline { grid-column: 1; grid-row: 2; justify-self: start; margin: 9px 0 0; padding: 6px 12px 6px 9px; border-radius: 999px; background: var(--chip); font-size: 12.5px; }
 
@@ -92,7 +92,6 @@ div.at { border-radius: 50%; }
 :root[data-scene][data-scene][data-scene] .stage-inner.home-launch { justify-content: flex-start !important; padding-top: max(24px, 35vh); gap: 0; }
 :root[data-scene][data-scene][data-scene] .home-launch > .stage-head { gap: 26px !important; animation: none !important; }
 :root[data-scene][data-scene][data-scene] .home-launch .stage-status { min-height: 24px; margin-top: 44px !important; }
-:root[data-scene][data-scene][data-scene] .home-launch .home-server select { background-color: var(--surface); padding-block: 11px; }
 :root[data-scene][data-scene][data-scene] .home-launch > #notices { margin-top: 26px; }
 :root[data-scene][data-scene][data-scene] .home-calm :is(.status-title, .sub) { text-shadow: none; }
 
@@ -100,7 +99,7 @@ div.at { border-radius: 50%; }
 :root[data-scene][data-scene][data-scene] .home-calm :is(.lanes-stage, .home-pulse) { border: 0 !important; background: none; box-shadow: none; }
 :root[data-scene][data-scene][data-scene] .home-calm .home-pulse { padding: 0; }
 :root[data-scene][data-scene][data-scene] .home-calm .home-pulse > .btn:not(:hover) { background: none; }
-:root[data-scene][data-scene][data-scene] .home-calm .home-pulse > #homeMetrics { flex: 1 1 320px; min-width: 0; }
+:root[data-scene][data-scene][data-scene] .home-calm .home-pulse > #homeMetrics { flex: 1 1 250px; min-width: 0; }
 :root[data-scene][data-scene][data-scene] .home-calm .lanes-box { background: none; }
 :root[data-scene][data-scene][data-scene] .home-calm .live-col { border: 0 !important; background: var(--surface); box-shadow: none; border-radius: var(--r-lg); padding: 18px 16px; }
 :root[data-scene][data-scene][data-scene] .home-calm .live-hint { display: none; }
@@ -125,7 +124,6 @@ div.at { border-radius: 50%; }
   :root[data-scene][data-scene][data-scene] .home-calm:not(.home-launch) .stage-status > .sub { color: var(--on-ground-soft); }
   :root[data-scene][data-scene][data-scene] .home-calm:not(.home-launch) .sysline { grid-row: 3; justify-self: center; margin: 10px 0 0; background: var(--surface); }
   :root[data-scene][data-scene][data-scene] .home-calm:not(.home-launch) .home-server { grid-column: 1; grid-row: 4; justify-self: center; align-items: center; }
-  :root[data-scene][data-scene][data-scene] .home-calm:not(.home-launch) .home-server select { background-color: var(--surface); }
   :root[data-scene][data-scene][data-scene] .home-server-link { background: none; color: var(--on-ground-soft); align-self: center; }
   :root[data-scene][data-scene][data-scene] .home-calm .home-pulse > #homeMetrics { flex-basis: 100%; }
   :root[data-scene][data-scene][data-scene] .home-calm .home-pulse > .btn:not(#homeMetrics) { flex: 0 0 auto; }
@@ -148,9 +146,8 @@ div.at { border-radius: 50%; }
 :root[data-scene][data-scene][data-scene] .simple-power .power.power { --size: 164px; }
 :root[data-scene][data-scene][data-scene] .simple-power .power > svg { display: none; }
 :root[data-scene][data-scene][data-scene] .simple-title { margin-top: 62px; font: var(--title); letter-spacing: var(--title-gap); color: var(--ink) !important; }
-:root[data-scene][data-scene][data-scene] .simple-uses .seg, :root[data-scene][data-scene][data-scene] .simple-line { border: 0; background: var(--surface); }
-:root[data-scene][data-scene][data-scene] .simple-uses .seg { padding: 4px; }
-:root[data-scene][data-scene][data-scene] .simple-uses .seg button[aria-pressed="true"] { background: var(--pick); color: var(--pick-ink); box-shadow: none; }
+.simple-uses .seg { --tab: var(--pick); --tab-ink: var(--pick-ink); }
+:root[data-scene][data-scene][data-scene] .simple-line { border: 0; background: var(--surface); }
 :root[data-scene][data-scene][data-scene] .simple-line.warn { background: var(--warn-soft); }
 
 /* ---------- свой фон: вместо картины — фото или видео, кнопка становится сплошным диском ---------- */
@@ -196,28 +193,19 @@ div.at { border-radius: 50%; }
 :root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child)::before, :root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child)::after { display: none !important; }
 :root[data-scene][data-scene][data-scene] .drawer .view > .title-row:first-child > h1, :root[data-scene][data-scene][data-scene] .drawer .view > h1:first-child, :root[data-scene][data-scene][data-scene] .settings-topbar h1 { font: var(--title); letter-spacing: var(--title-gap); color: var(--on-sky); margin: 0; text-shadow: none !important; }
 :root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) :is(.hint, .sub, p) { color: var(--on-sky-soft); }
-:root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) .btn:not(.primary, .link) { background-color: var(--chip); color: var(--chip-ink); }
-:root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) .btn:not(.primary, .link):hover { background-color: var(--surface); }
-:root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) :is(input, select) { background-color: var(--chip) !important; color: var(--chip-ink); }
-:root[data-scene][data-scene][data-scene] .drawer-close { top: calc(var(--band) / 2 - 11px); right: max(20px, calc(50% - 574px)); transform: translateY(-50%); border: 0; background: var(--chip); color: var(--chip-ink); border-radius: 50%; }
-:root[data-scene][data-scene][data-scene] .drawer-close:hover { transform: translateY(-50%) rotate(90deg); }
+:root[data-scene][data-scene][data-scene] .drawer-close { top: calc(var(--band) / 2 - 11px); right: max(20px, calc(50% - 574px)); transform: translateY(-50%); border: 0; background: none; color: var(--on-disc); border-radius: 50%; box-shadow: none; }
+:root[data-scene][data-scene][data-scene] .drawer-close svg { transition: transform .3s var(--glide); }
+:root[data-scene][data-scene][data-scene] .drawer-close:hover { transform: translateY(-50%); background: none; }
+:root[data-scene][data-scene][data-scene] .drawer-close:hover svg { transform: rotate(90deg); }
+:root[data-scene][data-scene][data-scene][data-bare] .drawer-close { background: var(--chip); color: var(--chip-ink); } /* со своим фоном солнца нет */
 :root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) .lean-info { color: var(--on-sky); border-color: currentColor; background: none; }
 :root[data-scene][data-scene][data-scene][data-bare] .drawer-body { background: var(--sheet); }
 :root[data-scene][data-scene][data-scene][data-bare] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) { text-shadow: 0 1px 12px rgba(0, 0, 0, .55); }
 
-/* Своя стрелка у списков: системная прижата к самому краю. */
-:root[data-scene][data-scene][data-scene] :is(.home-server, .drawer) select:not(.tag-select, [multiple], [size]) { -webkit-appearance: none; appearance: none; padding-right: 36px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%) !important; background-position: right 21px top calc(50% + 1px), right 16px top calc(50% + 1px) !important; background-size: 5px 5px !important; background-repeat: no-repeat !important; }
 
 /* Карточки — просто поверхности: глубину даёт цвет, а не рамка. */
 :root[data-scene][data-scene][data-scene] .drawer :is(.card, .panel, .set-card, .scard, .tile, .set-panel) { border-color: transparent; box-shadow: none; }
 :root[data-scene][data-scene][data-scene] .drawer :is(.card, .panel, .set-card, .set-panel) { border-radius: var(--r-lg); }
-:root[data-scene][data-scene][data-scene] .btn:not(.primary, .link, .danger, .home-connect) { border-color: transparent; background-color: var(--fill); }
-:root[data-scene][data-scene][data-scene] .btn:not(.primary, .link, .danger, .home-connect):hover { background-color: var(--fill-hover); }
-:root[data-scene][data-scene][data-scene] .drawer :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select:not(.tag-select), textarea) { border-color: transparent; background-color: var(--field); }
-:root[data-scene][data-scene][data-scene] .drawer :is(.card, .panel, .set-card, .set-panel) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select:not(.tag-select), textarea) { background-color: var(--field-in); }
-:root[data-scene][data-scene][data-scene] .drawer :is(input, select, textarea):hover { border-color: var(--line); }
-:root[data-scene][data-scene][data-scene] .seg, :root[data-scene][data-scene][data-scene] .drawer :is(.tabs, .settings-tabs) { border-color: transparent; background: var(--seg-out); }
-:root[data-scene][data-scene][data-scene] :is(.card, .panel, .live-col) .seg { background: var(--seg); }
 :root[data-scene][data-scene][data-scene] .drawer :is(.os-tile, .os-load, .log, .choice, .preset, .proc-list, .wl-list) { border-color: transparent; }
 :root[data-scene][data-scene][data-scene] .drawer .os-tile { background: var(--surface); border-radius: var(--r-lg); padding: 16px 18px; }
 :root[data-scene][data-scene][data-scene] .notice { border-color: transparent; }

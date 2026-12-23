@@ -102,10 +102,6 @@
 :root:not([data-skin]) .notice.ok { --tone: var(--direct); }
 :root:not([data-skin]) .notice + .notice { margin-top: var(--sp-2); }
 
-/* ---------- кнопки ---------- */
-:root:not([data-skin]) .btn { transition: background-color .15s, border-color .15s, color .15s, transform .1s; }
-:root:not([data-skin]) .btn.primary { box-shadow: none; }
-:root:not([data-skin]) .btn.primary:hover:not(:disabled) { filter: brightness(1.06); }
 
 /* ---------- текст ---------- */
 /* Настройки уложены страницами без прокрутки и держат свой ритм — их не трогаем. */
@@ -284,8 +280,6 @@
 /* ---------- «Свой сервер» ---------- */
 
 /* ---------- сегменты ---------- */
-:root:not([data-skin]) .seg { border-radius: calc(var(--control-radius) + 2px); }
-:root:not([data-skin]) .seg button { border-radius: calc(var(--control-radius) - 1px); }
 
 /* ---------- боковое меню ----------
    Нижние ссылки — тише и легче: без рамок, отделены от меню линией. */

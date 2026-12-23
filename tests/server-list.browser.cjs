@@ -14,6 +14,9 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   });
   const order=()=>page.locator('#srvList .scard:not([data-id="auto"]):not([data-id="wl"])').evaluateAll(es=>es.map(e=>e.dataset.id));
   const original=await page.evaluate(()=>S.servers.map(s=>s.id));assert.deepEqual(await order(),['slow','unknown','fast','tie','failed']);
+  // Сортировка и фильтры лежат за кнопкой «Отбор».
+  const filterToggle=page.getByRole('button',{name:'Отбор',exact:true});assert.equal(await filterToggle.getAttribute('aria-expanded'),'false');assert(!(await page.getByLabel('Сортировка серверов',{exact:true}).isVisible()));
+  await filterToggle.click();assert.equal(await filterToggle.getAttribute('aria-expanded'),'true');
   await page.getByLabel('Сортировка серверов',{exact:true}).selectOption('ping');assert.deepEqual(await order(),['fast','tie','slow','unknown','failed']);assert.deepEqual(await page.evaluate(()=>S.servers.map(s=>s.id)),original);assert.equal(await page.locator('#srvList .scard[draggable="true"]').count(),0);if(process.env.SERVER_SCREENSHOTS){fs.mkdirSync(process.env.SERVER_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.SERVER_SCREENSHOTS,'servers-ping-1280.png')});}
   await page.evaluate(()=>moveServer('slow','fast',false));assert.deepEqual(await page.evaluate(()=>S.servers.map(s=>s.id)),original,'ping sorting changed manual order');
   await page.getByLabel('Сортировка серверов',{exact:true}).selectOption('ping-desc');assert.deepEqual(await order(),['slow','fast','tie','unknown','failed']);

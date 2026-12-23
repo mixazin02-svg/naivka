@@ -35,7 +35,7 @@ const server=http.createServer((req,res)=>{
      const r=e.getBoundingClientRect(),i=e.querySelector('input').getBoundingClientRect(),s=e.querySelector('span').getBoundingClientRect();
      return {padding:i.left-r.left,gap:s.left-i.right,right:r.right-s.right,inside:i.bottom<=r.bottom&&s.bottom<=r.bottom+1,width:i.width,textOverflow:e.querySelector('span').scrollWidth>e.querySelector('span').clientWidth+1};
     }));
-    for(const row of layout){assert(row.padding>=15,`${theme}/${width}: checkbox touches card edge`);assert(row.gap>=10,`${theme}/${width}: text overlaps checkbox`);assert(row.right>=14&&row.inside&&!row.textOverflow,`${theme}/${width}: clipped card content`);assert.equal(row.width,20);}
+    for(const row of layout){assert(row.padding>=15,`${theme}/${width}: checkbox touches card edge`);assert(row.gap>=10,`${theme}/${width}: text overlaps checkbox`);assert(row.right>=14&&row.inside&&!row.textOverflow,`${theme}/${width}: clipped card content`);assert.equal(row.width,22);}
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${theme}/${width}: horizontal page overflow`);
     const setting=await page.locator('#setting').evaluate(e=>{const i=e.querySelector('input').getBoundingClientRect(),s=e.querySelector('label > span').getBoundingClientRect();return Math.max(s.left-i.right,i.left-s.right)});assert(setting>=10,`${theme}: settings grid overlaps indicator`);
     if(screenshotDir&&[1440,320].includes(width))await page.locator('#fixture').screenshot({path:path.join(screenshotDir,`checks-${theme}-${width}.png`)});

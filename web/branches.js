@@ -21,7 +21,8 @@ const Branches = (() => {
   const LEAF_TTL = 45000;      // лист без трафика живёт 45 с
   const MAX_LEAVES = 12;
   // На картине меткам есть где разойтись: по обе стороны от таблички маршрута.
-  const SPREAD = [.7, .3, .82, .24, .62, .76, .36]; let spread = 0;
+  const SPREAD = [.27, .73, .19, .81, .35, .65, .12, .88]; // бусины на дороге: по очереди слева и справа от таблички
+  const place = b => { const busy = [...leaves.values()].filter(l => l.b === b).map(l => l.pref); return SPREAD.find(t => !busy.some(p => Math.abs(p - t) < .04)) ?? .5; };
   let untracked = {};
   const reduce = () => typeof REDUCE !== 'undefined' && REDUCE.matches;
   window.NaivkaExperience?.motion.addEventListener('change', () => {
@@ -233,6 +234,8 @@ const Branches = (() => {
     const now = Date.now(), d = data;
     untracked = {};
     if (!['on', 'revive', 'blocked'].includes(d.phase)) { for (const lf of leaves.values()) lf.el.remove(); leaves.clear(); return; }
+    // Переключили «Сервисы» и «Программы» — прежние значки уходят сразу, а не дожидаются, пока остынут.
+    if (d.only) for (const lf of leaves.values()) if (lf.kind !== d.only && !lf.saving && !lf.el.classList.contains('drag')) { lf.el.remove(); leaves.delete(lf.host); }
     for (const t of d.top) {
       const host = t.key;
       const b = routeBranch(t.route);
@@ -244,7 +247,7 @@ const Branches = (() => {
           let old = null; for (const x of leaves.values()) if (!old || x.seen < old.seen) old = x;
           if (old && now - old.seen > 4000) { old.el.remove(); leaves.delete(old.host); } else { untracked[b] = (untracked[b] || 0) + 1; continue; }
         }
-        lf = { host, label: t.label || host, icon: t.icon, kind: t.kind || 'site', exe: t.exe, b, pref: sun ? SPREAD[spread++ % SPREAD.length] : .6 + Math.random() * .2, side: Math.random() < .5 ? -1 : 1, seen: now, fresh: true };
+        lf = { host, label: t.label || host, icon: t.icon, kind: t.kind || 'site', exe: t.exe, b, pref: sun ? place(b) : .6 + Math.random() * .2, side: Math.random() < .5 ? -1 : 1, seen: now, fresh: true };
         makeLeaf(lf); leaves.set(host, lf);
       }
       if (t.speed > 0 || t.speed === undefined) lf.seen = now;
@@ -252,7 +255,7 @@ const Branches = (() => {
       // Пользователь перетащил лист — держим его на новой ветке, пока трафик не пойдёт так же (или 10 минут).
       if (lf.pending && (lf.pending.b === b || now - lf.pending.at > 600000)) lf.pending = null;
       const want = lf.pending ? lf.pending.b : b;
-      if (!lf.saving && lf.b !== want) { lf.b = want; lf.pref = .65 + Math.random() * .25; }
+      if (!lf.saving && lf.b !== want) { if (sun) lf.pref = place(want); else lf.pref = .65 + Math.random() * .25; lf.b = want; }
       paintLeaf(lf);
     }
     for (const lf of [...leaves.values()]) {
@@ -270,6 +273,8 @@ const Branches = (() => {
     el.dataset.hidden = 'true'; // пока нет места на схеме — не показываем
     el.querySelector('.h').textContent = lf.label;
     lf.el = el; leavesEl.append(el); bindDrag(lf);
+    // На картине темы метка — бусина со значком прямо на дороге; название — в подсказке.
+    const name = document.createElement('b'); name.textContent = lf.label; el.querySelector('.why').before(name); name.className = 'br-name';
   }
   const BRANCH_NAME = { proxy: 'через сервер', direct: 'напрямую', zapret: 'через zapret', tg: 'Telegram' };
   function paintLeaf(lf) {
@@ -319,12 +324,12 @@ const Branches = (() => {
       let best = null, bestScore = Infinity;
       const ts = []; for (let t = 0.14; t <= 0.88; t += 0.02) ts.push(+t.toFixed(2));
       ts.sort((a, b) => Math.abs(a - lf.pref) - Math.abs(b - lf.pref));
-      outer: for (const t of ts) for (const side of [lf.side, -lf.side]) for (const off of [6, 14, 24, 38, 52]) {
+      outer: for (const t of ts) for (const side of sun ? [1] : [lf.side, -lf.side]) for (const off of sun ? [-h / 2] : [6, 14, 24, 38, 52]) {
         const base = bez(p, t), n = norm(p, t);
         const cx = base[0] + n[0] * side * (off + h / 2), cy = base[1] + n[1] * side * (off + h / 2);
         const r = { x: cx - w / 2 - 3, y: cy - h / 2 - 3, w: w + 6, h: h + 6 };
-        const score = Math.abs(t - lf.pref) * 10 + (off - 6) * .06;
-        if (score >= bestScore || !free(r) || crosses(r)) continue;
+        const score = Math.abs(t - lf.pref) * 10 + (sun ? 0 : (off - 6) * .06);
+        if (score >= bestScore || !free(r) || crosses(r, sun && lf.b)) continue;
         // Keep the stem on its own side of adjacent routes.
         const stem = { x: Math.min(base[0], cx) - 5, y: Math.min(base[1], cy),
           w: Math.abs(base[0] - cx) + 10, h: Math.abs(base[1] - cy) };
@@ -552,14 +557,14 @@ const Branches = (() => {
     }
     // Hidden labels have no screen position. Do not draw stems towards the
     // zero rectangle returned by getBoundingClientRect() in compact mode.
-    if (b.grow > ready() && leavesVisible) for (const lf of leaves.values()) if (lf.b === k && lf.base && !lf.over && lf.pos && !lf.el.classList.contains('drag') && lf.el.getClientRects().length) {
+    if (!sun && b.grow > ready() && leavesVisible) for (const lf of leaves.values()) if (lf.b === k && lf.base && !lf.over && lf.pos && !lf.el.classList.contains('drag') && lf.el.getClientRects().length) {
       // Короткая связь следует за меткой, включая CSS-переход при переносе.
       const rect = lf.el.getBoundingClientRect();
       const tip = [rect.left - frameRect.left + rect.width / 2, rect.top - frameRect.top + (lf.side > 0 ? 0 : rect.height)];
       const by = lf.base[1] + b.droop * Math.sin(Math.PI * lf.t * 2) ** 2 * 14;
       ctx.beginPath(); ctx.moveTo(lf.base[0], by);
       ctx.quadraticCurveTo((lf.base[0] + tip[0]) / 2, by, tip[0], tip[1]);
-      ctx.strokeStyle = sun ? css('var(--casing)', time) : col; ctx.globalAlpha = sun ? 1 : .5; ctx.lineWidth = sun ? 2 : 1.3; ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = col; ctx.globalAlpha = .5; ctx.lineWidth = 1.3; ctx.stroke(); ctx.globalAlpha = 1;
     }
     if (dead || reduce() || b.grow < .98) { parts[k] = []; return; }
     // Загрузка течёт к компьютеру (t уменьшается), отдача — к интернету.

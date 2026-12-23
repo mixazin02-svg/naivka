@@ -8,15 +8,15 @@ window.QuickActions=(()=>{
  }
  function serverMenu(id,anchor,point){
   const sv=S.servers.find(x=>x.id===id);if(!sv)return;closeRoutePop();
-  const action=(label,run,disabled=false)=>h('button',{role:'menuitem',disabled,onclick:async()=>{closeRoutePop();const current=S.servers.find(x=>x.id===id);if(!current){toast('Сервер уже удалён',true);return;}try{await run(current);}catch(e){toast(e.message,true);}}},label);
+  const action=(pic,label,run,disabled=false)=>h('button',{role:'menuitem',disabled,onclick:async()=>{closeRoutePop();const current=S.servers.find(x=>x.id===id);if(!current){toast('Сервер уже удалён',true);return;}try{await run(current);}catch(e){toast(e.message,true);}}},svgIcon(pic),label);
   const pop=h('div',{class:'route-pop server-action-menu',role:'menu','aria-label':'Действия с сервером'},h('b',null,sv.name||sv.host),
-   action(ST?.running?'Переключиться на сервер':'Подключить',async()=>{if(busy)return;if(zapretOnly()){toast('Сначала включите режим «Сервер + zapret» на главной.');return;}if(!await saveNow())return;if(await selectServer(id)){if(!ST?.running&&!ST?.starting&&!ST?.reviving&&!ST?.blocked)await toggleConnect();}},busy||ST?.starting||ST?.reviving||ST?.blocked),
-   action('Проверить пинг',()=>testServers(id),!!delayFor(id)?.pending),
-   action('Переименовать',rename,!!sv.subscriptionId),
-   action(sv.fav?'Убрать из избранного':'В избранное',async current=>{const before=current.fav;current.fav=!before;save(0);if(!await saveNow())current.fav=before;renderServers(true);}),
-   action(ServerListUI.state.compare.has(id)?'Убрать из сравнения':'Добавить в сравнение',current=>ServerListUI.comparisonButton(current).click()),
-   action('Скопировать ссылку',async()=>{if(!await saveNow())return;const r=await api('/api/link?id='+encodeURIComponent(id));await navigator.clipboard.writeText(r.link);toast('Ссылка скопирована. Она содержит ключ подключения.');}),
-   action('Подробнее',current=>WorkspaceUI.server(current)));
+   action('plug',ST?.running?'Переключиться на сервер':'Подключить',async()=>{if(busy)return;if(zapretOnly()){toast('Сначала включите режим «Сервер + zapret» на главной.');return;}if(!await saveNow())return;if(await selectServer(id)){if(!ST?.running&&!ST?.starting&&!ST?.reviving&&!ST?.blocked)await toggleConnect();}},busy||ST?.starting||ST?.reviving||ST?.blocked),
+   action('gauge','Проверить пинг',()=>testServers(id),!!delayFor(id)?.pending),
+   action('pencil','Переименовать',rename,!!sv.subscriptionId),
+   action('star',sv.fav?'Убрать из избранного':'В избранное',async current=>{const before=current.fav;current.fav=!before;save(0);if(!await saveNow())current.fav=before;renderServers(true);}),
+   action('scales',ServerListUI.state.compare.has(id)?'Убрать из сравнения':'Добавить в сравнение',current=>ServerListUI.comparisonButton(current).click()),
+   action('link','Скопировать ссылку',async()=>{if(!await saveNow())return;const r=await api('/api/link?id='+encodeURIComponent(id));await navigator.clipboard.writeText(r.link);toast('Ссылка скопирована. Она содержит ключ подключения.');}),
+   action('info','Подробнее',current=>WorkspaceUI.server(current)));
   if(busy||ST?.starting||ST?.reviving||ST?.blocked)pop.append(h('small',null,ST?.blocked?'Переключение недоступно, пока действует защита от утечек.':'Дождитесь завершения подключения, чтобы выбрать другой сервер.'));
   if(delayFor(id)?.pending)pop.append(h('small',null,'Проверка пинга уже выполняется.'));
   if(sv.subscriptionId)pop.append(h('small',null,'Название задаётся подпиской.'));
@@ -25,7 +25,7 @@ window.QuickActions=(()=>{
  // Меню у кнопки или под курсором: стрелки ходят по пунктам, Tab закрывает.
  function menu(pop,anchor,point){
   closeRoutePop();document.body.append(pop);routePop=pop;routeAnchor=anchor;
-  const r=anchor.getBoundingClientRect(),x=point?.x??r.left,y=point?.y??r.bottom+6;
+  const r=anchor.getBoundingClientRect(),fits=r.left+pop.offsetWidth<=innerWidth-8,x=point?.x??(fits?r.left:r.right-pop.offsetWidth),y=point?.y??r.bottom+6;
   pop.style.left=Math.max(8,Math.min(x,innerWidth-pop.offsetWidth-8))+'px';pop.style.top=Math.max(8,Math.min(y,innerHeight-pop.offsetHeight-8))+'px';
   const buttons=[...pop.querySelectorAll('button:not(:disabled)')];buttons[0]?.focus();
   pop.addEventListener('keydown',e=>{if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const i=buttons.indexOf(document.activeElement),n=e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;buttons[n]?.focus();}else if(e.key==='Tab')closeRoutePop();});
