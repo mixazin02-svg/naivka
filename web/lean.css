@@ -82,6 +82,9 @@ body:is([data-state="err"], [data-state="blocked"]) .launch-dial .dial-index { f
   :root[data-labels="minimal"]:not([data-nav="wheel"]) .nav-count { display: none; }
   :root[data-labels="minimal"][data-skin="blocks"]:not([data-nav="wheel"]) .nav-item { margin-inline: -4px; }
   :root[data-labels="minimal"][data-skin="blocks"]:not([data-nav="wheel"]) .nav-label { bottom: 6px; font-size: 9px; letter-spacing: -.035em; }
+  /* Подсветка чуть шире значка: самая длинная подпись, «Свой сервер», помещается в неё целиком. */
+  :root[data-labels="minimal"]:not([data-nav="wheel"]) .rail .nav-item { width: calc(100% + 16px); margin-inline: -8px; box-sizing: border-box; }
+  :root[data-labels="minimal"][data-atlas]:not([data-nav="wheel"]) .nav-label { left: calc(50% + 1.5px); letter-spacing: -.04em; } /* слева у подсветки полоска */
   :root[data-labels="minimal"]:not([data-nav="wheel"]) .nav-item[aria-current="page"] .nav-label { transform: translate(-50%, 0); opacity: 1; }
   :root[data-labels="minimal"]:not([data-nav="wheel"]) .nav-item[aria-current="page"] .nav-ic { translate: 0 -7px; }
   :root[data-labels="minimal"]:not([data-nav="wheel"]) .brand { justify-content: center; padding: 6px 0; margin: 0; }

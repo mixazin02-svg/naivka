@@ -50,7 +50,7 @@ function backend() {
 // Рисунок, который стоит на кнопке: пока выключено и когда включено.
 const ART = { pereval: ['.moon', '.sun'], blocks: ['.moon', '.sun'], gold: ['.gem', '.gem'], dark: ['.disc', '.disc'], atlas: ['.disc', '.disc'], custom: ['.disc', '.disc'] };
 const SCENE = { pereval: 'pereval', dark: 'flow', atlas: 'atlas', gold: 'gold', blocks: 'blocks', custom: 'custom' };
-const RIDER = { pereval: 'cabin-ride', dark: 'packet-run', atlas: 'walker-go', gold: 'flyer-pass', blocks: 'balloon-fly', custom: 'orbit-go' };
+const RIDER = { pereval: 'cabin-ride', dark: 'packet-run', atlas: 'walker-go', gold: 'city-lights', blocks: 'sun-blink', custom: 'halo-breathe' };
 
 // Где кнопка и где рисунок (середина и радиус), и что лежит сверху в середине кнопки.
 const places = (p, art) => p.evaluate(art => {
@@ -128,9 +128,9 @@ async function check(browser, theme) {
     const wide = await open({ width: 3440, height: 1000 }); await connect(wide); await settled(wide);
     const reach = () => wide.evaluate(() => {
       const kids = [...document.querySelectorAll('.scene .land, .scene .scene-ground')].map(e => e.getBoundingClientRect());
-      const lands = [...document.querySelectorAll('.scene .land')].map(e => e.getBoundingClientRect());
+      const lands = [...document.querySelectorAll('.scene .land, .scene .land > *')].map(e => e.getBoundingClientRect()).filter(r => r.width);
       return { left: Math.min(...lands.map(r => r.left)), right: Math.max(...lands.map(r => r.right)), ground: kids.some(r => r.left <= 0 && r.right >= innerWidth && r.bottom >= innerHeight),
-        gap: Math.max(...[...document.querySelectorAll('.scene .land:not(.wing, .bands)')].map(e => { const m = e.getBoundingClientRect(), l = e.parentNode.querySelector('.wing-l')?.getBoundingClientRect(); return l ? m.left - l.right : 0; })), wings: document.querySelectorAll('.scene .wing').length };
+        gap: Math.max(...[...document.querySelectorAll('.scene .land:has(> .wing)')].map(e => e.getBoundingClientRect().left - Math.max(...[...e.querySelectorAll('.wing-l')].map(l => l.getBoundingClientRect().right)))), wings: document.querySelectorAll('.scene .wing').length };
     });
     let far = await reach(); assert(far.left <= 0 && far.right >= 3440 && far.ground && far.gap < .1 && far.wings, `${theme}, 3440 px: картина не доходит до края: ${JSON.stringify(far)}`);
     await wide.setViewportSize({ width: 1280, height: 800 }); await wide.waitForFunction(() => !document.querySelector('.scene .wing')); far = await reach();
@@ -150,7 +150,8 @@ async function check(browser, theme) {
 
     // Движение: полные эффекты — по картине кто-то едет; «без эффектов» и просьба системы — ничего не движется.
     p = await open({ width: 1280, height: 800 }, { experience: { effects: 'full' } }); await connect(p);
-    assert((await running(p)).includes(RIDER[theme]), `${theme}: ${RIDER[theme]}`);
+    // На главной Naivka Flow по дорогам и так идёт поток, отдельных штрихов там нет — они живут в разделах (проверка ниже).
+    if (theme !== 'dark') assert((await running(p)).includes(RIDER[theme]), `${theme}: ${RIDER[theme]}`);
     // Раздел: картина не пропадает — стоит полосой сверху, солнце и название в ней, список начинается под горизонтом.
     for (const [width, height, name] of [[1280, 800, 'servers'], [1000, 560, 'settings'], [420, 720, 'servers'], [600, 480, 'settings'], [420, 720, 'bypass']]) {
       await p.setViewportSize({ width, height }); await p.evaluate(v => go(v), name); await p.waitForSelector('.scene.away', { state: 'attached' }); await p.waitForTimeout(150);

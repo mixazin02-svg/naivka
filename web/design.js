@@ -332,7 +332,7 @@ function renderMini() {
       finally {miniSelecting=false;renderMini();miniRefresh(false);}
     };
     const row = (id, title, sub, cc, ms) => h('button', { disabled:miniSelecting||p==='wait','data-server-id':id,class: 'mrow' + (S.selected === id ? ' sel' : ''), type: 'button', onclick: sel(id), 'aria-pressed': S.selected === id ? 'true' : 'false' },
-      h('span', { class: 'mflag' }, cc ? flag(cc) : id === 'auto' ? h('span', { class: 'mauto' }, 'A') : null),
+      h('span', { class: 'mflag' }, cc ? flag(cc) : id === 'auto' ? h('span', { class: 'mauto' }, 'A') : svgIcon('globe')),
       h('span', { class: 'mrow-main' }, h('b', null, title), sub ? h('small', null, sub) : null),
       ms !== undefined ? h('span', { class: 'mping' }, pingBars(ms)) : null);
     const list = [];

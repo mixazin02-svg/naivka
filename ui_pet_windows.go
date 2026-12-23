@@ -199,6 +199,9 @@ func (u *nativeUI) mainMonitor() uintptr {
 	return m
 }
 
+// pageDPI — сколько точек экрана в дюйме страницы: масштаб монитора вместе с «Размером интерфейса».
+func (u *nativeUI) pageDPI() float64 { return float64(dpiOf(u.main.hwnd)) * u.zoom() }
+
 // mainClient — клиентская область окна Naivka в пикселях экрана (там страница).
 func (u *nativeUI) mainClient() (r rect) {
 	var cr rect
@@ -401,8 +404,8 @@ func (u *nativeUI) petZones() {
 			pr.T = pr.B - int32(petHeightCSS*dpiOfMonitor(st.mon)/96)
 		}
 		mc := u.mainClient()
-		dm, dp := int32(dpiOf(u.main.hwnd)), int32(dpiOfMonitor(st.mon))
-		zm = fmt.Sprintf(`{"top":%d}`, (pr.T-mc.T)*96/dm)
+		dm, dp := u.pageDPI(), int32(dpiOfMonitor(st.mon))
+		zm = fmt.Sprintf(`{"top":%d}`, int32(float64(pr.T-mc.T)*96/dm))
 		var wr rect
 		procGetWindowRect.Call(u.pet.hwnd, uintptr(unsafe.Pointer(&wr)))
 		cx := func(v int32) int32 { return (v - wr.L) * 96 / dp }
@@ -435,7 +438,7 @@ func (u *nativeUI) onMainPet(raw string) {
 	mc := u.mainClient()
 	var wr rect
 	procGetWindowRect.Call(u.pet.hwnd, uintptr(unsafe.Pointer(&wr)))
-	dm, dp := float64(dpiOf(u.main.hwnd)), float64(dpiOfMonitor(st.mon))
+	dm, dp := u.pageDPI(), float64(dpiOfMonitor(st.mon))
 	k := dm / dp
 	px := (float64(mc.L) + x*dm/96 - float64(wr.L)) * 96 / dp
 	py := (float64(mc.T) + y*dm/96 - float64(wr.T)) * 96 / dp
@@ -479,7 +482,7 @@ func (u *nativeUI) onPetMessage(raw string) {
 		mc := u.mainClient()
 		var wr rect
 		procGetWindowRect.Call(u.pet.hwnd, uintptr(unsafe.Pointer(&wr)))
-		dm, dp := float64(dpiOf(u.main.hwnd)), float64(dpiOfMonitor(st.mon))
+		dm, dp := u.pageDPI(), float64(dpiOfMonitor(st.mon))
 		k := dp / dm
 		mx := (float64(wr.L) + m.X*dp/96 - float64(mc.L)) * 96 / dm
 		my := (float64(wr.T) + m.Y*dp/96 - float64(mc.T)) * 96 / dm

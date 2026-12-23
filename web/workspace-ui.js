@@ -3,7 +3,7 @@
 const WorkspaceUI=(()=>{
   const prefs=()=>{S.experience ||= {};return S.experience;};
   const compact=()=>![1,2].includes(S.layout?.version)&&prefs().home!=='full';
-  const roomy=matchMedia('(min-width: 821px) and (min-height: 540px)');
+  const roomy=matchMedia('(min-width: 600px) and (min-height: 440px)');
   roomy.addEventListener('change',()=>{if(typeof S!=='undefined'&&S&&document.querySelector('#lanesCard')){apply();renderLanes();}});
   // Панорама: обычное окно, подключено, схема — ветви. Схема живёт прямо в картине темы, а кнопка — её начало.
   function panorama(root){

@@ -182,7 +182,8 @@ type ExperienceSettings struct {
 	Landscape      string   `json:"landscape,omitempty"`
 	Weather        string   `json:"weather,omitempty"`
 	Economy        bool     `json:"economy,omitempty"`
-	Density        string   `json:"density"`
+	Density        string   `json:"density"`         // compact — обычный вид, roomy — просторный
+	Scale          int      `json:"scale,omitempty"` // «Размер интерфейса», проценты; 0 — 100
 	PinnedPrograms []string `json:"pinnedPrograms,omitempty"`
 	Home           string   `json:"home"`
 	Activity       string   `json:"activity"`
@@ -196,6 +197,19 @@ type ExperienceSettings struct {
 	Labels         string   `json:"labels"`
 }
 
+// clampScale — допустимый «Размер интерфейса»: от 80 до 120 %, 0 — обычный.
+func clampScale(percent int) int {
+	switch { // без min и max: сборка для Windows 7 идёт на Go 1.20
+	case percent == 0:
+		return 100
+	case percent < 80:
+		return 80
+	case percent > 120:
+		return 120
+	}
+	return percent
+}
+
 func (e *ExperienceSettings) normalize() {
 	switch e.Landscape {
 	case "lake", "plain":
@@ -207,8 +221,12 @@ func (e *ExperienceSettings) normalize() {
 	default:
 		e.Weather = ""
 	}
-	if e.Density != "compact" {
-		e.Density = "comfortable"
+	// «comfortable» писали все прошлые версии, даже если вид не выбирали, — теперь это обычный компактный.
+	if e.Density != "roomy" {
+		e.Density = "compact"
+	}
+	if e.Scale = clampScale(e.Scale); e.Scale == 100 {
+		e.Scale = 0
 	}
 	pins := []string{}
 	seen := map[string]bool{}

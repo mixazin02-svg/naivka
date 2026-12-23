@@ -52,9 +52,13 @@ const RouteDiagrams = (() => {
       const y=paired||tree&&rows.length===1?(area-heights[i])/2:top;
       r.group.style.left=x+'px';r.group.style.top=y+'px';
       const endX=tree?x-cardWidth/2:paired?x+(i===0?1:-1)*cardWidth/2:x,endY=tree||paired?y+heights[i]/2:y+(y<rootY?heights[i]:0);
-      const trunk=(rootX+endX)/2;
-      const curve=tree?'H'+trunk+' V'+endY+' H'+endX:'Q'+endX+' '+rootY+' '+endX+' '+endY;
-      const path='M'+rootX+' '+rootY+' '+curve;
+      // У каждой линии свой выход из кнопки: рядом стоящие расходятся веером, а не лежат одна на другой.
+      const side=tree?lanes:lanes.filter((_,n)=>n%2===i%2),n=tree?i:Math.floor(i/2);
+      const spread=side.length>1?(n/(side.length-1)-.5)*Math.min(100,34*(side.length-1)+16)*Math.PI/180:0;
+      const straight=tree?lanes.length===1:paired,dir=endX<rootX?-1:1,away=Math.max(30,Math.abs(endX-rootX)*.5);
+      const out=[rootX+dir*away*Math.cos(spread),rootY+away*Math.sin(spread)*(tree?.8:1)];
+      const into=tree?[endX-away,endY]:[endX,endY+(rootY-endY)*.7];
+      const path='M'+rootX+' '+rootY+(straight?'L'+endX+' '+endY:'C'+[...out,...into,endX,endY].map(v=>v.toFixed(1)).join(' '));
       for(const line of r.paths)line.setAttribute('d',path);
     });
   }

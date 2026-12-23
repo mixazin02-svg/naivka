@@ -34,10 +34,8 @@ div.at { border-radius: 50%; }
 .scene-land { left: 0; top: 0; width: 3800px; height: 6000px; transform-origin: 0 0; transform: translate(var(--lx, var(--cx)), var(--land)) scale(var(--k, 1)) translateX(-1900px); transition: transform 1.1s var(--glide); }
 .scene-land > * { position: absolute; left: 0; }
 .land path { transition: fill .9s, stroke .9s, opacity .9s; }
-/* Зеркальное продолжение на сверхшироком экране; точка нахлёста — чтобы на стыке не было щели. */
-.scene-land > .wing { transform-origin: 0 0; transform: translateX(1px) scaleX(-1); }
-.scene-land > .wing-r { transform: translateX(7599px) scaleX(-1); }
-.bands { overflow: visible; }
+/* Зеркальное продолжение на сверхшироком экране и в низкой полосе раздела — см. widen() в scene.js. */
+.land:has(> .wing), .bands { overflow: visible; }
 .wing :is(.peak, .pylon, .rope) { display: none; }
 .scene-ground { width: 11400px; margin-left: -3800px; height: 5500px; background: var(--ground); transition: background-color .6s; }
 .rider { top: 0; }
@@ -189,6 +187,7 @@ div.at { border-radius: 50%; }
 :root[data-scene][data-scene][data-scene] .drawer .view.diagnostics { max-width: none !important; }
 /* Название вынесено из прокрутки: оно стоит на картине, а список уходит под горизонт. */
 :root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) { position: absolute; z-index: 2; top: 0; left: max(var(--view-pad), calc(50% - 590px + var(--view-pad))); right: max(var(--view-pad), calc(50% - 590px + var(--view-pad))); height: var(--band); min-height: 0; margin: 0; padding: 0 52px 22px 0; box-sizing: border-box; border: 0; background: none; color: var(--on-sky); }
+:root[data-scene][data-scene][data-scene] .drawer .view > .settings-topbar:first-child { flex-direction: row; align-items: center; } /* в узком окне строка не превращается в столбик: иначе название уезжает вверх */
 :root[data-scene][data-scene][data-scene] .drawer .view.diagnostics > :is(.title-row, h1):first-child { left: var(--view-pad); right: var(--view-pad); }
 :root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child)::before, :root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child)::after { display: none !important; }
 :root[data-scene][data-scene][data-scene] .drawer .view > .title-row:first-child > h1, :root[data-scene][data-scene][data-scene] .drawer .view > h1:first-child, :root[data-scene][data-scene][data-scene] .settings-topbar h1 { font: var(--title); letter-spacing: var(--title-gap); color: var(--on-sky); margin: 0; text-shadow: none !important; }

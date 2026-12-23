@@ -2,11 +2,22 @@
 window.InterfacePolish=(()=>{
  const prefs=()=>{S.experience ||= {};return S.experience;};
  const pins=()=>prefs().pinnedPrograms||[];
- function configure(){if(S)document.documentElement.dataset.density=prefs().density==='compact'?'compact':'comfortable';}
+ const density=()=>prefs().density==='roomy'?'roomy':'compact';
+ // «Размер интерфейса»: окно Naivka масштабирует страницу само (WebView2). В браузере работают его Ctrl и + / −.
+ const scale=()=>Math.min(120,Math.max(80,Number(prefs().scale)||100)),native=()=>!!window.NAIVKA_HOST;
+ let sent=0;
+ function configure(){
+  if(!S)return;document.documentElement.dataset.density=density();
+  if(native()&&sent!==scale()){sent=scale();hostCmd('scale',{scale:sent});}
+ }
  function help(title,text){return h('button',{class:'btn small help-inline',type:'button','aria-label':'Подробнее: '+title,onclick:()=>{const d=openDialog(h('h2',null,title),h('p',null,text),h('div',{class:'row end'},h('button',{class:'btn',onclick:()=>d.close()},'Понятно')));}},'?');}
- // Плотность и закреплённые программы — отдельными плитками «Настроек».
+ // «Настройки» → «Внешний вид» → «Размер».
+ function sizes(){return[
+  native()?picks('Размер интерфейса',[80,90,100,110,120].map(n=>[String(n),n+' %','size'+n]),()=>String(scale()),v=>{prefs().scale=Number(v);configure();save();},{wide:true,info:'Увеличивает или уменьшает всё окно: текст, кнопки и картинки. Масштаб Windows не меняется.'})
+   :h('div',{class:'settings-action'},Sections.pic('grid'),h('b',{class:'grow'},'Размер интерфейса'),h('span',{class:'hint'},'Ctrl и + или −')),
+  picks('Плотность интерфейса',[['compact','Компактный','dense2'],['roomy','Просторный','dense1']],density,v=>{prefs().density=v;configure();save();dispatchEvent(new Event('resize'));},{info:'Просторный — крупнее кнопки, строки и заголовки. Компактный — больше помещается без прокрутки.'})];}
+ // Закреплённые программы — отдельной плиткой «Настроек».
  function settings(){return[
-  picks('Плотность интерфейса',[['comfortable','Просторный','dense1'],['compact','Компактный','dense2']],()=>prefs().density==='compact'?'compact':'comfortable',v=>{prefs().density=v;configure();save();},{info:'Меняет отступы и высоту строк. Размер текста и схема маршрутов сохраняются.'}),
   h('div',{class:'settings-action'},Sections.pic('grid'),h('b',{class:'grow'},'Закреплённые программы'),help('Эффекты и доступность','Переходы короткие и не мешают нажатию. Если в Windows включено уменьшенное движение или эффекты Naivka выключены, декоративные переходы отключаются.'),h('button',{class:'btn small',onclick:managePins},'Открыть'))];}
  let pinBusy=false;
  async function togglePin(exe){
@@ -57,5 +68,5 @@ window.InterfacePolish=(()=>{
   undoTimer=setTimeout(close,15000);box.addEventListener('focusin',()=>clearTimeout(undoTimer));box.addEventListener('focusout',()=>{undoTimer=setTimeout(close,15000);});renderPins();
  }
  document.addEventListener('toggle',e=>{if(!(e.target instanceof HTMLDetailsElement)||!e.target.open||document.hidden||window.NaivkaExperience?.motion.matches)return;for(const child of e.target.children)if(child.tagName!=='SUMMARY')child.animate?.([{opacity:0,transform:'translateY(-3px)'},{opacity:1,transform:'translateY(0)'}],{duration:140,easing:'ease-out'});},true);
- return {configure,settings,help,mount,status,pinButton,togglePin,renderPins,routeChanged};
+ return {configure,sizes,settings,help,mount,status,pinButton,togglePin,renderPins,routeChanged};
 })();

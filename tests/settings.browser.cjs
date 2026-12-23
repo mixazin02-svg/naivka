@@ -84,7 +84,8 @@ const server = http.createServer(async (req, res) => {
       assert.deepEqual(problems, [], label);
     }
     async function controlGeometry() {
-      const result = await p.evaluate(() => {
+      const measure = density => p.evaluate(density => {
+        document.documentElement.dataset.density = density;
         const box = h('div', { style: 'position:fixed;left:-10000px;top:0;display:flex;align-items:center;gap:12px' },
           h('button', { class: 'btn' }, 'Обычная'), h('button', { class: 'btn primary' }, 'Основная'),
           h('button', { class: 'btn', disabled: true }, 'Недоступна'),
@@ -93,9 +94,11 @@ const server = http.createServer(async (req, res) => {
           h('button', { class: 'icon-btn' }, '×'));
         document.body.append(box);
         const heights = [...box.children].map(e => e.getBoundingClientRect().height);
-        box.remove(); return heights;
-      });
-      assert.deepEqual(result, [40, 40, 40, 40, 40, 34, 34, 34], 'shared controls have consistent heights in each theme');
+        box.remove(); applyTheme(); return heights;
+      }, density);
+      assert.deepEqual(await measure('roomy'), [40, 40, 40, 40, 40, 34, 34, 34], 'shared controls have consistent heights in each theme');
+      assert.deepEqual(await measure('compact'), [34, 34, 34, 34, 34, 28, 28, 28], 'compact controls have consistent heights in each theme');
+      assert.equal(await p.evaluate(() => document.documentElement.dataset.density), 'compact', 'compact is the default look');
       const searchGap = await p.locator('.set-search').evaluate(e => {
         const input = e.querySelector('input'), style = getComputedStyle(input);
         return input.getBoundingClientRect().left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth) - e.querySelector('svg').getBoundingClientRect().right;
@@ -312,11 +315,11 @@ const server = http.createServer(async (req, res) => {
         drawerBody.replaceChildren(screen === 'servers' ? viewServers() : viewRules());
       }, screen);
       const heights = await p.locator('#drawerBody .btn:not(.small):not(.link)').evaluateAll(es => es.map(e => e.getBoundingClientRect().height));
-      assert(heights.length && heights.every(h => Math.abs(h - 40) < .25), screen + ': action buttons share the same height');
+      assert(heights.length && heights.every(h => Math.abs(h - 34) < .25), screen + ': action buttons share the same height');
     }
     await p.evaluate(async () => { editServer(null); const d = document.querySelector('dialog'); await Promise.all(d.getAnimations().map(a => a.finished)); });
     const formHeights = await p.locator('dialog .field :is(input,select)').evaluateAll(es => es.filter(e => e.getBoundingClientRect().height).map(e => e.getBoundingClientRect().height));
-    assert(formHeights.length && formHeights.every(h => Math.abs(h - 40) < .25), 'server dialog fields align');
+    assert(formHeights.length && formHeights.every(h => Math.abs(h - 34) < .25), 'server dialog fields align');
     await p.evaluate(() => document.querySelector('dialog').close());
     const scaled = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
     try {

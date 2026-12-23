@@ -125,6 +125,7 @@ type nativeUI struct {
 	winIcons   [2]uintptr // значки главного окна (большой и маленький)
 	build      uint32     // номер сборки Windows
 	miniH      int        // высота мини-окна в пикселях CSS (её сообщает страница)
+	scale      int        // «Размер интерфейса», проценты
 	miniPinned bool
 	miniHid    time.Time
 	mu         sync.Mutex
@@ -132,7 +133,7 @@ type nativeUI struct {
 
 func newUI(a *App) uiHost {
 	enableDPIAwareness()
-	u := &nativeUI{a: a, dark: true, logo: defaultLogoColors(a.settingsCopy()), miniH: 460}
+	u := &nativeUI{a: a, dark: true, logo: defaultLogoColors(a.settingsCopy()), miniH: 460, scale: clampScale(a.settingsCopy().Experience.Scale)}
 	if v := windows.RtlGetVersion(); v != nil {
 		u.build = v.BuildNumber
 	}
@@ -238,6 +239,9 @@ func (u *nativeUI) embed(w *webWindow, url string) bool {
 		_ = st.PutIsStatusBarEnabled(false)
 	}
 	u.setPageBackground(w)
+	if u.scale != 100 {
+		u.applyZoom(w)
+	}
 	wv.Resize()
 	host, _ := json.Marshal(map[string]bool{"frame": w.frame, "mica": w.mica, "mini": w.mini, "max": !w.mini && isZoomed(w.hwnd)})
 	wv.Init("window.NAIVKA_HOST=" + string(host) + ";")
@@ -466,6 +470,7 @@ func (u *nativeUI) onMessage(w *webWindow, raw string) {
 		Pinned bool   `json:"pinned"`
 		Edge   string `json:"edge"`
 		H      int    `json:"h"`
+		Scale  int    `json:"scale"`
 	}
 	if json.Unmarshal([]byte(raw), &m) != nil {
 		return
@@ -473,6 +478,8 @@ func (u *nativeUI) onMessage(w *webWindow, raw string) {
 	switch m.Cmd {
 	case "petout":
 		u.onMainPet(raw)
+	case "scale": // «Размер интерфейса» в настройках
+		u.setScale(m.Scale)
 	case "pinMini":
 		if w.mini {
 			u.miniPinned = m.Pinned
@@ -746,7 +753,8 @@ func (u *nativeUI) placeMini() {
 	mi.Size = uint32(unsafe.Sizeof(mi))
 	procGetMonitorInfoW.Call(hmon, uintptr(unsafe.Pointer(&mi)))
 	dpi := dpiOfMonitor(hmon)
-	width, height := int32(360*dpi/96), int32(u.miniH*dpi/96)
+	k := u.zoom() * float64(dpi) / 96
+	width, height := int32(360*k), int32(float64(u.miniH)*k)
 	gap := int32(12 * dpi / 96)
 	work := mi.Work
 	if work.R-work.L == 0 {

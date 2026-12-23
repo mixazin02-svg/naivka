@@ -123,7 +123,7 @@ jobs:
           node tests/app-smoke.cjs "$env:RUNNER_TEMP/smoke/Naivka.exe" --full
           exit $LASTEXITCODE
       - name: Lifecycle and update processes on Windows
-        run: go test -v -mod=vendor -count=1 -timeout=3m -run "^(TestVersion|TestUpdate|TestSupervisor|TestFinalUpdate|TestLifecycle|TestExeCandidates|TestRepair|TestHomeLayout|TestUnknownHomeLayout|TestServerScores|TestServerChoice|TestServerScoreTick|TestServerFailback|TestVPSOwnHost|TestServerList)" ./...
+        run: go test -v -mod=vendor -count=1 -timeout=3m -run "^(TestVersion|TestUpdate|TestSupervisor|TestFinalUpdate|TestLifecycle|TestExeCandidates|TestRepair|TestHomeLayout|TestUnknownHomeLayout|TestServerScores|TestServerChoice|TestServerScoreTick|TestServerFailback|TestVPSOwnHost|TestServerList|TestZoom)" ./...
 
   ui-regressions:
     runs-on: ubuntu-latest
@@ -167,6 +167,7 @@ jobs:
           node tests/invite.browser.cjs || ui_exit_status=1
           node tests/scene.browser.cjs || ui_exit_status=1
           node tests/sections.browser.cjs || ui_exit_status=1
+          node tests/fit.browser.cjs || ui_exit_status=1
           exit "$ui_exit_status"
 
       - name: Checkbox card previews
