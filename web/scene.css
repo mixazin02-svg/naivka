@@ -41,10 +41,8 @@ div.at { border-radius: 50%; }
 .wing :is(.peak, .pylon, .rope) { display: none; }
 .scene-ground { width: 11400px; margin-left: -3800px; height: 5500px; background: var(--ground); transition: background-color .6s; }
 .rider { top: 0; }
-/* Открыт раздел — «камера» смотрит в небо: по краям листа чистый цвет состояния. */
-.scene.away .scene-land { transform: translate(var(--cx), calc(var(--land) + 140vh)) scale(var(--k, 1)) translateX(-1900px); }
-.scene.away .at { opacity: 0; transition: opacity .3s; }
-.scene.away :is(.rider, .orbit, .hud) { animation-play-state: paused !important; }
+/* То, что расходится от самой кнопки (грани света, ленты, карта): середина этих слоёв — ровно на ней. */
+.scene-land.rays { transform: translate(var(--cx), calc(var(--cy) - 231px * var(--rk, 1))) scale(var(--rk, 1)) translateX(-1900px); }
 .scene.still, .scene.still * { transition: none !important; }
 
 /* ---------- окно поверх картины ---------- */
@@ -179,15 +177,36 @@ div.at { border-radius: 50%; }
 :root[data-scene][data-scene][data-scene][data-welcome] .onb-in h2 { font: var(--title); letter-spacing: var(--title-gap); }
 :root[data-scene][data-scene][data-scene][data-welcome] .onb-skip { color: var(--on-sky); }
 
-/* ---------- разделы: лист поверх пейзажа, края остаются видны ---------- */
-:root[data-scene][data-scene][data-scene] .drawer { width: calc(100% - 20px); height: calc(100% - 20px); margin: 10px; justify-self: end; border: 0; border-radius: var(--sheet-r); background: var(--sheet); clip-path: var(--sheet-shape); box-shadow: none; }
-:root[data-scene][data-scene][data-scene] .stage-wrap:has(> .drawer.open:not([hidden])) > .main { visibility: hidden; }
-:root[data-scene][data-scene][data-scene] .scrim { background: none; }
-:root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .settings-topbar) { border-bottom: 0; }
-:root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child)::before { display: none; }
-:root[data-scene][data-scene][data-scene] .drawer .view > .title-row:first-child > h1, :root[data-scene][data-scene][data-scene] .drawer .view > h1:first-child, :root[data-scene][data-scene][data-scene] .settings-topbar h1 { font: var(--head); letter-spacing: var(--title-gap); }
-:root[data-scene][data-scene][data-scene] .drawer :is(.settings-topbar, .view > .title-row:first-child, .view > h1:first-child) { background: none; border: 0; }
-:root[data-scene][data-scene][data-scene] .settings-topbar::before { display: none; }
+/* ---------- разделы: сверху остаётся полоса картины с солнцем и названием раздела, содержимое лежит на её земле ---------- */
+:root[data-scene][data-scene][data-scene] { --band: 132px; --view-pad: 32px; }
+:root[data-scene][data-scene][data-scene] .drawer { width: 100%; height: 100%; margin: 0; padding-top: var(--band); box-sizing: border-box; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-scene][data-scene][data-scene] .drawer:not(.open) { transform: translateY(34px); }
+:root[data-scene][data-scene][data-scene] .stage-wrap:has(> .drawer.open:not([hidden])) > .main { visibility: hidden; opacity: 0; transition: none; }
+/* Возврат: раздел гаснет сразу, главная проступает следом — два заголовка не стоят друг на друге. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-scene][data-scene][data-scene]:not([data-effects="off"]) .main { transition: opacity .32s .12s; }
+  :root[data-scene][data-scene][data-scene]:not([data-effects="off"]) .drawer:not(.open) { transition: transform .3s var(--ease-out), opacity .13s; }
+}
+:root[data-scene][data-scene][data-scene] .scrim { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-scene][data-scene][data-scene] .drawer .view { max-width: 1180px !important; padding: 16px var(--view-pad) 44px; }
+:root[data-scene][data-scene][data-scene] .drawer .view.diagnostics { max-width: none !important; }
+/* Название вынесено из прокрутки: оно стоит на картине, а список уходит под горизонт. */
+:root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) { position: absolute; z-index: 2; top: 0; left: max(var(--view-pad), calc(50% - 590px + var(--view-pad))); right: max(var(--view-pad), calc(50% - 590px + var(--view-pad))); height: var(--band); min-height: 0; margin: 0; padding: 0 52px 22px 0; box-sizing: border-box; border: 0; background: none; color: var(--on-sky); }
+:root[data-scene][data-scene][data-scene] .drawer .view.diagnostics > :is(.title-row, h1):first-child { left: var(--view-pad); right: var(--view-pad); }
+:root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child)::before, :root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child)::after { display: none !important; }
+:root[data-scene][data-scene][data-scene] .drawer .view > .title-row:first-child > h1, :root[data-scene][data-scene][data-scene] .drawer .view > h1:first-child, :root[data-scene][data-scene][data-scene] .settings-topbar h1 { font: var(--title); letter-spacing: var(--title-gap); color: var(--on-sky); margin: 0; text-shadow: none !important; }
+:root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) :is(.hint, .sub, p) { color: var(--on-sky-soft); }
+:root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) .btn:not(.primary, .link) { background-color: var(--chip); color: var(--chip-ink); }
+:root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) .btn:not(.primary, .link):hover { background-color: var(--surface); }
+:root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) :is(input, select) { background-color: var(--chip) !important; color: var(--chip-ink); }
+:root[data-scene][data-scene][data-scene] .drawer-close { top: calc(var(--band) / 2 - 11px); right: max(20px, calc(50% - 574px)); transform: translateY(-50%); border: 0; background: var(--chip); color: var(--chip-ink); border-radius: 50%; }
+:root[data-scene][data-scene][data-scene] .drawer-close:hover { transform: translateY(-50%) rotate(90deg); }
+:root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) .lean-info { color: var(--on-sky); border-color: currentColor; background: none; }
+:root[data-scene][data-scene][data-scene][data-bare] .drawer-body { background: var(--sheet); }
+:root[data-scene][data-scene][data-scene][data-bare] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) { text-shadow: 0 1px 12px rgba(0, 0, 0, .55); }
+
+/* Своя стрелка у списков: системная прижата к самому краю. */
+:root[data-scene][data-scene][data-scene] :is(.home-server, .drawer) select:not(.tag-select, [multiple], [size]) { -webkit-appearance: none; appearance: none; padding-right: 36px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%) !important; background-position: right 21px top calc(50% + 1px), right 16px top calc(50% + 1px) !important; background-size: 5px 5px !important; background-repeat: no-repeat !important; }
 
 /* Карточки — просто поверхности: глубину даёт цвет, а не рамка. */
 :root[data-scene][data-scene][data-scene] .drawer :is(.card, .panel, .set-card, .scard, .tile, .set-panel) { border-color: transparent; box-shadow: none; }
@@ -203,7 +222,6 @@ div.at { border-radius: 50%; }
 :root[data-scene][data-scene][data-scene] .drawer .os-tile { background: var(--surface); border-radius: var(--r-lg); padding: 16px 18px; }
 :root[data-scene][data-scene][data-scene] .drawer :is(.os-head, .os-load, .os-people) { background: var(--layer); }
 :root[data-scene][data-scene][data-scene] .drawer :is(.os-chip, .own-proto) { background: var(--fill); }
-:root[data-scene][data-scene][data-scene] .drawer-close { border-color: transparent; background: var(--surface); border-radius: 50%; }
 :root[data-scene][data-scene][data-scene] .notice { border-color: transparent; }
 
 /* Серверы: одна спокойная группа строк. Полоса качества и «30 из 30» повторяли пинг. */
@@ -225,9 +243,32 @@ div.at { border-radius: 50%; }
 
 /* ---------- маленькие окна: после всех общих правил ---------- */
 @media (max-height: 620px) {
-  /* Низкое окно: каждая строка на счету — лист занимает всё место, заголовок обычный. */
-  :root[data-scene][data-scene][data-scene] .drawer { width: 100%; height: 100%; margin: 0; border-radius: 0; }
-  :root[data-scene][data-scene][data-scene] .drawer .view > .title-row:first-child > h1, :root[data-scene][data-scene][data-scene] .drawer .view > h1:first-child, :root[data-scene][data-scene][data-scene] .settings-topbar h1 { font-size: 22px; }
+  /* Низкое окно: каждая строка на счету — полоса картины уже. */
+  :root[data-scene][data-scene][data-scene] { --band: 76px; }
+  :root[data-scene][data-scene][data-scene] .drawer .view > .title-row:first-child > h1, :root[data-scene][data-scene][data-scene] .drawer .view > h1:first-child, :root[data-scene][data-scene][data-scene] .settings-topbar h1 { font-size: 24px; }
+}
+@media (min-height: 621px) and (max-height: 740px) { :root[data-scene][data-scene][data-scene] { --band: 104px; } }
+@media (max-width: 1000px) { :root[data-scene][data-scene][data-scene] { --view-pad: 22px; } }
+@media (max-width: 620px) {
+  /* Узкое окно: название и крестик — первой строкой, кнопки — второй. */
+  :root[data-scene][data-scene][data-scene] { --view-pad: 16px; --band: 124px; }
+  :root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) { flex-flow: row wrap; align-items: center; align-content: center; gap: 8px 6px; padding: 0 0 18px; }
+  :root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) > :is(h1, div:first-child) { flex: 1 0 100%; padding-right: 48px; box-sizing: border-box; }
+  :root[data-scene][data-scene][data-scene] .drawer .view > .title-row:first-child > h1, :root[data-scene][data-scene][data-scene] .drawer .view > h1:first-child, :root[data-scene][data-scene][data-scene] .settings-topbar h1 { font-size: 24px; }
+  :root[data-scene][data-scene][data-scene] .drawer .view > .title-row:first-child .btn { min-height: 32px; height: 32px; padding: 0 9px; font-size: 12px; }
+  :root[data-scene][data-scene][data-scene] .drawer .view > .title-row:first-child .btn svg { display: none; }
+  :root[data-scene="blocks"][data-scene][data-scene] .drawer .view :is(.title-row, .settings-topbar) h1, :root[data-scene="blocks"][data-scene][data-scene] .drawer .view > h1:first-child { font-size: clamp(11px, 3.6vw, 18px); }
+  :root[data-scene][data-scene][data-scene] .settings-topbar .set-search { flex: 1 1 100%; }
+  :root[data-scene][data-scene][data-scene] .drawer-close { top: 34px; right: 14px; }
+}
+@media (max-width: 620px) and (max-height: 620px) {
+  :root[data-scene][data-scene][data-scene] { --band: 84px; }
+  :root[data-scene][data-scene][data-scene]:has(.drawer .settings-topbar) { --band: 60px; }
+  :root[data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) { gap: 4px 6px; padding-bottom: 8px; }
+  :root[data-scene][data-scene][data-scene] .drawer .view > .settings-topbar:first-child { flex-wrap: nowrap; padding: 0 48px 4px 0; gap: 14px; }
+  :root[data-scene][data-scene][data-scene] .drawer .view > .settings-topbar:first-child > div:first-child { flex: none; padding: 0; }
+  :root[data-scene][data-scene][data-scene] .drawer .view > .title-row:first-child > h1, :root[data-scene][data-scene][data-scene] .drawer .view > h1:first-child, :root[data-scene][data-scene][data-scene] .settings-topbar h1 { font-size: 20px; }
+  :root[data-scene][data-scene][data-scene] .drawer-close { top: 26px; }
 }
 @media (max-height: 760px) { :root[data-scene][data-scene][data-scene] .simple { padding-top: max(14px, 11vh); } }
 @media (max-width: 900px) {

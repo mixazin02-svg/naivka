@@ -20,6 +20,8 @@ const Branches = (() => {
   const leaves = new Map();    // host → { host, b, pref, side, t, pos, base, el, seen, pending, over }
   const LEAF_TTL = 45000;      // лист без трафика живёт 45 с
   const MAX_LEAVES = 12;
+  // На картине меткам есть где разойтись: по обе стороны от таблички маршрута.
+  const SPREAD = [.7, .3, .82, .24, .62, .76, .36]; let spread = 0;
   let untracked = {};
   const reduce = () => typeof REDUCE !== 'undefined' && REDUCE.matches;
   window.NaivkaExperience?.motion.addEventListener('change', () => {
@@ -30,18 +32,34 @@ const Branches = (() => {
   // ---------- геометрия ----------
   const narrow = () => W < 620;
   // Две кривые с общей точкой-узлом: вход и выход касаются кружка по одной касательной.
-  const cx0 = () => Math.max(W * .095, narrow() ? 40 : 52);
-  const netPoint = () => [narrow() ? W - 40 : W - 155, H * .5];
-  const rootPoint = () => [cx0(), H * .5];
+  // Панорама: схема лежит на картине темы и растёт прямо из кнопки подключения (sun), а не из узла «Компьютер».
+  const cx0 = () => sun ? sun.x : Math.max(W * .095, narrow() ? 40 : 52);
+  const netPoint = () => [narrow() ? W - 40 : W - (sun ? 118 : 155), sun ? sun.y : H * .5];
+  const rootPoint = () => [cx0(), sun ? sun.y : H * .5];
+  let sun = null;
+  function findSun() {
+    const b = box.closest('.panorama') && document.getElementById('homeConnect');
+    if (!b) { sun = null; return; }
+    // Кнопка может ещё ехать на место — берём место без её сдвига.
+    const r = b.getBoundingClientRect(), s = box.getBoundingClientRect(), m = new DOMMatrixReadOnly(getComputedStyle(b).transform);
+    sun = { x: r.left + r.width / 2 - m.e - s.left, y: r.top + r.height / 2 - m.f - s.top, r: b.offsetWidth / 2, node: W * .5 };
+    // Таблички маршрутов стоят посередине, а в маленьком окне — правее, чтобы не наехать на плашки под заголовком.
+    const bar = box.closest('.panorama').querySelector('.stage-controls')?.lastElementChild?.getBoundingClientRect();
+    if (bar?.width && sun.y - H * .27 - 27 < bar.bottom - s.top) sun.node = Math.max(sun.node, Math.min(bar.right - s.left + 110, W - 300));
+    // Места правее не хватило — верхние дороги прижимаются к солнцу, чтобы табличка прошла под плашками.
+    sun.lift = bar?.width && sun.node - 96 < bar.right - s.left ? Math.max(0, sun.y - (bar.bottom - s.top + 30)) : Infinity;
+  }
   function geom(key) {
     const telegram = !!(br.tg?.active && br.tg.target > 0);
-    const signature = W + '|' + H + '|' + telegram;
+    const three = !!br.zapret?.active, signature = [W, H, telegram, sun && [Math.round(sun.x), Math.round(sun.y), Math.round(sun.node), Math.round(Math.min(sun.lift, 9999)), three]].join('|');
     if (signature !== geometryKey) { geometryKey = signature; geometries.clear(); samples.clear(); }
     if (geometries.has(key)) return geometries.get(key);
     const c = rootPoint(), end = netPoint();
-    const y = { proxy: H * (telegram ? .32 : .24), direct: H * .54, zapret: H * .83, tg: H * .1 }[key];
+    const up = v => -Math.min(H * v, sun.lift * v / (telegram ? .38 : .27));
+    const y = sun ? sun.y + { proxy: up(telegram ? .17 : .27), direct: H * (three ? .03 : .2), zapret: H * .27, tg: up(.38) }[key]
+      : { proxy: H * (telegram ? .32 : .24), direct: H * .54, zapret: H * .83, tg: H * .1 }[key];
     // Одинаковые X узлов и управляющих точек сохраняют порядок маршрутов на всём пути.
-    const x = W * .5;
+    const x = sun ? sun.node : W * .5;
     const reach = Math.min(W * .16, (x - c[0]) * .55, (end[0] - x) * .5);
     const curve = [c, [c[0] + reach, c[1]], [x - reach, y], [x, y], [x + reach, y], [end[0] - reach, end[1]], end];
     curve.terminal = key === 'tg';
@@ -92,6 +110,7 @@ const Branches = (() => {
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     box.classList.toggle('small', narrow());
     box.classList.toggle('tight', H < 390);
+    findSun();
     // Кнопка подключения стоит на месте узла «Компьютер».
     box.style.setProperty('--pcx', cx0() + 'px'); box.style.setProperty('--pcy', H * 0.5 + 'px');
     placeNodes(); layout();
@@ -149,8 +168,8 @@ const Branches = (() => {
     if (popNodes) {
       popNodes = false;
       for (const el of out) {
-        const delay = (GROW_DELAY[el.dataset.key] ?? 0) + 380;
-        if (el.dataset.key !== 'comp' && el.dataset.key !== 'net') { el.classList.add('pop-in'); el.style.animationDelay = delay + 'ms'; }
+        const delay = (GROW_DELAY[el.dataset.key] ?? 0) + 380 + lag();
+        if (el.dataset.key !== 'comp' && (el.dataset.key !== 'net' || sun)) { el.classList.add('pop-in'); el.style.animationDelay = delay + 'ms'; }
       }
     }
     nodesSig = sig; // только после успешной сборки: при сбое на следующем обновлении соберём снова
@@ -187,7 +206,8 @@ const Branches = (() => {
     for (const d of nodesEl.querySelectorAll('.br-disc')) add(d);
     // Кнопка подключения: кольцо нарисовано внутри неё, меньше самого элемента, — меряем по кольцу
     // (его рамка без толщины линии, поэтому +2 — до середины обводки). В пиксельной теме кольца нет.
-    const pw = box.querySelector('.power');
+    if (sun) out.push({ x: sun.x, y: sun.y, r: sun.r * (document.documentElement.dataset.skin === 'gold' ? .84 : .97) });
+    const pw = !sun && box.querySelector('.power');
     if (pw) {
       const ring = pw.querySelector('.pw-track.pw-c');
       if (!ring || !add(ring, 2)) add(pw);
@@ -224,7 +244,7 @@ const Branches = (() => {
           let old = null; for (const x of leaves.values()) if (!old || x.seen < old.seen) old = x;
           if (old && now - old.seen > 4000) { old.el.remove(); leaves.delete(old.host); } else { untracked[b] = (untracked[b] || 0) + 1; continue; }
         }
-        lf = { host, label: t.label || host, icon: t.icon, kind: t.kind || 'site', exe: t.exe, b, pref: .6 + Math.random() * .2, side: Math.random() < .5 ? -1 : 1, seen: now, fresh: true };
+        lf = { host, label: t.label || host, icon: t.icon, kind: t.kind || 'site', exe: t.exe, b, pref: sun ? SPREAD[spread++ % SPREAD.length] : .6 + Math.random() * .2, side: Math.random() < .5 ? -1 : 1, seen: now, fresh: true };
         makeLeaf(lf); leaves.set(host, lf);
       }
       if (t.speed > 0 || t.speed === undefined) lf.seen = now;
@@ -247,6 +267,7 @@ const Branches = (() => {
     el.type = 'button'; el.className = 'br-leaf';
     el.innerHTML = '<span class="br-leaf-body">' + (lf.icon ? `<span class="svc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${lf.icon}"/></svg></span>` : LEAF) + '<span class="h"></span></span><span class="why"></span>';
     el.dataset.host = lf.host; el.dataset.kind = lf.kind; el.title = lf.label;
+    el.dataset.hidden = 'true'; // пока нет места на схеме — не показываем
     el.querySelector('.h').textContent = lf.label;
     lf.el = el; leavesEl.append(el); bindDrag(lf);
   }
@@ -270,15 +291,17 @@ const Branches = (() => {
   const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   function layout() {
     if (!box || !data) return;
-    measureHoles();
+    if (sun) { findSun(); placeNodes(); } else measureHoles(); // плашки под заголовком могли стать шире — таблички подвинутся
     const sr = box.getBoundingClientRect(), pad = 6, blocked = [];
     for (const el of nodesEl.children) { const r = el.getBoundingClientRect(); blocked.push({ x: r.left - sr.left - pad, y: r.top - sr.top - pad, w: r.width + pad * 2, h: r.height + pad * 2 }); }
-    const pw = box.querySelector('.power');
+    // На картине лежат и другие вещи: заголовок, выбор сервера, сама кнопка — метки их обходят.
+    if (sun) for (const el of box.closest('.panorama').querySelectorAll('.stage-status, .home-server, .home-connect, .stage-controls > *')) { const r = el.getBoundingClientRect(); if (r.width) blocked.push({ x: r.left - sr.left - pad, y: r.top - sr.top - pad, w: r.width + pad * 2, h: r.height + pad * 2 }); }
+    const pw = !sun && box.querySelector('.power');
     if (pw) { const r = pw.getBoundingClientRect(); blocked.push({ x: r.left - sr.left - pad, y: r.top - sr.top - pad, w: r.width + pad * 2, h: r.height + pad * 2 }); }
     const curves = {};
     for (const k in br) if (br[k].grow > .5) { const p = geom(k), pts = []; for (let i = 0; i <= 60; i++) pts.push(bez(p, i / 60)); curves[k] = pts; }
     const placed = [], over = { ...untracked };
-    const free = r => r.x >= 4 && r.y >= 4 && r.x + r.w <= W - 4 && r.y + r.h <= H - 4 &&
+    const free = r => r.x >= 4 && r.y >= 4 && r.x + r.w <= W - 4 && r.y + r.h <= H - (sun ? 34 : 4) &&
       !blocked.some(b => hit(r, b)) && !placed.some(b => hit(r, b));
     const crosses = (r, except) => {
       for (const k in curves) {
@@ -292,7 +315,7 @@ const Branches = (() => {
     const list = [...leaves.values()].sort((a, b) => (b.drop ? 1 : 0) - (a.drop ? 1 : 0) || a.host.localeCompare(b.host));
     for (const lf of list) {
       const w = lf.el.offsetWidth || 110, h = lf.el.offsetHeight || 24, p = geom(lf.b);
-      if (!br[lf.b] || br[lf.b].grow < .6) { lf.over = true; continue; }
+      if (!br[lf.b] || br[lf.b].grow < ready()) { lf.over = true; continue; }
       let best = null, bestScore = Infinity;
       const ts = []; for (let t = 0.14; t <= 0.88; t += 0.02) ts.push(+t.toFixed(2));
       ts.sort((a, b) => Math.abs(a - lf.pref) - Math.abs(b - lf.pref));
@@ -331,7 +354,7 @@ const Branches = (() => {
       if (lf.pos) lf.el.style.setProperty('--tip-shift', (Math.max(115, Math.min(W - 115, lf.pos[0])) - lf.pos[0]) + 'px');
       lf.el.classList.toggle('up', !!lf.pos && lf.pos[1] > H * 0.6);
       lf.el.dataset.side = lf.side > 0 ? 'down' : 'up';
-      lf.el.dataset.hidden = String(!!lf.over || !br[lf.b] || br[lf.b].grow < .6);
+      lf.el.dataset.hidden = String(!!lf.over || !br[lf.b] || br[lf.b].grow < ready());
       lf.el.dataset.dead = String(!!data.offline || data.phase === 'revive' || data.phase === 'blocked');
     }
     overflow = over;
@@ -465,7 +488,7 @@ const Branches = (() => {
   function shape(k, time) {
     const b = br[k], sampled = curveSamples(k), steps = 80, until = Math.max(2, Math.floor(steps * b.grow));
     const kb = Math.max(0, b.speed) / 1024;
-    const w0 = b.thin ? 1.5 : b.active ? 2 + Math.min(1.6, Math.log2(kb + 1) * .2) : 1.5, w1 = Math.max(1, w0 * .5);
+    const w0 = sun ? (b.thin || !b.active ? 2.4 : 3.6 + Math.min(2.6, Math.log2(kb + 1) * .28)) : b.thin ? 1.5 : b.active ? 2 + Math.min(1.6, Math.log2(kb + 1) * .2) : 1.5, w1 = Math.max(1, w0 * (sun ? .7 : .5));
     const { L, R, points } = sampled;
     for (let i = 0; i <= until; i++) {
       const { t, point: pt, normal: n, droop: wave } = points[i];
@@ -476,6 +499,36 @@ const Branches = (() => {
     }
     L.length = R.length = until + 1; sampled.w0 = w0;
     return sampled;
+  }
+  // Панорама: дорога поверх картины — как на картах: тёмная окантовка (--casing), внутри цвет маршрута. Читается на любом фоне.
+  const pixels = () => !!sun && document.documentElement.dataset.skin === 'blocks';
+  const CELL = 4;
+  // «Пиксели»: та же линия, но клетками. Клетки пересчитываются, только пока линия растёт или меняет место.
+  function cells(k) {
+    const b = br[k], s = curveSamples(k), until = Math.max(2, Math.floor(240 * b.grow)), droop = Math.round(b.droop * 14);
+    if (s.cells && s.until === until && s.sag === droop) return s;
+    const p = geom(k), seen = new Set(); s.cells = new Path2D(); s.rim = new Path2D(); s.until = until; s.sag = droop;
+    for (let i = 0; i <= until; i++) {
+      const t = i / 240, q = bez(p, t), x = Math.round(q[0] / CELL), y = Math.round((q[1] + droop * Math.sin(Math.PI * t * 2) ** 2) / CELL), id = x + ',' + y;
+      if (seen.has(id)) continue;
+      seen.add(id); s.cells.rect(x * CELL - CELL / 2, y * CELL - CELL / 2, CELL, CELL); s.rim.rect((x - 1.5) * CELL, (y - 1.5) * CELL, CELL * 3, CELL * 3);
+    }
+    return s;
+  }
+  function drawCasing(k, time) {
+    const b = br[k];
+    if (!b || b.grow < 0.01) return;
+    ctx.save();
+    ctx.fillStyle = ctx.strokeStyle = css('var(--casing)', time);
+    ctx.globalAlpha = focusRoute && focusRoute !== k || dragOver && dragOver !== k ? .35 : 1;
+    if (pixels()) ctx.fill(cells(k).rim);
+    else {
+      const { points } = curveSamples(k), { w0 } = shape(k, time), until = Math.max(2, Math.floor(80 * b.grow));
+      ctx.beginPath();
+      for (let i = 0; i <= until; i++) { const q = points[i]; ctx.lineTo(q.point[0], q.point[1] + b.droop * q.droop); }
+      ctx.lineWidth = w0 + 6; ctx.lineJoin = 'round'; ctx.stroke();
+    }
+    ctx.restore();
   }
   function drawBranch(k, time) {
     const b = br[k];
@@ -490,22 +543,23 @@ const Branches = (() => {
     if (!dead) { ctx.shadowColor = col; ctx.shadowBlur = 0; }
     // «Всё через сервер»: прямая ветка остаётся целой, но тонкой и бледной — по ней идёт только локальная сеть и ваши правила.
     ctx.globalAlpha = dead ? .55 : b.thin ? .35 : (dragOver && dragOver !== k ? .4 : focusRoute && focusRoute!==k ? .22 : 1);
-    ctx.fill(); ctx.restore();
-    if (!dead && w0 > 4) {
+    if (pixels()) ctx.fill(cells(k).cells); else ctx.fill();
+    ctx.restore();
+    if (!dead && w0 > 4 && !sun) {
       ctx.beginPath();
       for (let i = 0; i < L.length; i++) { const x = (L[i][0] + R[i][0]) / 2, y = (L[i][1] + R[i][1]) / 2 - 1; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
       ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1.1; ctx.stroke();
     }
     // Hidden labels have no screen position. Do not draw stems towards the
     // zero rectangle returned by getBoundingClientRect() in compact mode.
-    if (b.grow > .6 && leavesVisible) for (const lf of leaves.values()) if (lf.b === k && lf.base && !lf.over && lf.pos && !lf.el.classList.contains('drag') && lf.el.getClientRects().length) {
+    if (b.grow > ready() && leavesVisible) for (const lf of leaves.values()) if (lf.b === k && lf.base && !lf.over && lf.pos && !lf.el.classList.contains('drag') && lf.el.getClientRects().length) {
       // Короткая связь следует за меткой, включая CSS-переход при переносе.
       const rect = lf.el.getBoundingClientRect();
       const tip = [rect.left - frameRect.left + rect.width / 2, rect.top - frameRect.top + (lf.side > 0 ? 0 : rect.height)];
       const by = lf.base[1] + b.droop * Math.sin(Math.PI * lf.t * 2) ** 2 * 14;
       ctx.beginPath(); ctx.moveTo(lf.base[0], by);
       ctx.quadraticCurveTo((lf.base[0] + tip[0]) / 2, by, tip[0], tip[1]);
-      ctx.strokeStyle = col; ctx.globalAlpha = .5; ctx.lineWidth = 1.3; ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = sun ? css('var(--casing)', time) : col; ctx.globalAlpha = sun ? 1 : .5; ctx.lineWidth = sun ? 2 : 1.3; ctx.stroke(); ctx.globalAlpha = 1;
     }
     if (dead || reduce() || b.grow < .98) { parts[k] = []; return; }
     // Загрузка течёт к компьютеру (t уменьшается), отдача — к интернету.
@@ -520,10 +574,11 @@ const Branches = (() => {
       for (const q of stream.slice(0, want)) {
         q.t = (q.t + direction * pace * frameDt + 1) % 1;
         const pt = bez(p, q.t), tangent = tan(p, q.t);
+        if (pixels()) { ctx.save(); ctx.fillStyle = '#fff6e2'; ctx.globalAlpha = Math.sin(Math.PI * q.t); ctx.fillRect(Math.round(pt[0] / CELL) * CELL - CELL / 2, Math.round(pt[1] / CELL) * CELL - CELL / 2, CELL, CELL); ctx.restore(); continue; }
         ctx.save(); ctx.translate(pt[0], pt[1]);
         ctx.rotate(Math.atan2(tangent[1], tangent[0]) + (direction < 0 ? Math.PI : 0));
-        ctx.fillStyle = col; ctx.globalAlpha = Math.sin(Math.PI * q.t) * .9;
-        ctx.beginPath(); ctx.ellipse(0, 0, 4, 1.7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = sun ? '#fff' : col; ctx.globalAlpha = Math.sin(Math.PI * q.t) * .9;
+        ctx.beginPath(); ctx.ellipse(0, 0, sun ? 5 : 4, 1.7, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.globalAlpha *= .7; ctx.beginPath(); ctx.arc(2, 0, 1, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       }
     }
@@ -536,7 +591,7 @@ const Branches = (() => {
     if (!b || b.grow < .98 || data.offline || !b.active || b.wilt || b.thin || data.phase !== 'on' || reduce() || !scale) return;
     if (document.documentElement.dataset.skin === 'blocks') return;
     if (focusRoute && focusRoute !== k) return;
-    const col = css(b.color, time), { points } = curveSamples(k), s = time / 1000;
+    const col = css(sun ? 'var(--casing)' : b.color, time), { points } = curveSamples(k), s = time / 1000;
     const kb = Math.max(0, b.speed) / 1024, gauge = 5 + Math.min(2.5, Math.log2(kb + 1) * .25);
     const centre = (i) => { const q = points[i]; return [q.point[0], q.point[1] + b.droop * q.droop]; };
     // Живая плазма без свечения: несколько жгутов переплетаются вокруг линии,
@@ -620,9 +675,11 @@ const Branches = (() => {
     }
   }
 
+  const ready = () => sun ? .93 : .6; // с какого роста ветки на ней видны метки: на картине — когда дорога уже дошла
   let growKey = '';
   // Подключение — одно движение: ветки вырастают из кнопки по очереди, узлы раскрываются следом.
   const GROW_DELAY = { proxy: 250, tg: 450, zapret: 650, direct: 0 };
+  const lag = () => sun ? 620 : 0; // на картине сначала доезжает солнце, потом из него растут дороги
   let onAt = 0, lastPhase = '', lastFrame = 0, frameDt = 1 / 60;
   function frame(time) {
     raf = 0;
@@ -635,7 +692,7 @@ const Branches = (() => {
     const since = performance.now() - onAt;
     for (const k in br) {
       const b = br[k];
-      const target = b.target > 0 && since < (GROW_DELAY[k] || 0) && !reduce() ? 0 : b.target;
+      const target = b.target > 0 && since < (GROW_DELAY[k] || 0) + lag() && !reduce() ? 0 : b.target;
       b.grow += (target - b.grow) * (reduce() ? 1 : 1 - Math.exp(-frameDt * 7));
       if (Math.abs(target - b.grow) < .002) b.grow = target;
       const ease = reduce() ? 1 : 1 - Math.exp(-frameDt * 6);
@@ -643,10 +700,11 @@ const Branches = (() => {
       b.down += (b.wantDown - b.down) * ease; b.up += (b.wantUp - b.up) * ease;
       b.droop += ((data.offline || data.phase === 'revive' || data.phase === 'blocked' ? 1 : 0) - b.droop) * ease;
     }
-    const key = Object.keys(br).map(k => k + (br[k].grow > .6 ? 1 : 0)).join('');
+    const key = Object.keys(br).map(k => k + (br[k].grow > ready() ? 1 : 0)).join('');
     if (key !== growKey) { growKey = key; layout(); }
     if (dragging) drawBands(time);
     for (const k of ['tg', 'zapret', 'proxy', 'direct']) drawPlasma(k, time);
+    if (sun) for (const k of ['tg', 'zapret', 'proxy', 'direct']) drawCasing(k, time);
     for (const k of ['tg', 'zapret', 'proxy', 'direct']) drawBranch(k, time);
     drawPulses(time);
     cutHoles();
@@ -663,7 +721,7 @@ const Branches = (() => {
     // Размер схемы сверяем каждую секунду, а не только по ResizeObserver: после сворачивания в трей
     // и разворачивания WebView не всегда сообщает о новом размере — ветки и узлы съезжали.
     const r = box.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0 && (Math.abs(r.width - W) > 1 || Math.abs(r.height - H) > 1)) resize();
+    if (r.width > 0 && r.height > 0 && (Math.abs(r.width - W) > 1 || Math.abs(r.height - H) > 1 || !!sun !== !!box.closest('.panorama'))) resize();
     const keys = new Set(d.lanes.map(l => l.key));
     for (const l of d.lanes) {
       const b = br[l.key] || (br[l.key] = { grow: 0, speed: 0, down: 0, up: 0, droop: 0 });

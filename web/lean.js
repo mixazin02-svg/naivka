@@ -14,6 +14,7 @@
     const state = document.body.dataset.state;
     const on = !['off', 'wait', 'err'].includes(state) || !inner.classList.contains('home-compact');
     inner.classList.toggle('home-launch', !on);
+    if (typeof WorkspaceUI !== 'undefined') WorkspaceUI.panorama(inner);
     const b = document.getElementById('homeConnect');
     if (b && !on) dial(b.parentElement);
     if (b) {

@@ -33,6 +33,7 @@
 .scene[data-art="pereval"][data-mood="err"] .moon { background: #f3cdbb; }
 .cabin { margin-left: -20px; fill: #d14a30; transform: translate(1648px, 244px); }
 .cabin .grip { fill: #2a171d; } .cabin .glass { fill: #fff1da; }
+:root[data-scene="pereval"][data-scene][data-scene] body[data-state="on"] .drawer :is(.title-row, .settings-topbar):first-child .btn.primary { background: #fff0d2; color: #2b1c1d; } /* на дневном небе оранжевая кнопка терялась */
 /* Общее для картин с днём и ночью. */
 .sky-night { opacity: 1; }
 .scene[data-mood="wait"] .sky-dawn, .scene[data-mood="on"] .sky-day, .scene[data-mood="err"] .sky-err { opacity: 1; }
@@ -74,6 +75,7 @@
 /* По краям картина темнее: свет держится у кнопки, а подписи читаются. */
 .scene[data-art="gold"]::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .8s; background: linear-gradient(90deg, rgba(11, 11, 11, .92) 12%, rgba(11, 11, 11, .55) 34%, transparent 46% 62%, rgba(11, 11, 11, .6) 82%, rgba(11, 11, 11, .85)); }
 .scene[data-art="gold"][data-mood="on"]:not(.away):not(.simple-on)::after { opacity: 1; }
+.scene[data-art="gold"].away::after { opacity: 1; background: linear-gradient(90deg, rgba(11, 11, 11, .86), rgba(11, 11, 11, .5) 36%, transparent 58%); } /* название раздела не теряется на светлых гранях */
 :root[data-scene="gold"][data-scene][data-scene] .home-pulse .btn { text-transform: none; }
 /* Прицел вокруг кнопки заменяет кольцо. */
 :root[data-scene="gold"][data-scene][data-scene] :is(.btn.primary.home-connect.home-connect, .simple-power .power.power)::after { display: none !important; }
@@ -149,6 +151,8 @@ body:has(:is(.home-connect, .simple-power .power):hover) .hud { --hud: #ffdf9f; 
 :root[data-scene="blocks"][data-scene][data-scene] .home-pulse > .btn { border-color: transparent; color: var(--ink); box-shadow: none; clip-path: none; }
 :root[data-scene="blocks"][data-scene][data-scene] .home-pulse > .btn:hover { background: #3a352d; }
 :root[data-scene="blocks"][data-scene][data-scene] :is(.sysline, .home-server select, .home-server-link) { border-radius: 0 !important; clip-path: var(--px-r); }
+:root[data-scene="blocks"][data-scene][data-scene] .sysline :is(.sl-val, .sl-ico) { color: #2a6a5c; }
+:root[data-scene="blocks"][data-scene][data-scene] .proc-chip { --ink: #302a22; --muted: #665a47; color: #302a22; }
 :root[data-scene="blocks"][data-scene][data-scene] .home-server select { border: 0; box-shadow: none; }
 :root[data-scene="blocks"][data-scene][data-scene] .server-list .live-tag { border-radius: 0; background: #a64934; color: #fff3dc; }
 /* Кольцо из точек вместо ровной окружности. */
@@ -166,7 +170,7 @@ body:has(:is(.home-connect, .simple-power .power):hover) .hud { --hud: #ffdf9f; 
 [data-art="blocks"] .sky-err { background: linear-gradient(#33202a 0px 56px, #432731 56px 112px, #543038 112px 168px, #673a40 168px 224px, #7b4648 224px 280px, #8f5350 280px); }
 [data-art="blocks"] .scene-stars { fill: #f3e6cd; } [data-art="blocks"] .scene-stars rect { rx: 0; }
 .world .far { fill: var(--far); } .world .lit { fill: var(--lit); } .world .snow { fill: var(--snow); } .world .mid { fill: var(--mid); } .world .mlit { fill: var(--mlit); } .world .near { fill: var(--ground); } .world .grass { fill: var(--grass); } .world .tree { fill: var(--tree); } .world .tree-lit { fill: var(--tree-lit); }
-[data-art="blocks"] :is(.land path, .at) { transition-timing-function: steps(5); }
+[data-art="blocks"] .land path { transition-timing-function: steps(5); }
 .clouds { width: 3800px; height: 400px; } .cloud { position: absolute; width: 168px; height: 48px; fill: var(--cloud); transition: fill .6s steps(4); }
 [data-art="blocks"] .sun { --dip: 3; fill: #f7b267; } [data-art="blocks"] .sun .core { fill: #ffe0a3; } .scene[data-art="blocks"][data-mood="wait"] .sun { --dip: 1.05; }
 [data-art="blocks"] .moon { fill: #e8d9bc; } [data-art="blocks"] .moon .crater { fill: #cbb994; } .scene[data-art="blocks"][data-mood="err"] .moon { fill: #f1a99b; } .scene[data-art="blocks"][data-mood="err"] .crater { fill: #d98577; }
