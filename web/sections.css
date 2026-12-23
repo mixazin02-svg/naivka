@@ -348,3 +348,4 @@ button.own-unit { cursor: pointer; transition: filter .15s; } button.own-unit:ho
 .strat-row select { min-width: 0; max-width: 100%; }
 @media (max-width: 380px) { .road { grid-template-columns: 30px minmax(2px, 1fr) 40px minmax(8px, 1fr) auto; padding: 10px 6px; } .rd-pc { width: 30px; height: 30px; } .rd-pc .ico { width: 16px; height: 16px; } .rd-gate { width: 40px; height: 40px; } .rd-fork { margin-left: -28px; } .rd-marks { min-width: 0; } .rd-mark > i { width: 26px; height: 26px; } .rd-mark b { white-space: normal; } .rd-over { left: 22px; right: 96px; }
   .rd-mark { gap: 6px; padding-right: 6px; font-size: 12px; } .rd-mark > span { max-width: 62px; } .rd-mark b { font-size: 12px; overflow-wrap: anywhere; } .rd-mark small { display: none; } .strat-row select { flex: 1 1 100%; } .strat-row .btn { max-width: 100%; height: auto; white-space: normal; } }
+.bypass-view .addon-head .switch { font-size: 0; gap: 0; } /* состояние крупно написано под дорогой */
