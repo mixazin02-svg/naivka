@@ -137,6 +137,12 @@ func TestUpdateRunnerProcesses(t *testing.T) {
 					}
 				}
 			}()
+			if strings.HasPrefix(tc.mode, "late-") {
+				// The late choice must reach the disk inside the stability window. Creating,
+				// syncing and renaming the file can take 200 ms on a busy Windows disk, so
+				// these cases use the same one-second window as the real supervisor.
+				runner.timeout, runner.stable = 10*time.Second, time.Second
+			}
 			got := runner.run(cfg, updateIntent{Commit: true, Resume: tc.resume})
 			if got != tc.want {
 				t.Fatalf("got %s want %s", got, tc.want)
