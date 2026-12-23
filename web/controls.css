@@ -97,6 +97,7 @@
 .btn.small { --py: 5px; --px: 12px; min-height: var(--control-small); font-size: 13px; }
 /* Включённая кнопка и кнопка, открывшая меню, остаются нажатыми. */
 .btn:is([aria-pressed="true"], [aria-expanded="true"]):not(.link) { box-shadow: var(--sunk); --face-hi: var(--face); }
+.btn[aria-pressed="true"]:not(.link) { --face: var(--pick, var(--ink)); --text: var(--pick-ink, var(--bg)); --lip: rgba(0, 0, 0, .2); }
 /* Тихая кнопка: только надпись, под курсором появляется мягкая плашка. */
 .btn.link { --text: var(--tunnel); --px: 10px; --dip: 0px; min-height: var(--control-small); padding: 7px var(--px); background: none; box-shadow: none; clip-path: none; }
 .btn.link.danger { --text: var(--danger); }

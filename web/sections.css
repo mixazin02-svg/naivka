@@ -103,7 +103,7 @@
 :root[data-scene][data-scene][data-scene] .servers-view .server-filters:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; } :root[data-scene][data-scene][data-scene] .servers-view .server-tools { display: contents; }
 .servers-view .server-filters .field { margin: 0; } .servers-view .server-filters .field > span { display: none; } :root[data-scene][data-scene][data-scene] .servers-view .server-filters .field { flex: 0 1 200px; }
 .servers-view .server-filters > .server-list-status { flex: 1 0 100%; margin: 0; } .servers-view .server-list-status.quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.servers-view .server-filters > #serverOrderHint { flex: 1 0 100%; margin: 0; } .servers-view .server-tools > .btn[aria-pressed="true"] { background-color: var(--pick) !important; color: var(--pick-ink); }
+.servers-view .server-filters > #serverOrderHint { flex: 1 0 100%; margin: 0; }
 
 :root[data-scene][data-scene][data-scene] .drawer .server-list.scards { display: block; border-radius: var(--r-lg); overflow: hidden; background: var(--card); }
 :root[data-scene="blocks"][data-scene][data-scene] .drawer .server-list.scards { clip-path: var(--px-r); }
@@ -138,7 +138,7 @@
 .sh-ping { grid-column: 2; padding-top: 20px; text-align: right; } .sh-ping b { font: 700 clamp(36px, 4.6vw, 56px)/1 var(--num, var(--display)); font-variant-numeric: tabular-nums; letter-spacing: -.035em; } .sh-ping b > small { margin-left: 6px; font-size: .36em; font-weight: 600; letter-spacing: 0; color: var(--muted); }
 .sh-ping b.word { font-size: 22px; letter-spacing: 0; color: var(--danger); } .sh-ping > span { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); }
 .server-list .sh-acts { position: absolute; left: 22px; bottom: 18px; display: flex; gap: 8px; }
-:root[data-scene][data-scene][data-scene] .sh-acts .btn:not(.primary) { background-color: var(--surface); } :root[data-scene][data-scene][data-scene] .sh-acts .btn:not(.primary):hover { background-color: var(--field-in); }
+:root[data-scene][data-scene][data-scene] .sh-acts .btn:not(.primary, [aria-pressed="true"]) { background-color: var(--surface); } :root[data-scene][data-scene][data-scene] .sh-acts .btn:not(.primary, [aria-pressed="true"]):hover { background-color: var(--field-in); }
 .server-list .scard.auto .scard-sub { grid-column: 1; font-size: 12.5px; } :root[data-labels="minimal"] .server-list .scard.auto > .scard-sub, .server-list .scard.auto:not(.sel) > .scard-sub { display: none; }
 .server-list > .empty { padding: 26px; margin: 0; }
 @media (prefers-reduced-motion: no-preference) {
