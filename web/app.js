@@ -989,8 +989,12 @@ async function ask(msg) {
   });
 }
 
+// Рисунок к переключателю — в «Настройках», где он стоит рядом с названием.
+const CHECK_PIC = { killSwitch: 'lock', watchdog: 'eye', failover: 'swap', smartSelect: 'gauge', sleepReconnect: 'moon', autoApply: 'sync', confirm: 'trash', notify: 'bell',
+  autoStart: 'power', autoConnect: 'plug', exitWithWindow: 'winx', showIp: 'pin', proxyPac: 'route', ipv4Only: 'globe', ruleSetViaProxy: 'download', ownServer: 'server',
+  trayMini: 'mini', nativeFrame: 'app', updateCheck: 'sync', mascot: 'cat', petTaskbar: 'perch', achievements: 'trophy', oled: 'half' };
 function check(key, title, desc, after) {
-  return h('label', { class: 'check' },
+  return h('label', { class: 'check', 'data-pic': CHECK_PIC[key] || null },
     h('input', { type: 'checkbox', checked: S[key], onchange: e => { S[key] = e.target.checked; save(); if (after) after(); } }),
     h('span', null, h('b', null, title), desc && longText(desc)));
 }
@@ -1051,9 +1055,9 @@ function dnsDirectField() {
 }
 
 function choices(name, options, get, set) {
-  return h('div', { class: 'choices', role: 'radiogroup' }, options.map(([v, title, desc]) =>
+  return h('div', { class: 'choices', role: 'radiogroup' }, options.map(([v, title, desc, pic]) =>
     h('label', { class: 'choice' },
-      h('input', { type: 'radio', name, value: v, checked: get() === v, onchange: () => set(v) }),
+      h('input', { type: 'radio', name, value: v, checked: get() === v, onchange: () => set(v) }), pic || null,
       h('span', null, h('b', null, title), h('small', null, desc)))));
 }
 
@@ -1291,6 +1295,34 @@ const ICONS = {
   warn: 'M12 4l9 16H3l9-16zM12 10v4M12 17v.01',
   doc: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5',
   gauge: 'M4 16a8 8 0 1 1 16 0M12 16l4-5M12 16h.01',
+  bolt: 'M13 3L5 14h6l-1 7 8-11h-6z',
+  ban: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM5.7 5.7l12.6 12.6',
+  palette: 'M12 3a9 9 0 1 0 0 18c1.7 0 2.4-1.2 1.8-2.6-.6-1.5.4-2.9 2-2.9H18a3 3 0 0 0 3-3.2C20.6 7 16.8 3 12 3zM7.5 12h.01M9.5 8h.01M14 7.5h.01M17 10.5h.01',
+  power: 'M12 3v8M7 6.5a8 8 0 1 0 10 0',
+  tv: 'M4 7h16v11H4zM8 21h8M9 3l3 4 3-4',
+  chip: 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
+  box: 'M4 8h16v11H4zM3 4h18v4H3zM10 12h4',
+  code: 'M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14',
+  app: 'M4 5h16v14H4zM4 9h16M7 7h.01',
+  info: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v5M12 8h.01',
+  eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9.3a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 1 0 0-5.4z',
+  swap: 'M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4',
+  moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
+  sync: 'M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4l1.7-2M20 20v-5h-5',
+  trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5',
+  bell: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4',
+  plug: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4',
+  winx: 'M4 5h16v14H4zM9.5 9.5l5 5M14.5 9.5l-5 5',
+  mini: 'M4 5h16v14H4zM12 12h6v5h-6z',
+  pin: 'M12 21s-7-6.2-7-11.5a7 7 0 1 1 14 0C19 14.8 12 21 12 21zM12 7a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z',
+  cat: 'M5 19V8l1-4 4 3h4l4-3 1 4v11zM9.5 12h.01M14.5 12h.01M11 15h2',
+  hop: 'M3 20h18M5 15c1-7 9-9 12-2M17 8v5h-5',
+  perch: 'M3 17h18v4H3zM8 17v-6l1-3 2 2h2l2-2 1 3v6',
+  trophy: 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 14v4M8 20h8',
+  half: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 3v18M15 5v14M18 7.500v9',
+  image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.500 8.500h.01',
+  grid: 'M4 4h7v9H4zM13 4h7v5h-7zM4 15h7v5H4zM13 11h7v9h-7z',
+  book: 'M12 6c-2-1.500-5-2-8-2v14c3 0 6 .5 8 2 2-1.500 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14',
 };
 // Значок для кнопок и подписей (линией, цветом текста).
 const svgIcon = name => s('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, s('path', { d: ICONS[name] }));
@@ -1326,7 +1358,7 @@ function laneList() {
     node: { icon: 'tg', title: 'Telegram', sub: AD.telegram.conns ? count(AD.telegram.conns, 'соединение', 'соединения', 'соединений') : 'ждёт Telegram' },
   });
   if (zapretOn()) lanes.push({
-    key: 'zapret', name: 'zapret', color: 'var(--warn)', speed: on ? sp.zd + sp.zu : 0, active: true, unmeasured: !on,
+    key: 'zapret', name: 'zapret', color: 'var(--zapret)', speed: on ? sp.zd + sp.zu : 0, active: true, unmeasured: !on,
     // AD (сведения о zapret) приходит позже состояния: при запуске zapret уже работает, а AD ещё нет.
     node: { icon: 'shield', title: 'zapret', sub: AD && AD.zapret && AD.zapret.degraded ? 'не справляется' : (AD && AD.zapret && AD.zapret.strategy) || S.zapret.strategy || '' },
   });
@@ -1557,6 +1589,13 @@ const PROC_NAME = { 'chrome.exe': 'Chrome', 'msedge.exe': 'Edge', 'firefox.exe':
   'epicgameslauncher.exe': 'Epic Games', 'svchost.exe': 'служба Windows', 'msedgewebview2.exe': 'встроенный браузер' };
 const procName = p => { const k = (p || '').toLowerCase(); return PROC_NAME[k] || (k ? k.replace(/\.exe$/, '') : ''); };
 
+// Значок программы и сайта; неизвестный сайт — значок программы, которая его открыла, или глобус.
+const procIcon = p => { const name = procName(p); return SVC_ICONS[PROC_ICON[name] || PROC_ICON[name.toLowerCase()] || 'app']; };
+function siteIcon(host, proc) {
+  const sv = host && serviceOf(host.toLowerCase());
+  return sv && SVC_ICON[sv.name] ? SVC_ICONS[SVC_ICON[sv.name]] : proc && PROC_ICON[procName(proc)] ? procIcon(proc) : SVC_ICONS.globe;
+}
+
 // Решения автоопределения (раз в 30 с) и сводка листьев за последний опрос: ключ → { label, domains, procs }.
 let smartMap = {}, smartAt = 0;
 let branchLeaves = {};
@@ -1688,7 +1727,7 @@ function renderBranches(lanes) {
 }
 
 // ---------- выбор пути: меню по щелчку и программы целиком ----------
-const ROUTE_OPTS = [['proxy', 'Через сервер', 'var(--tunnel)'], ['direct', 'Напрямую', 'var(--direct)'], ['zapret', 'Через zapret', 'var(--warn)'], ['auto', 'Как решит Naivka', 'var(--faint)']];
+const ROUTE_OPTS = [['proxy', 'Через сервер', 'var(--tunnel)'], ['direct', 'Напрямую', 'var(--direct)'], ['zapret', 'Через zapret', 'var(--zapret)'], ['auto', 'Как решит Naivka', 'var(--faint)']];
 const ROUTE_SAY = { proxy: 'через сервер', direct: 'напрямую', zapret: 'через zapret',telegram:'через Telegram-прокси' };
 let routePop = null,routeAnchor=null;
 function closeRoutePop() {if(routePop){routePop.remove();routePop=null;const anchor=routeAnchor;routeAnchor=null;if(anchor?.isConnected&&!anchor.closest('[inert]'))anchor.focus({preventScroll:true});}}
@@ -1849,7 +1888,7 @@ function ghostDrag(el, makeGhost, tap, drop) {
 }
 
 // ---------- колонка «Сейчас» (широкая главная) ----------
-const ROUTE_COLOR = { proxy: 'var(--tunnel)', direct: 'var(--direct)', zapret: 'var(--warn)', block: 'var(--danger)', telegram:'var(--tg)' };
+const ROUTE_COLOR = { proxy: 'var(--tunnel)', direct: 'var(--direct)', zapret: 'var(--zapret)', block: 'var(--danger)', telegram:'var(--tg)' };
 function siteRule(g) {
   const sv = SERVICES.find(x => x.name === g.key);
   const doms = sv ? sv.domains : g.domains;
@@ -2107,47 +2146,52 @@ function signalBar(bps) {
   return h('span', { class: 'sig', title: `сила сигнала ${lvl} из 15`, 'aria-hidden': 'true' }, ...Array.from({ length: 15 }, (_, i) => h('i', { class: i < lvl ? 'on' : '' })));
 }
 
+const sumDown = p => p.pd + p.dd + p.zd + p.td, sumUp = p => p.pu + p.du + p.zu + p.tu;
+// Дороги графика снизу вверх: напрямую, zapret, Telegram, через сервер.
+const CHART_ROADS = [['dd', 'var(--chart-direct)', 'Напрямую'], ['zd', 'var(--zapret)', 'zapret'], ['td', 'var(--tg)', 'Telegram'], ['pd', 'var(--chart-tunnel)', 'Через сервер']];
+let chartHover = null; // доля ширины графика под курсором
+function chartView() {
+  return h('div', { class: 'hills-box', id: 'chartBox', onpointermove: e => {
+    const r = e.currentTarget.getBoundingClientRect(); chartHover = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); renderChartTip();
+  }, onpointerleave: () => { chartHover = null; renderChartTip(); } },
+    h('div', { class: 'hills-view', id: 'chartView' }), h('span', { class: 'hills-max num', id: 'chartMax' }),
+    h('i', { class: 'hills-cross', id: 'chartCross', hidden: true }), h('div', { class: 'chart-tip', id: 'chartTip', hidden: true }));
+}
+const chartRows = () => ((STATS && STATS.samples) || []).slice(-120).map(p => ({ ...ZERO, ...p }));
+const chartSpan = rows => Math.max(40, rows.length); // сколько секунд помещается в картинку
+
 function renderChart() {
-  const box = $('#chartBox');
-  if (!box) return;
-  const smp = (STATS && STATS.samples) || [];
-  const N = 120, W = 600, H = 170, top = 14, bottom = 152;
-  const pts = smp.slice(-N).map(p => ({ ...ZERO, ...p }));
-  const pad = N - pts.length;
-  // снизу вверх: напрямую, zapret, Telegram, через сервер
-  const layers = [['dd', 'var(--chart-direct)'], ['zd', 'var(--warn)'], ['td', 'var(--tg)'], ['pd', 'var(--chart-tunnel)']];
-  let max = 64 * 1024;
-  for (const p of pts) max = Math.max(max, p.dd + p.zd + p.td + p.pd, p.du + p.zu + p.tu + p.pu);
-  max *= 1.15;
-  const x = i => (i + pad) / (N - 1) * W;
-  const y = v => bottom - v / max * (bottom - top);
-  const areas = [];
-  const base = pts.map(() => 0);
-  for (const [k, color] of layers) {
-    if (!pts.some(p => p[k] > 0)) continue;
-    const hi = pts.map((p, i) => base[i] + p[k]);
-    let d = `M${x(0)} ${y(hi[0])}`;
-    hi.forEach((v, i) => { d += ` L${x(i)} ${y(v)}`; });
-    for (let i = pts.length - 1; i >= 0; i--) d += ` L${x(i)} ${y(base[i])}`;
-    areas.push(s('path', { d: d + 'Z', class: 'area', style: `fill:${color}` }));
-    hi.forEach((v, i) => { base[i] = v; });
-  }
-  let up = '';
-  pts.forEach((p, i) => { up += `${i ? 'L' : 'M'}${x(i)} ${y(p.pu + p.du + p.zu + p.tu)} `; });
-  box.replaceChildren(s('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' },
-    s('line', { x1: 0, x2: W, y1: top, y2: top, class: 'grid' }),
-    s('line', { x1: 0, x2: W, y1: (top + bottom) / 2, y2: (top + bottom) / 2, class: 'grid', opacity: .5 }),
-    s('line', { x1: 0, x2: W, y1: bottom, y2: bottom, class: 'grid' }),
-    ...areas,
-    up ? s('path', { d: up, class: 'line-up', 'vector-effect': 'non-scaling-stroke' }) : null,
-    s('text', { x: 4, y: top - 3 }, fmtSpeed(max))));
-  const l = lastSpeeds();
-  const leg = [['Через сервер', 'var(--chart-tunnel)', l.pd], ['Напрямую', 'var(--chart-direct)', l.dd]];
-  if (zapretOn()) leg.push(['zapret', 'var(--warn)', l.zd]);
-  if (tgOn()) leg.push(['Telegram', 'var(--tg)', l.td]);
-  $('#chartLegend').replaceChildren(
-    ...leg.map(([n, c, v]) => h('span', null, h('i', { style: 'background:' + c }), n, h('b', null, tnum('c-' + n, v, fmtSpeed)))),
-    h('span', null, h('i', { style: 'background:none;border-top:1.5px dashed var(--muted);border-radius:0;height:0;vertical-align:3px' }), 'Отдача', h('b', null, fmtSpeed(l.pu + l.du + l.zu + l.tu))));
+  const view = $('#chartView');
+  if (!view) return;
+  const rows = chartRows(), n = chartSpan(rows), l = lastSpeeds();
+  $('#chartNow').replaceChildren(
+    h('span', { class: 'cn-down' }, h('i', { 'aria-hidden': 'true' }, '↓'), tnum('c-down', sumDown(l), fmtSpeed)),
+    h('span', { class: 'cn-up' }, h('i', { 'aria-hidden': 'true' }, '↑'), tnum('c-up', sumUp(l), fmtSpeed)));
+  const leg = CHART_ROADS.slice().reverse().filter(([k]) => k === 'pd' || k === 'dd' || (k === 'zd' ? zapretOn() : tgOn()));
+  $('#chartLegend').replaceChildren(...leg.map(([k, c, name]) => h('span', null, h('i', { style: 'background:' + c }), name, h('b', null, tnum('c-' + k, l[k], fmtSpeed)))),
+    h('span', null, h('i', { class: 'dash' }), 'Отдача'));
+  // Новая картинка — только с новым замером: иначе она начинала бы въезжать заново.
+  const sig = [rows.length, rows.length && rows[rows.length - 1].t, document.documentElement.dataset.scene].join('|');
+  if (view.dataset.sig === sig) return;
+  view.dataset.sig = sig;
+  const max = Math.max(64 * 1024, ...rows.map(sumDown), ...rows.map(sumUp)) * 1.12;
+  view.replaceChildren(rows.length > 1 ? Sections.hills(rows, CHART_ROADS, n, max, sumUp) : '');
+  $('#chartMax').textContent = rows.length > 1 ? fmtSpeed(max) : '';
+  $('#chartSpan').textContent = n >= 118 ? '2 мин назад' : `${n} с назад`;
+  renderChartTip();
+}
+
+function renderChartTip() {
+  const tip = $('#chartTip'), cross = $('#chartCross');
+  if (!tip) return;
+  const rows = chartRows(), n = chartSpan(rows), i = chartHover === null ? -1 : Math.round(chartHover * (n - 2)) - (n - rows.length) + 1, p = rows[i];
+  tip.hidden = cross.hidden = !p;
+  if (!p) return;
+  tip.replaceChildren(h('b', null, new Date(p.t * 1000).toLocaleTimeString(LOCALE)),
+    ...CHART_ROADS.slice().reverse().filter(([k]) => p[k] > 0).map(([k, c, name]) => h('div', null, h('i', { style: 'background:' + c }), `${name}: ${fmtSpeed(p[k])}`)),
+    h('div', null, h('i', { class: 'dash' }), `Отдача: ${fmtSpeed(sumUp(p))}`));
+  cross.style.left = tip.style.left = chartHover * 100 + '%';
+  tip.classList.toggle('flip', chartHover > .7);
 }
 
 const ROUTE_STYLE = { direct: ['direct', 'напрямую'], zapret: ['zapret', 'через zapret'], telegram: ['tg', 'tg-ws-proxy'] };
@@ -2163,15 +2207,18 @@ function renderTop() {
   }
   $('#topNote').textContent = 'по скорости';
   if (!top.length) { list.replaceChildren(h('div', { class: 'empty' }, 'Пока тихо.')); return; }
+  const max = Math.max(1, ...top.map(t => t.speed || 0));
   list.replaceChildren(...top.slice(0, 7).map(t => {
     const st = ROUTE_STYLE[t.route];
     const cls = st ? st[0] : 'proxy';
     const name = st ? st[1] : (serverByTag(t.route) || {}).name || t.route;
     const proc = t.route === 'telegram' ? '' : t.proc;
-    return h('div', { class: 'top-item' },
+    const row = h('div', { class: 'top-item ' + cls }, h('i', { class: 'way-ico' }, Sections.ico(siteIcon(t.host, proc))),
       h('div', { class: 'host', title: t.host }, displayDomain(t.host || '?')),
-      h('div', { class: 'meta' }, h('span', { class: 'dot ' + cls }), [name, proc, t.conns > 1 ? `${t.conns} соед.` : ''].filter(Boolean).join(', ')),
+      h('div', { class: 'meta' }, [name, proc, t.conns > 1 ? `${t.conns} соед.` : ''].filter(Boolean).join(', ')),
       h('div', { class: 'speed num' }, t.speed > 0 ? fmtSpeed(t.speed) : h('span', { class: 'hint' }, fmtBytes(t.total))));
+    row.style.setProperty('--part', ((t.speed || 0) / max).toFixed(3));
+    return row;
   }));
 }
 
@@ -2195,17 +2242,17 @@ function renderFacts() {
   const cs = currentServer();
   const d = cs.id ? delayFor(cs.id) : null;
   const hist = cs.id && STATS && STATS.delays ? STATS.delays[cs.id] : null;
-  $('#sessionNote').textContent = running && STATS && STATS.session ? 'с ' + fmtTime(STATS.session) : '';
+  $('#sessionNote').textContent = running && STATS && STATS.session ? 'сеанс с ' + fmtTime(STATS.session) : '';
   const health = STATS && STATS.health;
-  box.replaceChildren(
-    h('div', { class: 'fact' }, h('b', null, running ? fmtDur(Date.now() / 1000 - ST.startedAt) : '—'), h('span', null, 'на связи')),
-    h('div', { class: 'fact' }, h('b', { class: health === 'fail' || health === 'offline' ? 'delay bad' : '' }, !running ? '—' : d && d.ms ? `${d.ms} мс` : health === 'offline' ? 'нет интернета' : health === 'fail' ? 'нет связи' : '…'),
-      h('span', null, 'задержка до сервера')),
-    h('div', { class: 'fact' }, h('b', null, tnum('f-proxy', t[0] + t[1], fmtBytes)), h('span', null, 'через сервер')),
-    h('div', { class: 'fact' }, h('b', null, tnum('f-direct', t[2] + t[3], fmtBytes)), h('span', null, 'напрямую')),
-    zapretOn() && running ? h('div', { class: 'fact' }, h('b', null, fmtBytes((t[4] || 0) + (t[5] || 0))), h('span', null, 'через zapret')) : null,
-    tgOn() ? h('div', { class: 'fact' }, h('b', null, fmtBytes((t[6] || 0) + (t[7] || 0))), h('span', null, 'Telegram')) : null,
-    hist && hist.length > 1 ? h('div', { class: 'fact wide' }, h('span', null, 'Задержка за последний час'), spark(hist, 400, 34)) : null);
+  const fact = (value, label, cls, extra) => h('div', { class: 'fact ' + (cls || '') }, h('b', null, value), h('span', null, label), extra || null);
+  box.replaceChildren(...[
+    fact(running ? fmtDur(Date.now() / 1000 - ST.startedAt) : '—', 'на связи'),
+    fact(!running ? '—' : d && d.ms ? `${d.ms} мс` : health === 'offline' ? 'нет интернета' : health === 'fail' ? 'нет связи' : '…', 'задержка до сервера',
+      running && (health === 'fail' || health === 'offline') ? 'bad' : '', hist && hist.length > 1 ? h('i', { class: 'fact-spark', title: 'Задержка за последний час' }, spark(hist, 90, 30)) : null),
+    fact(tnum('f-proxy', t[0] + t[1], fmtBytes), 'через сервер', 'proxy'),
+    fact(tnum('f-direct', t[2] + t[3], fmtBytes), 'напрямую', 'direct'),
+    zapretOn() && running ? fact(fmtBytes((t[4] || 0) + (t[5] || 0)), 'через zapret', 'zapret') : null,
+    tgOn() ? fact(fmtBytes((t[6] || 0) + (t[7] || 0)), 'Telegram', 'tg') : null].filter(Boolean));
 }
 
 function renderEvents() {
@@ -2310,13 +2357,22 @@ function connHost(c) {
 const connProc = c => ((c.metadata && c.metadata.processPath) || '').split(/[\\/]/).pop();
 const connText = c => [connHost(c), connProc(c), routeOf(c).text, c.rule].join(' ');
 
+let connWay = ''; // какие соединения показывать: все, через сервер или напрямую
 function updateConnTable() {
   const body = $('#connBody');
   if (!body) return;
   const running = ST && ST.running;
   const q = ($('#connFilter')?.value || '').trim().toLowerCase();
   const all = connList.connections || [];
-  const rows = (q ? all.filter(c => connText(c).toLowerCase().includes(q)) : all).slice(0, 300);
+  const ways = { proxy: 0, direct: 0 };
+  all.forEach(c => { const k = routeOf(c).cls; if (k in ways) ways[k]++; });
+  patch('connWays', JSON.stringify([ways, connWay, running]), () => !running || !all.length ? null : [['', 'Все', all.length], ['proxy', 'Через сервер', ways.proxy], ['direct', 'Напрямую', ways.direct]].map(([k, name, n]) => {
+    const b = h('button', { class: 'paper conn-way ' + (k || 'all'), type: 'button', 'aria-pressed': String(connWay === k), onclick: () => { connWay = k; updateConnTable(); } },
+      svgIcon(k === 'proxy' ? 'server' : k === 'direct' ? 'globe' : 'route'), h('b', { class: 'num' }, n), h('span', null, name));
+    b.style.setProperty('--part', (n / all.length).toFixed(3));
+    return b;
+  }));
+  const rows = all.filter(c => (!connWay || routeOf(c).cls === connWay) && (!q || connText(c).toLowerCase().includes(q))).slice(0, 300);
   const cnt = $('#connCount');
   if (cnt) cnt.textContent = running ? count(connList.count || 0, 'соединение', 'соединения', 'соединений') : '';
   if (!running) { body.replaceChildren(h('tr', null, h('td', { class: 'empty', colspan: 5 }, 'Подключитесь, чтобы видеть, куда идёт трафик.'))); return; }
@@ -2325,8 +2381,8 @@ function updateConnTable() {
     const r = routeOf(c);
     const net = c.metadata && c.metadata.network === 'udp' ? ' UDP' : '';
     return h('tr', null,
-      h('td', null, h('div', { class: 'cell-main trunc', title: connHost(c) }, connHost(c) + net),
-        c.rule && h('div', { class: 'cell-sub trunc', title: c.rule }, c.rule)),
+      h('td', null, h('div', { class: 'conn-host ' + r.cls }, h('i', { class: 'way-ico' }, Sections.ico(siteIcon((c.metadata && c.metadata.host) || '', connProc(c)))), h('div', null, h('div', { class: 'cell-main trunc', title: connHost(c) }, connHost(c) + net),
+        c.rule && h('div', { class: 'cell-sub trunc', title: c.rule }, c.rule)))),
       h('td', { class: 'cell-sub trunc' }, connProc(c)),
       h('td', null, h('span', { class: 'route-tag ' + r.cls }, r.text)),
       h('td', { class: 'r num cell-sub' }, fmtBytes(c.download)),
@@ -2348,17 +2404,13 @@ function viewDiag() {
   const render = () => {
     if (diagTab === 'now') {
       body.replaceChildren(
+        h('section', { class: 'card sum-live' },
+          h('div', { class: 'sum-top' }, h('div', { class: 'chart-now', id: 'chartNow' }), h('div', { class: 'legend', id: 'chartLegend' })),
+          chartView(),
+          h('div', { class: 'hills-time' }, h('span', { id: 'chartSpan' }), h('span', { id: 'sessionNote' }), h('span', null, 'сейчас')),
+          h('div', { class: 'facts', id: 'facts' })),
         h('div', { class: 'grid-main' },
-          h('section', { class: 'card' },
-            h('div', { class: 'card-head' }, h('h3', null, 'Скорость'), h('small', null, 'последние 2 минуты')),
-            h('div', { id: 'chartBox' }), h('div', { class: 'legend', id: 'chartLegend' })),
-          h('section', { class: 'card' },
-            h('div', { class: 'card-head' }, h('h3', null, 'Сейчас активны'), h('small', { id: 'topNote' })),
-            h('div', { class: 'top-list', id: 'topList' }))),
-        h('div', { class: 'grid-main' },
-          h('section', { class: 'card' },
-            h('div', { class: 'card-head' }, h('h3', null, 'Сеанс'), h('small', { id: 'sessionNote' })),
-            h('div', { class: 'facts', id: 'facts' })),
+          h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h3', null, 'Сейчас активны'), h('small', { id: 'topNote' })), h('div', { class: 'top-list', id: 'topList' })),
           h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h3', null, 'События')), h('div', { class: 'events', id: 'events' }))),
         h('section', { class: 'card ipcard mt', id: 'ipCard' }),
         h('section', { class: 'card mt switch-card' },
@@ -2373,7 +2425,7 @@ function viewDiag() {
       renderSwitches(body.querySelector('#switchList'));
     } else if (diagTab === 'conns') {
       body.replaceChildren(
-        h('p', { class: 'sub' }, 'Что сейчас открыто и каким маршрутом идёт.'),
+        h('div', { class: 'conn-ways', id: 'connWays', role: 'group', 'aria-label': 'Маршрут' }),
         h('div', { class: 'row' },
           h('input', { type: 'text', id: 'connFilter', placeholder: 'Фильтр: домен, программа, маршрут', class: 'grow-input', oninput: updateConnTable }),
           h('span', { class: 'hint', id: 'connCount' }),
@@ -2384,7 +2436,7 @@ function viewDiag() {
       updateConnTable();
       if (ST && ST.running) refreshConns();
     } else if (diagTab === 'check') {
-      body.replaceChildren(viewRepair(), h('details',{class:'card mt'},h('summary',null,'Проверить отдельный сайт'),viewCheck()));
+      body.replaceChildren(viewCheck(), h('div', { class: 'check-more' }, leakBlock(), viewRepair()));
     } else if (diagTab === 'speed') {
       body.replaceChildren(viewSpeed());
       refreshSpeed();
@@ -2434,25 +2486,27 @@ function viewDiag() {
       window.Companion && h('button',{class:'btn small',onclick:Companion.history},'Уведомления')), body);
 }
 
+const checkRoads = state => [['direct', 'globe', 'Напрямую'], ['zapret', 'bolt', 'Через zapret'], ['proxy', 'server', 'Через сервер']].map(([key, icon, label]) => ({ key, icon, label, state, note: state === 'wait' ? 'проверяю' : 'не проверялось' }));
 function viewCheck() {
-  const input = h('input', { type: 'text', class: 'grow-input', placeholder: 'например, youtube.com или ссылка на страницу', spellcheck: 'false', value: lastCheck ? lastCheck.host : '' });
-  const out = h('div', { id: 'checkOut' });
+  const input = h('input', { type: 'text', class: 'grow-input', placeholder: 'например, youtube.com или ссылка на страницу', 'aria-label': 'Адрес сайта', spellcheck: 'false', value: lastCheck ? lastCheck.host : '' });
+  const out = h('div', { id: 'checkOut', 'aria-live': 'polite' });
+  const idle = () => out.replaceChildren(Sections.ways(checkRoads('off'), { icon: SVC_ICONS.globe, label: 'сайт' }));
   const run = async () => {
     const target = input.value.trim();
     if (!target) { input.focus(); return; }
     btn.disabled = true; btn.textContent = 'Проверяю…';
-    out.replaceChildren(h('p', { class: 'hint mt' }, 'Проверяю… это займёт до 15 секунд.'));
+    out.replaceChildren(Sections.ways(checkRoads('wait'), { icon: siteIcon(target), label: displayDomain(target.replace(/^\w+:\/\//, '').split('/')[0]) }));
     try { lastCheck = await api('/api/check', { target }); renderCheck(out, lastCheck); }
-    catch (e) { out.replaceChildren(h('p', { class: 'err-text mt' }, e.message)); }
+    catch (e) { idle(); out.append(h('p', { class: 'err-text mt' }, e.message)); }
     finally { btn.disabled = false; btn.textContent = 'Проверить'; }
   };
   input.addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
   const btn = h('button', { class: 'btn primary', onclick: run }, 'Проверить');
-  if (lastCheck) renderCheck(out, lastCheck);
-  return h('div', null,
-    h('p', { class: 'sub' }, 'Не открывается сайт? Naivka проверит, заблокирован ли он и как его открыть.'),
-    h('div', { class: 'row' }, input, btn), out,
-    leakBlock());
+  if (lastCheck) renderCheck(out, lastCheck); else idle();
+  return h('section', { class: 'card check-card' },
+    h('h2', null, 'Не открывается сайт?'),
+    h('p', { class: 'hint' }, 'Naivka проверит, заблокирован ли он и как его открыть. Это займёт до 15 секунд.'),
+    h('div', { class: 'row' }, input, btn), out);
 }
 
 // ---------- проверка утечек ----------
@@ -2490,9 +2544,9 @@ function leakBlock() {
     finally { btn.disabled = false; btn.textContent = 'Проверить утечки'; }
   } }, 'Проверить утечки');
   if (lastLeak) renderLeak(out, lastLeak);
-  return h('div', { class: 'mt' },
-    h('h2', null, 'Утечки'),
-    h('p', { class: 'sub' }, 'Не выдаёт ли что-то ваш настоящий адрес или список сайтов мимо сервера: DNS-запросы и WebRTC в браузере.'),
+  return h('section', { class: 'card' },
+    h('h3', null, 'Утечки'),
+    h('p', { class: 'hint' }, 'Не выдаёт ли что-то ваш настоящий адрес или список сайтов мимо сервера: DNS-запросы и WebRTC в браузере.'),
     h('div', { class: 'row' }, btn), out);
 }
 
@@ -2528,13 +2582,10 @@ function renderLeak(out, r) {
   out.replaceChildren(h('div', { class: 'mt' }, ...items));
 }
 
-function probeCard(title, p) {
-  let main, note;
-  if (p.skipped) { main = h('b', { class: 'hint' }, 'не проверялось'); note = 'Нужно подключение.'; }
-  else if (p.ok) { main = h('b', { class: 'ok' }, `открывается, ${p.ms} мс`); note = `Ответ ${p.code}`; }
-  else { main = h('b', { class: 'bad' }, p.stub ? 'заглушка провайдера' : 'не открывается'); note = p.error || (p.code ? `Ответ ${p.code}` : ''); }
-  return h('div', { class: 'card probe' }, h('div', { class: 'hint' }, title), main, h('div', { class: 'cell-sub' }, note));
-}
+// Итог проверки одной дороги: открыта, перекрыта или не проверялась.
+const probeRoad = p => p.skipped ? { state: 'off', note: 'нужно подключение' }
+  : p.ok ? { state: 'ok', note: `${p.ms} мс`, tip: `Ответ ${p.code}` }
+    : { state: 'bad', note: p.stub ? 'заглушка провайдера' : 'не открывается', tip: p.error || (p.code ? `Ответ ${p.code}` : '') };
 
 function renderCheck(out, r) {
   const routeTag = r.routeKind ? h('span', { class: 'route-tag ' + r.routeKind }, r.routeName) : h('span', { class: 'hint' }, 'подключитесь, чтобы узнать');
@@ -2548,19 +2599,16 @@ function renderCheck(out, r) {
   const best = r.suggest || (works.zapret ? 'zapret' : works.direct ? 'direct' : works.proxy ? 'proxy' : '');
   const actions = ['zapret', 'proxy', 'direct'].filter(k => k !== 'zapret' || r.zapretOn).map(k =>
     h('button', { class: 'btn' + (k === best ? ' primary' : ''), onclick: rule(k) }, `Всегда ${ROUTE_SAY[k]}`));
-  const zapretCard = h('div', { class: 'card probe' }, h('div', { class: 'hint' }, 'Через zapret'),
-    !r.zapretOn ? h('div', { class: 'cell-sub', style: 'margin-top:6px' }, 'zapret выключен')
-      : r.zapretCovers ? h('div', { style: 'margin-top:4px' }, r.direct.ok ? h('b', { style: 'color:var(--warn)' }, `открывается · ${r.direct.ms} мс`) : h('b', { style: 'color:var(--danger)' }, 'не помог'))
-        : h('div', { class: 'cell-sub', style: 'margin-top:6px' }, 'сайта нет в списках zapret — добавьте правилом «Всегда через zapret», чтобы попробовать'));
+  const viaZapret = r.zapretOn && r.zapretCovers; // тогда «напрямую» меряли уже с zapret
+  const roads = checkRoads('off').map(x => ({ ...x, now: r.routeKind === x.key,
+    ...(x.key === 'proxy' ? probeRoad(r.proxy) : x.key === 'direct' ? (viaZapret ? { note: 'за него отвечает zapret' } : probeRoad(r.direct))
+      : !r.zapretOn ? { note: 'выключен' } : !viaZapret ? { note: 'нет в списках', tip: 'Сайта нет в списках zapret: нажмите «Всегда через zapret», чтобы попробовать.' }
+        : r.direct.ok ? probeRoad(r.direct) : { state: 'bad', note: 'не помог', tip: r.direct.error || '' }) }));
   out.replaceChildren(
+    Sections.ways(roads, { icon: siteIcon(r.host), label: displayDomain(r.host) }),
     h('div', { class: 'verdict' }, r.verdict),
-    h('div', { class: 'check-grid' },
-      probeCard('Напрямую', r.direct),
-      zapretCard,
-      probeCard('Через сервер', r.proxy),
-      h('div', { class: 'card probe' }, h('div', { class: 'hint' }, 'Сейчас идёт'), h('div', { style: 'margin:4px 0' }, routeTag),
-        h('div', { class: 'cell-sub trunc', title: r.rule || '' }, r.rule ? 'правило: ' + r.rule : (r.routeKind ? 'без особого правила, по режиму' : '')))),
-    h('div', { class: 'row mt' }, ...actions));
+    h('p', { class: 'cell-sub check-rule' }, 'Сейчас идёт: ', routeTag, r.rule ? ' правило: ' + r.rule : (r.routeKind ? ' без особого правила, по режиму' : '')),
+    h('div', { class: 'row' }, ...actions));
 }
 
 // ---------- серверы ----------
@@ -2651,16 +2699,17 @@ function addConnectionDialog() {
 }
 
 function viewServers() {
-  return h('div', { class: 'view', onkeydown:e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable="true"]')){e.preventDefault();$('#serverSearch')?.focus();}} },
+  return h('div', { class: 'view servers-view', onkeydown:e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable="true"]')){e.preventDefault();$('#serverSearch')?.focus();}} },
     h('div', { class: 'title-row' }, h('h1', null, 'Серверы'),
       h('div', { class: 'row' },
         window.Companion && h('button',{class:'btn',onclick:Companion.map},svgIcon('globe'),'Карта'),
         h('button', { class: 'btn', id: 'testAll', onclick: () => testServers(''), title: 'Проверить пинг всех серверов' }, svgIcon('gauge'), 'Проверить все'),
         h('button', { class: 'btn primary', onclick: addConnectionDialog }, svgIcon('plus'), 'Добавить'))),
-    h('div', { class: 'server-search-field' }, svgIcon('search'),
+    h('div', { id: 'srvHero' }),
+    h('div', { class: 'server-bar' }, h('div', { class: 'server-search-field' }, svgIcon('search'),
       h('input',{type:'search',id:'serverSearch',value:window.ServerListUI?.state.query||'',placeholder:'Найти сервер по имени, адресу или протоколу','aria-label':'Поиск серверов','aria-keyshortcuts':'/',title:'Нажмите / для поиска; Esc очищает введённый запрос.',oninput:e=>{if(window.ServerListUI)ServerListUI.state.query=e.target.value;renderServers(true);},onkeydown:e=>{if(e.key==='Escape'&&e.target.value){e.preventDefault();e.stopPropagation();e.target.value='';if(window.ServerListUI)ServerListUI.state.query='';renderServers(true);}}}),
       h('kbd', { 'aria-hidden': 'true' }, '/')),
-    window.ServerListUI?.tools(),
+    window.ServerListUI?.tools()),
     h('div',{class:'subscription-list',id:'subscriptionList'}),
     h('div', { class: 'scards server-list', id: 'srvList', role: 'radiogroup', 'aria-label': 'Сервер' }),
     h('div', { id: 'wlBox' }));
@@ -2711,7 +2760,7 @@ function srvCardBase(id, cls, kids, opts = {}) {
       if (!dragId || dragId === id) return;
       e.preventDefault();
       const r = card.getBoundingClientRect();
-      const after = card.parentElement.classList.contains('server-list') ? e.clientY > r.top+r.height/2 : e.clientX > r.left + r.width / 2;
+      const after = r.width > card.parentElement.clientWidth * .7 ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2; // одна колонка — выше или ниже, сетка — левее или правее
       card.classList.toggle('drop-after', after);
       card.classList.toggle('drop-before', !after);
     });
@@ -2725,6 +2774,31 @@ function srvCardBase(id, cls, kids, opts = {}) {
   }
   if(S.servers.some(s=>s.id===id))window.QuickActions?.bindServer(card,id);
   return card;
+}
+
+// Крупная карточка сверху: через какой сервер идёт трафик, как быстро он отвечает и как вёл себя раньше.
+function serverHero(nowTag) {
+  if (!S.servers.length && !S.wl.enabled) {
+    return h('section', { class: 'card srv-hero bare' }, Sections.road('off', [{ icon: ICONS.plus, label: 'Ваш сервер', state: 'off', note: 'ещё не добавлен' }]),
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: importLinksDialog }, 'Вставить ссылки'),
+        sectionOn('own') && h('button', { class: 'btn', onclick: () => go('own') }, 'Поставить на свой VPS')));
+  }
+  const auto = S.selected === 'auto', now = nowTag ? serverByTag(nowTag) : null, sv = now || serverById(S.selected);
+  if (!sv) return null;
+  const own = !sv.wl, geo = srvGeo[sv.id] && srvGeo[sv.id].info, cc = (geo && geo.countryCode) || nameCountry(sv.name);
+  const d = own ? delayFor(sv.id) : null, hist = own && STATS && STATS.delays && STATS.delays[sv.id];
+  const bad = !!(d && d.error), good = (hist || []).filter(p => p.ms > 0).map(p => p.ms).sort((a, b) => a - b);
+  const facts = [good.length > 4 && `обычно ${good[good.length >> 1]} мс`, hist && hist.length > 4 && (good.length === hist.length ? 'без сбоев' : `${good.length} из ${hist.length} с ответом`)].filter(Boolean).join(' · ');
+  return h('section', { class: 'card srv-hero', 'data-q': !d || d.pending ? 'none' : bad ? 'bad' : d.ms < 300 ? 'good' : 'mid', 'aria-label': 'Текущий сервер' },
+    Sections.ridge(hist && hist.slice(-60)) || h('span', { class: 'ridge flat', 'aria-hidden': 'true' }),
+    h('span', { class: 'sh-flag' }, cc ? flag(cc, true) : svgIcon('globe')),
+    h('div', { class: 'sh-name' }, h('span', { class: 'sh-tag' }, now ? 'Сейчас' : 'Выбран', auto && ' · автовыбор'), h('b', { title: sv.name }, sv.name),
+      h('small', null, [own ? protoName(sv) : 'белые списки', geo && (geo.city || geo.country), geo && geo.isp].filter(Boolean).join(' · '))),
+    own && h('div', { class: 'sh-ping' }, !d ? h('b', null, '—') : d.pending ? h('b', { class: 'wait' }, '…') : bad ? h('b', { class: 'word' }, d.error) : h('b', null, d.ms, h('small', null, 'мс')), facts && h('span', null, facts)),
+    own && h('div', { class: 'sh-acts' },
+      bad ? h('button', { class: 'btn primary', onclick: () => diagnoseServer(sv) }, 'Найти причину')
+        : h('button', { class: 'btn', disabled: !!(d && d.pending), onclick: () => testServers(sv.id) }, svgIcon('gauge'), 'Проверить'),
+      h('button', { class: 'btn', onclick: () => WorkspaceUI.server(sv) }, 'О сервере')));
 }
 
 function renderServers(force) {
@@ -2743,12 +2817,14 @@ function renderServers(force) {
   const previousSelection=list.querySelector('.scard.sel')?.dataset.id;
   const sig = JSON.stringify([query,window.ServerListUI&&[S.serverSort,ServerListUI.state.favorites,ServerListUI.state.replies,ServerListUI.state.protocol,[...ServerListUI.state.compare]],S.servers, S.selected, S.wl.enabled, nowTag, delays, PX && PX.delays, PX && PX.wlNow, srvGeo,
     STATS && STATS.delays, S.smartSelect, noNaive, xr, externalReady('naive'), externalReady('mieru'), WL && [WL.used, WL.active]]);
+  const looking = !!query || !!window.ServerListUI?.filtered(); // при поиске важен список, а не текущий сервер
+  patch('srvHero', sig + looking, () => looking ? [] : [serverHero(nowTag)]);
   patch('srvList', sig, () => {
     const cards = [];
     if ((!query||'автовыбор automatic auto'.includes(query))&&!window.ServerListUI?.filtered()&&(S.servers.length > 1 || S.selected === 'auto')) {
       const smartAuto = S.smartSelect && S.selected === 'auto' && PX && (PX.selected || '').startsWith('s-');
       const now = PX ? serverByTag(smartAuto ? PX.selected : PX.autoNow) : null;
-      cards.push(srvCardBase('auto', 'wide', [
+      cards.push(srvCardBase('auto', 'auto', [
         h('div', { class: 'scard-top' },
           h('span', { class: 'scard-ico' }, s('svg', { viewBox: '0 0 24 24' }, s('path', { d: 'M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4' }))),
           h('div', { class: 'scard-title' }, h('b', null, 'Автовыбор'),
@@ -2788,19 +2864,18 @@ function renderServers(force) {
           h('div', { class: 'scard-delay' }, pingBars(d), delayEl(sv.id) || h('span', { class: 'delay cell-sub' }, 'не проверен')),
           d && d.error ? h('button', { class: 'btn small', type: 'button', 'data-server-action': 'why', title: 'Найти, на каком шаге обрывается связь с сервером', onclick: () => diagnoseServer(sv) }, 'Почему?') : null,
           nowTag === 's-' + sv.id ? h('span', { class: 'live-tag' }, 'сейчас') : null,
-          hist?.length > 1 && window.Companion && hist.some(p => !(p.ms > 0)) ? h('small',{class:'hint'},Companion.quality(hist)) : null,
-          h('div', { class: 'scard-spark' }, spark(hist, 130, 26))),
+          h('div', { class: 'scard-spark', title: hist?.length > 1 && window.Companion ? Companion.quality(hist) : null }, spark(hist, 130, 26))),
         note ? h('div', { class: 'scard-sub trunc', title: note }, note) : null],
       { drag: !window.ServerListUI||ServerListUI.sortMode()==='manual', off, live: nowTag === 's-' + sv.id }));
     }
     if (S.wl.enabled&&!window.ServerListUI?.filtered()&&!query) {
-      cards.push(srvCardBase('wl', 'wide', [
+      cards.push(srvCardBase('wl', 'auto', [
         h('div', { class: 'scard-top' },
           h('span', { class: 'cc', style: 'background:var(--warn-soft);color:var(--warn)' }, 'WL'),
           h('div', { class: 'scard-title' }, h('b', null, 'Белые списки', h('span', { class: 'proto' }, 'подписка')), wlNowLine()))],
       { live: running && (PX && (PX.selected === 'wl' || (PX.selected || '').startsWith('w-'))) }));
     }
-    if (!S.servers.length && !S.wl.enabled) cards.push(h('div', { class: 'empty wide' }, 'Серверов пока нет. Добавьте вручную или вставьте ссылки naive+https://…, vless://… или vmess://…'));
+    if (!S.servers.length && !S.wl.enabled) cards.push(h('p', { class: 'empty wide' }, 'Подойдут ссылки vless://, naive+https://, vmess:// и подписки.'));
     return cards.length?cards:h('p',{class:'empty'},'Серверы не найдены');
   });
   const selectedCard=list.querySelector('.scard.sel');
@@ -3265,45 +3340,42 @@ function installServerDialog(prev) {
   warnStep();
 }
 
-// ---------- панели ----------
 // ---------- свой сервер ----------
 function viewOwn() {
   const can = ST && ST.install;
-  const proto = (name, what) => h('div', { class: 'own-proto', role: 'listitem' }, h('b', null, name), h('span', null, what));
-  return h('div', { class: 'view' },
+  const unit = (name, note, state) => OwnStatus.unit({ name, note, state, title: name + ': ' + note });
+  return h('div', { class: 'view own-view' },
     h('h1', null, 'Свой сервер'),
+    h('p', { class: 'sub' }, 'Naivka сама поставит протоколы и панель управления на ваш VPS по SSH (Debian или Ubuntu) и добавит готовые серверы в список. Для каждого человека или устройства можно создать отдельный вход, продлить срок или отозвать доступ.'),
     h('div', { id: 'ownSummary' }),
-    h('p', { class: 'sub' }, 'Naivka сама поставит протоколы и панель управления на ваш VPS по SSH (Debian или Ubuntu) и добавит готовые серверы в список.'),
-    h('div', { class: 'card own-hero' },
-      h('div', { class: 'own-protos', role: 'list' },
-        proto('VLESS Reality', 'основной: маскируется под чужой сайт, ставится всегда'),
-        proto('Hysteria2', 'быстрый запасной по UDP'),
-        proto('Mieru', 'TCP и UDP без домена, отдельная служба'),
-        proto('NaiveProxy', 'HTTPS как у браузера, нужен свой домен'),
-        proto('Панель 3X-UI или s-ui', 'пользователи, лимиты, подписки — по желанию')),
-      h('div', { class: 'row mt' },
-        h('button', { class: 'btn primary', disabled: !can, onclick: () => installServerDialog() }, 'Начать установку'),
-        h('button', { class: 'btn', disabled: !can, onclick: () => vpsAddressDialog() }, 'Сменить IP вручную'),
-        h('button',{class:'btn',disabled:!can,onclick:()=>VPSCenter.dashboard()},'Обзор VPS'),
-        h('button',{class:'btn',disabled:!can,onclick:()=>VPSCenter.panel()},'Remnawave'),
-        h('span', { class: 'hint' }, can ? 'Перед началом Naivka покажет, что именно сделает на сервере, и попросит подтвердить.' : 'Недоступно в этой сборке (Windows 7).'))),
-    h('h2', null, 'Серверы и доступы'),
-    h('p', { class: 'sub' }, 'Для каждого человека или устройства можно создать отдельный вход, продлить срок или отозвать доступ.'),
     h('div', { id: 'friendsBox' }),
-    h('h2', null, 'Панели'),
+    h('section', { class: 'card own-hero' + ((S.ownHosts || []).length ? ' has-hosts' : '') },
+      h('div', { class: 'own-yard' }, h('div', { class: 'own-rack', role: 'list' },
+        unit('VLESS Reality', 'основной: маскируется под чужой сайт, ставится всегда', 'good'),
+        unit('Hysteria2', 'быстрый запасной по UDP', 'good'),
+        unit('Mieru', 'TCP и UDP без домена, отдельная служба', 'none'),
+        unit('NaiveProxy', 'HTTPS как у браузера, нужен свой домен', 'none'),
+        unit('3X-UI или s-ui', 'пользователи, лимиты, подписки — по желанию', 'none'))),
+      h('div', { class: 'own-start' }, h('h2', null, (S.ownHosts || []).length ? 'Ещё один сервер' : 'Поставить на свой VPS'),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn primary', disabled: !can, onclick: () => installServerDialog() }, 'Начать установку'),
+          h('button', { class: 'btn', disabled: !can, onclick: () => ownHostDialog() }, 'Добавить существующий VPS по SSH')),
+        h('p', { class: 'cell-sub' }, can ? 'Перед началом Naivka покажет, что именно сделает на сервере, и попросит подтвердить.' : 'Недоступно в этой сборке (Windows 7).'),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn small', disabled: !can, onclick: () => VPSCenter.dashboard() }, 'Обзор VPS'),
+          h('button', { class: 'btn small', disabled: !can, onclick: () => VPSCenter.panel() }, 'Remnawave'),
+          h('button', { class: 'btn small', disabled: !can, onclick: () => vpsAddressDialog() }, 'Сменить IP вручную')))),
     h('div', { id: 'panelsBox' }),
-    h('div', { class: 'row mt' },
-      h('button', { class: 'btn small', onclick: () => {
+    h('div', { class: 'row own-hide' },
+      h('button', { class: 'btn small', title: 'Серверы и панели, которые уже поставлены, останутся.', onclick: () => {
         S.ownServer = false; save(); applySections(); go('overview');
         toast('Раздел скрыт. Вернуть его можно в «Настройках» → «Разделы».');
-      } }, 'Убрать раздел из меню'),
-      h('span', { class: 'hint' }, 'Серверы и панели, которые уже поставлены, останутся.')));
+      } }, 'Убрать раздел из меню')));
 }
 
 function renderOwn() {
   if (ST && ST.install) patch('friendsBox', JSON.stringify([S.ownHosts || [], FRIENDS]), friendsBox);
-  patch('panelsBox', JSON.stringify(S.panels || []), () => (S.panels || []).length ? panelsBox()
-    : h('div', { class: 'empty' }, 'Панелей пока нет. Её можно поставить вместе с протоколами — отметьте панель в окне установки.'));
+  patch('panelsBox', JSON.stringify(S.panels || []), panelsBox);
 }
 
 // ---------- друзья ----------
@@ -3318,40 +3390,29 @@ const friendLeft = f => {
   return ['ok', days <= 1 ? 'до завтра' : `ещё ${count(days, 'день', 'дня', 'дней')}`];
 };
 
-function friendsBox() {
-  const hosts = S.ownHosts || [];
-  const addOld = h('button', { class: 'btn small', onclick: () => ownHostDialog() }, 'Добавить существующий VPS по SSH');
-  if (!hosts.length) return h('div', { class: 'empty' },
-    h('p', null, 'Друзей можно завести на сервере, на который протоколы ставила Naivka. Поставьте их кнопкой выше — сервер появится здесь сам.'), addOld);
-  return h('div', { class: 'friends' }, hosts.map(hostCard), h('div', { class: 'row mt' }, addOld));
+// Серверы, на которые Naivka ставила протоколы. Пусто — вместо них рисунок и кнопка установки.
+const friendsBox = () => (S.ownHosts || []).map(hostCard);
+
+const ownOpen = new Set(); // у каких серверов раскрыт список доступов
+const ownFriends = o => { ownOpen.add(o.id); return friendsCall(o, { action: 'list' }); };
+async function ownForget(o) {
+  if (!await ask(`Убрать ${o.name || o.host} из списка? Друзья на сервере останутся и продолжат работать.`)) return;
+  const previous = S.ownHosts;
+  S.ownHosts = S.ownHosts.filter(x => x.id !== o.id); save(0);
+  if (!await saveNow()) { S.ownHosts = previous; return; }
+  api('/api/friends/close', { host: o.id }).catch(() => {});
+  globalThis.VPSCenter?.forget(o.id); delete FRIENDS[o.id]; renderOwn();
 }
 
+// Карточка сервера: сверху живое состояние (own-status.js), под ним — люди и их доступы.
 function hostCard(o) {
-  const st = FRIENDS[o.id];
-  const head = h('div', { class: 'friends-head' },
-    h('div', { class: 'grow' }, h('div', { class: 'cell-main' }, o.name || o.host), h('div', { class: 'cell-sub' }, `${o.host} · SSH ${o.sshUser}@${o.sshPort}`)),
-    st && st.list ? h('button', { class: 'btn small primary', onclick: () => inviteDialog(o) }, 'Создать доступ') : null,
-    h('button', { class: 'btn small', onclick: () => vpsManagerDialog(o) }, 'Управление VPS'),
-    h('button', { class: 'btn small', onclick: () => vpsAddressDialog(o) }, 'Сменить IP'),
-    h('button', { class: 'btn small', disabled: st && st.busy, onclick: () => friendsCall(o, { action: 'list' }) }, st && st.list ? 'Обновить' : 'Открыть список'),
-    h('button', { class: 'tool', title: 'Убрать сервер из списка', 'aria-label': 'Убрать сервер из списка', onclick: async () => {
-      if (!await ask(`Убрать ${o.name || o.host} из списка? Друзья на сервере останутся и продолжат работать.`)) return;
-      const previous = S.ownHosts;
-      S.ownHosts = S.ownHosts.filter(x => x.id !== o.id); save(0);
-      if (!await saveNow()) { S.ownHosts = previous; return; }
-      api('/api/friends/close', { host: o.id }).catch(() => {});
-      globalThis.VPSCenter?.forget(o.id); delete FRIENDS[o.id]; renderOwn();
-    } }, btnIcon('close')));
-  let body = null;
-  if (st && st.busy && !st.list) body = h('p', { class: 'hint' }, 'Подключаюсь к серверу…');
-  else if (st && st.err) body = h('div', { class: 'err-text' }, st.err);
-  else if (st && st.list && !st.list.length) body = h('div', { class: 'empty' }, 'Друзей пока нет. Нажмите «Пригласить друга» — Naivka создаст ему отдельный вход и покажет ссылки и QR-код.');
-  else if (st && st.list) body = h('div', { class: 'panel' }, h('table', { class: 'table' }, h('tbody', null, st.list.map(f => {
+  const st = FRIENDS[o.id], list = st && st.list;
+  const row = f => {
     const [kind, left] = friendLeft(f);
-    return h('tr', null,
-      h('td', null, h('div', { class: 'cell-main' }, f.name), h('div', { class: 'cell-sub' }, h('span', { class: 'friend-state ' + kind }, left),
+    return h('li', { class: 'own-person', 'data-state': kind }, OwnStatus.face(f),
+      h('div', { class: 'grow' }, h('div', { class: 'cell-main' }, f.name), h('div', { class: 'cell-sub' }, h('span', { class: 'friend-state ' + kind }, left),
         f.until && !f.paused ? ' · до ' + new Date(f.until * 1000).toLocaleDateString('ru-RU') : '')),
-      h('td', { class: 'r' }, h('div', { class: 'row end', style: 'flex-wrap:nowrap' },
+      h('div', { class: 'row end' },
         h('button', { class: 'btn small', disabled: !f.links.length, onclick: () => friendLinks(o, f) }, 'Ссылки'),
         f.paused
           ? h('button', { class: 'btn small', disabled: st.busy, onclick: () => friendsCall(o, { action: 'resume', fid: f.id }, `${f.name}: доступ снова открыт`) }, 'Возобновить')
@@ -3360,9 +3421,20 @@ function hostCard(o) {
         h('button', { class: 'btn small', disabled: st.busy, onclick: async () => {
           if (!await ask(`Удалить вход ${f.name}? Его ссылки перестанут работать сразу.`)) return;
           friendsCall(o, { action: 'remove', fid: f.id }, `${f.name}: вход удалён`);
-        } }, 'Удалить'))));
-  }))));
-  return h('div', { class: 'card friends-card' }, head, h('div', { class: 'own-status', 'data-host': o.id }), body);
+        } }, 'Удалить')));
+  };
+  const add = h('button', { class: 'btn small primary', disabled: !!(st && st.busy), onclick: () => inviteDialog(o) }, svgIcon('plus'), 'Создать доступ');
+  const people = !list
+    ? h('div', { class: 'own-people' }, h('b', null, 'Доступы'), st && st.err ? h('span', { class: 'err-text' }, st.err) : null,
+      h('button', { class: 'btn small', disabled: !!(st && st.busy), onclick: () => ownFriends(o) }, st && st.busy ? 'Подключаюсь к серверу…' : 'Показать'))
+    : !list.length ? h('div', { class: 'own-people' }, h('b', null, 'Доступов пока нет'), add)
+      : h('details', { class: 'own-people', open: ownOpen.has(o.id), ontoggle: e => { ownOpen[e.target.open ? 'add' : 'delete'](o.id); } },
+        h('summary', null, h('span', { class: 'own-faces', 'aria-hidden': 'true' }, list.slice(0, 6).map(OwnStatus.face)), h('b', null, count(list.length, 'доступ', 'доступа', 'доступов')),
+          h('small', null, OwnStatus.peopleNote(list))),
+        st.err ? h('div', { class: 'err-text' }, st.err) : null,
+        h('ul', { class: 'own-list' }, list.map(row)),
+        h('div', { class: 'row' }, add, h('button', { class: 'btn small', disabled: !!st.busy, onclick: () => ownFriends(o) }, 'Обновить')));
+  return h('section', { class: 'card friends-card' }, h('div', { class: 'own-status', 'data-host': o.id }), people);
 }
 
 // friendsCall — команда серверу; без открытого соединения сначала спросит пароль или ключ SSH.
@@ -3516,18 +3588,17 @@ function ownHostDialog() {
 function panelsBox() {
   const list = S.panels || [];
   if (!list.length) return null;
-  return h('div', null,
-    h('div', { class: 'panel' }, h('table', { class: 'table' }, h('tbody', null, list.map(p => h('tr', null,
-      h('td', null, h('div', { class: 'cell-main' }, PANEL_TITLE[p.type] || p.type, p.version ? h('span', { class: 'ver' }, ' ', p.version) : null),
+  return h('div', null, h('h2', null, 'Панели'),
+    list.map(p => h('div', { class: 'card own-panel' }, Sections.pic('app'),
+      h('div', { class: 'grow' }, h('div', { class: 'cell-main' }, PANEL_TITLE[p.type] || p.type, p.version ? h('span', { class: 'ver' }, ' ', p.version) : null),
         h('div', { class: 'cell-sub' }, p.host + ' · ' + (p.access === 'public' ? 'из интернета по HTTPS' : 'через SSH-туннель'))),
-      h('td', { class: 'r' }, h('div', { class: 'row end', style: 'flex-wrap:nowrap' },
-        h('button', { class: 'btn small', onclick: () => openPanel(p) }, 'Открыть'),
+      h('div', { class: 'row end' },
+        h('button', { class: 'btn small', title: 'Панель откроется в браузере через защищённый SSH-туннель.', onclick: () => openPanel(p) }, 'Открыть'),
         h('button', { class: 'btn small', onclick: () => panelCreds(p) }, 'Логин и пароль'),
         h('button', { class: 'btn small', onclick: async () => {
           if (!await ask(`Убрать панель ${PANEL_TITLE[p.type]} на ${p.host} из списка? На сервере она останется.`)) return;
           S.panels = S.panels.filter(x => x.id !== p.id); save(0); await saveNow(); renderServers(); renderOwn();
-        } }, 'Убрать')))))))),
-    h('p', { class: 'hint' }, 'Панель откроется в браузере через защищённый SSH-туннель.'));
+        } }, 'Убрать')))));
 }
 
 function panelCreds(p) {
@@ -3641,46 +3712,37 @@ function displayDomain(v) {
 }
 
 function viewRules() {
-  // Разделы — отдельными блоками: заголовок, пояснение, кнопки — каждый на своей строке, ничего не наезжает.
-  const section = (title, sub, ...tools) => h('div', { class: 'sec-head' },
-    h('h2', { class: 'flush' }, title),
-    sub ? h('p', { class: 'sub', id: sub.id || null }, sub.text || '') : null,
-    tools.length ? h('div', { class: 'row sec-tools' }, ...tools) : null);
-  return h('div', { class: 'view' },
+  const head = (title, hint, ...tools) => h('div', { class: 'rl-head' }, h('h2', { class: 'flush' }, title), hint && h('p', { class: 'hint' }, hint), h('div', { class: 'row' }, ...tools));
+  const modes = h('div', { class: 'rl-modes', role: 'group', 'aria-label': 'Режим' }, Object.entries(ROUTING).map(([v, title]) =>
+    h('button', { class: 'paper rl-mode', type: 'button', 'data-v': v, 'aria-pressed': String(S.routing === v), title: MODE_DESC[v], onclick: () => {
+      S.routing = v; save(); modes.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === v))); renderSmart(); WorkspaceUI.routing(true);
+    } }, Sections.modeArt(v), h('b', null, title), h('small', null, MODE_NOTE[v]))));
+  return h('div', { class: 'view rules-view' },
     h('h1', null, 'Правила'),
     h('p', { class: 'sub' }, 'Что идёт через сервер, а что напрямую. Свои правила работают сразу, режим и списки — после переподключения.'),
+    modes,
+    h('div', { id: 'smartBox' }),
 
-    h('section', { class: 'card rules-card' },
-      h('h2', { class: 'flush' }, 'Режим'),
-      segmented(Object.entries(ROUTING), () => S.routing, v => { S.routing = v; save(); $('#modeDesc').textContent = MODE_DESC[v]; renderSmart(); WorkspaceUI.routing(true); }, 'Режим'),
-      h('p', { class: 'hint mode-desc', id: 'modeDesc' }, MODE_DESC[S.routing]),
-      h('div', { id: 'smartBox' })),
-
-    section('Свои правила', { id: 'ruleSummary' },
+    head('Свои правила', 'Срабатывают раньше режима. Перетащите сайт или программу на другую дорогу либо нажмите и выберите её. Можно вставить сразу целый список.',
+      h('div', { id: 'ruleSearch' }),
       h('button', { class: 'btn primary', onclick: () => addRulesDialog('') }, svgIcon('plus'), 'Добавить'),
       h('button', { class: 'btn', onclick: pickProcesses }, 'Выбрать программы'),
-      h('details',{class:'secondary-actions'},h('summary',{class:'btn'},'Ещё'),h('div',{class:'row'},
+      h('details', { class: 'secondary-actions' }, h('summary', { class: 'btn' }, 'Ещё'), h('div', { class: 'row' },
         h('button', { class: 'btn', onclick: importRulesFile }, 'Импорт'),
-        h('button', { class: 'btn', onclick: exportRulesDialog }, 'Экспорт')))),
-    h('div', { id: 'ruleSearch' }),
-    h('div', { class: 'panel' }, h('table', { class: 'table rules' }, h('tbody', { id: 'ruleBody' }))),
-    h('div', { id: 'ruleFoot' }),
+        h('button', { class: 'btn', onclick: exportRulesDialog }, 'Экспорт'),
+        h('button', { class: 'btn danger', id: 'rulesClear', onclick: clearRules }, 'Удалить все правила')))),
+    h('div', { class: 'rl-board', id: 'ruleBody' }),
 
-    WorkspaceUI.ruleGroups(),
-
-    h('details', { class: 'card rules-card' },
-      h('summary', null, 'Куда идут соединения'),
-      h('div', { id: 'catBox' })),
-
-    section('Списки по ссылке', { text: 'Готовые списки сайтов обновляются сами раз в сутки.' },
+    head('Готовые списки', 'Готовые списки сайтов обновляются сами раз в сутки.',
       h('button', { class: 'btn', onclick: addListDialog }, 'Добавить список'),
       h('button', { class: 'btn', id: 'listRefreshBtn', onclick: refreshListsNow }, 'Обновить')),
     h('div', { id: 'listBox' }),
 
-    h('div', { class: 'mt-lg' }),
-    more('Правила sing-box вручную', S.extraRules.trim() ? 'есть свои правила' : 'для опытных',
+    WorkspaceUI.ruleGroups(),
+    h('details', { class: 'card rule-options' }, h('summary', null, 'Куда идут соединения'), h('div', { id: 'catBox' })),
+    h('div', { class: 'card rule-raw' }, more('Правила sing-box вручную', S.extraRules.trim() ? 'есть свои правила' : 'для опытных',
       h('p', { class: 'hint' }, 'JSON-массив для route.rules, вставляется сразу после ваших правил. Можно ссылаться на outbound proxy, direct, auto и на свои outbounds из настроек.'),
-      jsonArea('extraRules', '[\n  { "domain_keyword": ["openai"], "outbound": "proxy" }\n]', true)));
+      jsonArea('extraRules', '[\n  { "domain_keyword": ["openai"], "outbound": "proxy" }\n]', true))));
 }
 
 // ---------- списки по ссылке ----------
@@ -3702,7 +3764,9 @@ async function renderLists() {
   try { LISTS = await api('/api/lists'); } catch (_) { /* покажем без счётчиков */ }
   const info = id => LISTS.find(x => x.id === id) || {};
   if (!S.ruleLists.length) {
-    box.replaceChildren(h('div', { class: 'empty' }, 'Списков нет. Добавьте готовый или свой по ссылке.'));
+    box.replaceChildren(h('div', { class: 'rl-lists' }, LIST_PRESETS.map(([name, url, action, desc]) => h('button', { class: 'paper rl-preset ' + action, type: 'button', title: desc, onclick: async () => {
+      S.ruleLists.push({ id: rid(), name, url, action, format: 'srs', enabled: true }); save(0); await saveNow(); renderLists();
+    } }, svgIcon('plus'), h('span', null, h('b', null, tr(name).replace(/ \(.*\)$/, '')), h('small', null, LIST_ACTION[action]))))));
     return;
   }
   box.replaceChildren(h('div', { class: 'panel' }, h('table', { class: 'table rules' }, h('tbody', null, S.ruleLists.map(l => {
@@ -3770,6 +3834,7 @@ function addListDialog() {
   url.focus();
 }
 
+const MODE_NOTE = { 'ru-direct': 'Российские сайты — мимо сервера', 'global': 'Кроме ваших правил «Напрямую»' };
 const MODE_DESC = {
   'ru-direct': 'Российские сайты напрямую, остальное через сервер. Заблокированное в России всегда идёт через сервер, даже если это сайт в зоне .ru.',
   'global': 'Весь трафик через сервер, кроме локальной сети и ваших правил «Напрямую».',
@@ -3824,6 +3889,7 @@ async function renderSmart() {
       h('p', { class: 'hint' }, 'Ваши правила, zapret, заблокированное в России и сервисы, закрытые для России, автоопределение не трогает. Нужно, чтобы сайт всегда шёл определённым путём, — добавьте правило.'),
       h('div', { class: 'row mt' }, h('button', { class: 'btn', onclick: async () => { if (await ask('Забыть всё, что определилось? Сайты будут проверены заново.')) forget(''); } }, 'Сбросить всё'))));
   }
+  parts.forEach(x => x.classList.add('paper'));
   box.replaceChildren(...parts);
 }
 
@@ -3847,64 +3913,80 @@ function renderCats() {
     h('p', { class: 'hint', style: 'margin-top:8px' }, `${count(total, 'соединение', 'соединения', 'соединений')} за сеанс.`));
 }
 
+// Доска правил: четыре дороги, на каждой — сайты и программы, которые по ней ходят.
+const RULE_LANES = [['proxy', 'server'], ['direct', 'globe'], ['zapret', 'bolt'], ['block', 'ban']];
+let ruleDrag = '';
+const ruleIcon = r => r.kind === 'process' ? procIcon(r.value) : siteIcon(r.kind === 'domain' ? r.value : '');
+const ruleFits = (r, action) => !!r && (action !== 'zapret' || r.kind === 'domain'); // zapret понимает только домены
+// Правило ищем по ключу: после сохранения S.rules может смениться, и старый объект уже ни на что не влияет.
+const ruleByKey = key => S.rules.find(r => ruleKey(r) === key);
+function ruleMove(key, action) {
+  const r = ruleByKey(key);
+  if (!ruleFits(r, action) || r.action === action) return;
+  r.action = action; save(); renderRules();
+  document.querySelector(`#ruleBody [data-key="${CSS.escape(key)}"] .rl-name`)?.focus({ preventScroll: true });
+}
+function ruleRemove(key) { S.rules = S.rules.filter(r => ruleKey(r) !== key); save(); renderRules(); }
+async function clearRules() {
+  if (!S.rules.length || !await ask(`Удалить все ${count(S.rules.length, 'правило', 'правила', 'правил')}? Перед этим можно сделать экспорт.`)) return;
+  S.rules = []; save(0); renderRules();
+}
+function ruleMenu(key, anchor) {
+  const r = ruleByKey(key);
+  if (!r) return;
+  QuickActions.menu(h('div', { class: 'route-pop server-action-menu', role: 'menu', 'aria-label': 'Куда направить' }, h('b', null, shownValue(r)),
+    ...Object.entries(ACTION).filter(([v]) => ruleFits(r, v)).map(([v, t]) => h('button', { role: 'menuitemradio', 'aria-checked': String(r.action === v), onclick: () => { closeRoutePop(); ruleMove(key, v); } }, t)),
+    h('button', { role: 'menuitem', class: 'danger', onclick: () => { closeRoutePop(); ruleRemove(key); } }, 'Удалить')), anchor);
+}
+
+function ruleChip(r, hits, heat) {
+  const key = ruleKey(r), name = shownValue(r);
+  const chip = h('div', { class: 'rl-chip', draggable: 'true', 'data-key': key, title: `${KIND[r.kind]}: ${r.value}` + (hits ? `\nСоединений за сеанс: ${hits}` : '') },
+    h('button', { class: 'rl-name', type: 'button', 'aria-haspopup': 'menu', 'aria-label': `${name} — ${ACTION[r.action]}`, onclick: e => ruleMenu(key, e.currentTarget) },
+      Sections.ico(ruleIcon(r)), h('b', null, name), hits ? h('small', null, `${hits}×`) : null),
+    h('button', { class: 'rl-x', type: 'button', title: 'Удалить', 'aria-label': `Удалить ${r.value}`, onclick: () => ruleRemove(key) }, '×'));
+  chip.style.setProperty('--heat', heat.toFixed(2));
+  chip.addEventListener('dragstart', e => { ruleDrag = key; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', name); chip.classList.add('dragging'); $('#ruleBody')?.classList.add('dragging'); });
+  chip.addEventListener('dragend', () => { ruleDrag = ''; document.querySelectorAll('#ruleBody, .rl-chip').forEach(x => x.classList.remove('dragging')); document.querySelectorAll('.rl-lane').forEach(x => x.classList.remove('over')); renderRules(); });
+  return chip;
+}
+
+function ruleLane(action, icon, list, total) {
+  const lane = h('section', { class: 'paper rl-lane ' + action, 'data-action': action, 'aria-label': ACTION[action] },
+    h('header', null, h('i', null, svgIcon(icon)), h('h3', null, ACTION[action]), total ? h('span', { class: 'num' }, total) : null,
+      h('button', { class: 'rl-add', type: 'button', title: 'Добавить: ' + ACTION[action].toLowerCase(), 'aria-label': 'Добавить: ' + ACTION[action].toLowerCase(), onclick: () => addRulesDialog('', '', action) }, '+')),
+    h('div', { class: 'rl-list' }, list.length ? list : h('p', { class: 'rl-none' }, total ? 'Ничего не найдено' : 'Перетащите сюда')));
+  const fits = () => ruleDrag && ruleFits(ruleByKey(ruleDrag), action);
+  lane.addEventListener('dragover', e => { if (fits()) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; lane.classList.add('over'); } });
+  lane.addEventListener('dragleave', e => { if (!lane.contains(e.relatedTarget)) lane.classList.remove('over'); });
+  lane.addEventListener('drop', e => { if (!fits()) return; e.preventDefault(); const key = ruleDrag; ruleDrag = ''; ruleMove(key, action); });
+  return lane;
+}
+
 function renderRules() {
   const body = $('#ruleBody');
   if (!body) return;
   renderCats();
-  // Не перестраиваем таблицу, пока пользователь выбирает действие в списке.
-  if (document.activeElement && document.activeElement.tagName === 'SELECT' && body.contains(document.activeElement)) return;
-  const userHits = (STATS && STATS.userHits) || {};
-  const hitsOf = r => userHits[r.kind + '|' + r.value.toLowerCase()] || 0;
-  const n = { proxy: 0, direct: 0, block: 0, zapret: 0 };
-  S.rules.forEach(r => { n[r.action]++; });
-  const parts = [n.proxy && `${n.proxy} через сервер`, n.direct && `${n.direct} напрямую`,
-    n.zapret && `${n.zapret} через zapret`,
-    n.block && `${n.block} ${plural(n.block, 'блокируется', 'блокируются', 'блокируются')}`].filter(Boolean);
-  $('#ruleSummary').textContent = S.rules.length
-    ? `${count(S.rules.length, 'правило', 'правила', 'правил')}: ${parts.join(', ')}. Срабатывают раньше режима.`
-    : 'Срабатывают раньше режима. Можно вставить сразу целый список доменов, IP-адресов и программ.';
-
-  patch('ruleSearch', 'search', () => true
-    ? h('input', { type: 'text', class: 'grow-input search', placeholder: 'Найти правило', value: ruleFilter, oninput: e => { ruleFilter = e.target.value; renderRules(); } })
+  if (ruleDrag) return; // правило сейчас несут мышью
+  const userHits = (STATS && STATS.userHits) || {}, hitsOf = r => userHits[ruleKey(r)] || 0;
+  patch('ruleSearch', String(S.rules.length > 6 || !!ruleFilter), () => S.rules.length > 6 || ruleFilter
+    ? h('input', { type: 'search', class: 'search', placeholder: 'Найти правило', 'aria-label': 'Найти правило', value: ruleFilter, oninput: e => { ruleFilter = e.target.value; renderRules(); } })
     : null);
-
-  const q = ruleFilter.trim().toLowerCase();
-  const visible = S.rules.map((r, i) => [r, i]).filter(([r]) => !q || r.value.toLowerCase().includes(q) || shownValue(r).toLowerCase().includes(q));
-  const LIMIT = 300;
-  // Таблицу (до 300 строк) пересобираем, только когда изменились правила, поиск или счётчики —
+  const clear = $('#rulesClear');
+  if (clear) clear.disabled = !S.rules.length;
+  const q = ruleFilter.trim().toLowerCase(), LIMIT = 300;
+  const visible = S.rules.filter(r => !q || r.value.toLowerCase().includes(q) || shownValue(r).toLowerCase().includes(q));
+  const shown = visible.slice(0, LIMIT), hits = shown.map(hitsOf), max = Math.max(1, ...hits);
+  // Доску (до 300 правил) пересобираем, только когда изменились правила, поиск или счётчики —
   // а не каждую секунду: иначе терялся клик по «×» и фокус, а английский перевод шёл заново.
-  const tableSig = JSON.stringify([S.rules, q, visible.slice(0, LIMIT).map(([r]) => hitsOf(r))]);
-  const same = body.dataset.sig === tableSig;
-  body.dataset.sig = tableSig;
-  if (same) { /* без изменений */ } else if (!S.rules.length) {
-    body.replaceChildren(h('tr', null, h('td', { class: 'empty', colspan: 5 }, 'Своих правил пока нет.')));
-  } else if (!visible.length) {
-    body.replaceChildren(h('tr', null, h('td', { class: 'empty', colspan: 5 }, 'Ничего не найдено.')));
-  } else {
-    body.replaceChildren(...visible.slice(0, LIMIT).map(([r, i]) => h('tr', null,
-      h('td', { class: 'cell-main trunc', title: r.value }, shownValue(r)),
-      h('td', { class: 'cell-sub' }, KIND[r.kind]),
-      h('td', { class: 'r hits' + (hitsOf(r) ? ' hot' : ''), title: 'Соединений по этому правилу за сеанс' }, hitsOf(r) ? `${hitsOf(r)}×` : '—'),
-      h('td', null, h('select', {
-        class: 'tag-select ' + r.action, 'aria-label': 'Действие',
-        onchange: e => { r.action = e.target.value; save(); renderRules(); },
-      }, Object.entries(ACTION).filter(([v]) => v !== 'zapret' || r.kind === 'domain').map(([v, t]) => h('option', { value: v, selected: r.action === v }, t)))),
-      h('td', { class: 'r' }, h('button', {
-        class: 'icon-btn', title: 'Удалить', 'aria-label': `Удалить ${r.value}`,
-        onclick: () => { S.rules.splice(i, 1); save(); renderRules(); },
-      }, '×')))));
-  }
-  const foot = $('#ruleFoot');
-  foot.replaceChildren(...[
-    visible.length > LIMIT ? h('p', { class: 'hint mt' }, `Показаны первые ${LIMIT} из ${visible.length}. Воспользуйтесь поиском.`) : null,
-    S.rules.length ? h('div', { class: 'row end mt' }, h('button', {
-      class: 'btn link danger', onclick: async () => {
-        if (!await ask(`Удалить все ${count(S.rules.length, 'правило', 'правила', 'правил')}? Перед этим можно сделать экспорт.`)) return;
-        S.rules = [];
-        save(0);
-        renderRules();
-      },
-    }, 'Удалить все правила')) : null].filter(Boolean));
+  const sig = JSON.stringify([S.rules, q, hits]);
+  if (body.dataset.sig === sig) return;
+  body.dataset.sig = sig;
+  const focused = document.activeElement?.closest?.('#ruleBody [data-key]')?.dataset.key;
+  body.replaceChildren(...RULE_LANES.map(([action, icon]) => ruleLane(action, icon,
+    shown.map((r, i) => r.action === action ? ruleChip(r, hits[i], hits[i] / max) : null).filter(Boolean), S.rules.filter(r => r.action === action).length)),
+    visible.length > LIMIT ? h('p', { class: 'hint' }, `Показаны первые ${LIMIT} из ${visible.length}. Воспользуйтесь поиском.`) : '');
+  if (focused) body.querySelector(`[data-key="${CSS.escape(focused)}"] .rl-name`)?.focus({ preventScroll: true });
 }
 
 function mergeRules(target, incoming) {
@@ -3924,8 +4006,7 @@ function mergeRules(target, incoming) {
   return res;
 }
 
-function addRulesDialog(text, fileName) {
-  let action = 'proxy';
+function addRulesDialog(text, fileName, action = 'proxy') {
   let parsed = null;
   let timer;
   const ta = h('textarea', {
@@ -4332,58 +4413,68 @@ window.NaivkaExperience?.on('effects.reduced', ({ detail }) => {
 
 function experienceSettings() {
   S.experience ||= { effects: 'balanced', sound: 'off', volume: 20, atmosphere: 'off' };
-  const choose = (key, title, values) => h('label', { class: 'field' }, h('span', null, title),
-    h('select', { 'aria-label': title, onchange: e => { S.experience[key] = e.target.value; window.NaivkaExperience.configure(S.experience); if(typeof WorkspaceUI!=='undefined')WorkspaceUI.apply(); window.NaivkaLean?.refresh(); save(); } },
-      values.map(([value, text]) => h('option', { value, selected: S.experience[key] === value }, text))));
-  return h('div', null,
-    window.InterfacePolish?.settings(),
-    choose('home', 'Главная страница', [['compact','Компактная'],['full','Полная']]),
-    choose('diagram', 'Схема маршрутов', [['branches','Ветви'],['orbit','Орбита'],['tree','Дерево']]),
-    choose('labels', 'Подписи', [['minimal','Минимум: значки'],['full','Полностью']]),
-    choose('effects', 'Интенсивность эффектов', [['off','Выкл.'],['low','Минимум'],['balanced','Баланс'],['full','Полный']]),
-    h('label', { class: 'check' },
+  const choose = (key, title, values, opts) => picks(title, values, () => S.experience[key], v => {
+    S.experience[key] = v; window.NaivkaExperience.configure(S.experience); if (typeof WorkspaceUI !== 'undefined') WorkspaceUI.apply(); window.NaivkaLean?.refresh(); save();
+  }, opts);
+  return [
+    choose('effects', 'Интенсивность эффектов', [['off', 'Выкл.', 'fx0'], ['low', 'Минимум', 'fx1'], ['balanced', 'Баланс', 'fx2'], ['full', 'Полный', 'fx3']],
+      { info: 'Уменьшенное движение и скрытое окно останавливают декоративную анимацию. Атмосфера работает локально, без сервиса погоды.' }),
+    choose('sound', 'Звуковая тема', [['off', 'Без звука', 'snd0'], ['quiet', 'Тихий', 'snd1'], ['digital', 'Цифровой', 'snd2'], ['retro', 'Ретро', 'snd3']]),
+    choose('home', 'Главная страница', [['compact', 'Компактная', 'home1'], ['full', 'Полная', 'home2']]),
+    choose('diagram', 'Схема маршрутов', [['branches', 'Ветви', 'branches'], ['orbit', 'Орбита', 'orbit'], ['tree', 'Дерево', 'tree']]),
+    choose('labels', 'Подписи', [['minimal', 'Минимум: значки', 'label1'], ['full', 'Полностью', 'label2']]),
+    ...(window.InterfacePolish?.settings() || []),
+    choose('atmosphere', 'Атмосфера', [['off', 'Выключена', 'sky0'], ['auto', 'По времени суток', 'sky1'], ['morning', 'Утро', 'sky2'], ['day', 'День', 'sky3'], ['evening', 'Вечер', 'sky4'], ['night', 'Ночь', 'sky5']], { wide: true }),
+    fxNote(),
+    h('label', { class: 'check', 'data-pic': 'gauge' },
       h('input', { type: 'checkbox', checked: !S.experience.keepEffects, onchange: e => { S.experience.keepEffects = !e.target.checked; window.NaivkaExperience.configure(S.experience); save(); rerenderFxNote(); } }),
       h('span', null, h('b', null, 'Снижать эффекты, если компьютер не успевает'), h('small', null, 'Naivka изредка замеряет плавность окна и при заметных рывках убирает часть анимации.'))),
-    fxNote(),
-    choose('sound', 'Звуковая тема', [['off','Без звука'],['quiet','Тихий'],['digital','Цифровой'],['retro','Ретро']]),
-    h('label', { class: 'field' }, h('span', null, 'Громкость'), h('input', { type:'range', min:0, max:100, value:S.experience.volume, 'aria-label':'Громкость', oninput:e=>{ S.experience.volume=Number(e.target.value); window.NaivkaExperience.configure(S.experience); save(); } })),
-    choose('atmosphere', 'Атмосфера', [['off','Выключена'],['auto','По времени суток'],['morning','Утро'],['day','День'],['evening','Вечер'],['night','Ночь']]),
-    h('p', { class:'hint' }, 'Уменьшенное движение и скрытое окно останавливают декоративную анимацию. Атмосфера работает локально, без сервиса погоды.'));
+    h('label', { class: 'field' }, h('span', null, 'Громкость'), h('input', { type: 'range', min: 0, max: 100, value: S.experience.volume, 'aria-label': 'Громкость', oninput: e => { S.experience.volume = Number(e.target.value); window.NaivkaExperience.configure(S.experience); save(); } })),
+  ];
+}
+
+// Выбор картинками: каждый вариант показан рисунком из sections.js, выбранный — подсвечен.
+function picks(title, options, get, set, { wide, info } = {}) {
+  const box = h('div', { class: 'set-opts', role: 'radiogroup', 'aria-label': title });
+  const mark = () => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === get())));
+  box.append(...options.map(([v, text, shot]) => h('button', { class: 'set-opt', type: 'button', role: 'radio', 'data-v': v, onclick: () => { set(v); mark(); } }, Sections.shot(shot), h('span', null, text))));
+  mark();
+  return h('div', { class: 'set-pick' + (wide ? ' wide' : ''), 'data-n': options.length }, h('div', { class: 'set-pick-head' }, h('b', null, title),
+    info ? h('button', { class: 'settings-info', type: 'button', title: 'Подробнее: ' + title, 'aria-label': 'Подробнее: ' + title, onclick: () => settingsHelp(title, h('p', null, info)) }, 'i') : null), box);
 }
 
 function viewSettings() {
   const page = (title, ...items) => ({ title, items: items.filter(Boolean) });
   const section = (title, ...pages) => ({ title, pages: pages.filter(Boolean) });
-  const action = (title, note, onclick) => h('div', { class: 'settings-action' },
-    h('div', null, h('b', null, title), note && h('p', { class: 'hint' }, note)),
+  const action = (title, note, onclick, pic) => h('div', { class: 'settings-action' }, pic && Sections.pic(pic),
+    h('div', { class: 'grow' }, h('b', null, title), note && h('p', { class: 'hint' }, note)),
     h('button', { class: 'btn small', onclick }, 'Открыть'));
   const sections = [
     section('Внешний вид',
       page('Тема', themeTiles(),
-        action('Своя тема', 'Собственные цвета, шрифт и готовые палитры.', editCustomTheme)),
+        action('Своя тема', 'Собственные цвета, шрифт и готовые палитры.', editCustomTheme, 'palette')),
       page('Фон', wallBox()),
-      page('Эффекты и звуки', experienceSettings()),
-      page('Простой режим', h('div', { class: 'settings-action' },
-        h('div', null, h('b', null, 'Простой режим'), h('p', { class: 'hint' }, 'Одна кнопка и выбор: обход блокировок, VPN или оба. Маршрут и переход на рабочий сервер Naivka выбирает сама, сервер можно выбрать или оставить автовыбор. Ваши настройки сохранятся и вернутся, когда выйдете из простого режима.')),
+      page('Эффекты и звуки', ...experienceSettings()),
+      page('Простой режим', h('div', { class: 'settings-action' }, Sections.shot('simple'),
+        h('div', { class: 'grow' }, h('b', null, 'Простой режим'), h('p', { class: 'hint' }, 'Одна кнопка и выбор: обход блокировок, VPN или оба. Маршрут и переход на рабочий сервер Naivka выбирает сама, сервер можно выбрать или оставить автовыбор. Ваши настройки сохранятся и вернутся, когда выйдете из простого режима.')),
         h('button', { class: 'btn small primary', onclick: () => NaivkaSimple.enter() }, 'Включить'))),
-      page('Главный экран', window.Companion && h('button',{class:'btn',onclick:Companion.preferences},'Пейзаж и нагрузка'), h('button', {class:'btn',onclick:()=>HomeLayout.edit()}, 'Настроить экран'), h('p',{class:'hint'},'Порядок, ширина и видимость карточек. Отдельные раскладки для широкого и узкого окна.')),
+      page('Главный экран', window.Companion && action('Пейзаж и нагрузка', '', Companion.preferences, 'image'), action('Настроить экран', 'Порядок, ширина и видимость карточек. Отдельные раскладки для широкого и узкого окна.', () => HomeLayout.edit(), 'grid')),
       page('Цвета', h('p', { class: 'hint gold-only' }, 'У этой темы свои цвета.'),
         h('p', { class: 'hint blocks-only' }, 'У этой темы свои цвета.'), accentPicker(),
         h('div', { class: 'oled-check' }, check('oled', 'Чистый чёрный (OLED)', '', applyTheme))),
       page('Котёнок',
         petGamesSettings(),
         check('mascot', 'Талисман', 'Пиксельный серый котёнок внизу меню: спит, когда Naivka отключена, бегает вместе с трафиком, пугается сбоев. Его можно погладить. По умолчанию выключен.', updateStatus),
-        window.NAIVKA_HOST && h('label', { class: 'check' },
+        window.NAIVKA_HOST && h('label', { class: 'check', 'data-pic': 'hop' },
           h('input', { type: 'checkbox', checked: S.petHopOff !== true, onchange: e => { S.petHopOff = !e.target.checked; save(); } }),
           h('span', null, h('b', null, 'Котёнок спрыгивает на панель задач'), h('small', null, 'Пока окно Naivka открыто, котёнок иногда спрыгивает с его низа на панель задач Windows, бегает там под окном и запрыгивает обратно. Его можно унести мышью на панель задач другого монитора, а отпустить над окном Naivka — вернуть домой.'))),
         window.NAIVKA_HOST && check('petTaskbar', 'Котёнок живёт на панели задач', 'Котёнок гуляет поверх окон, даже когда Naivka закрыта, и прячется при полноэкранной игре или видео. Его можно гладить и переносить, в том числе на другой монитор. Работает, когда талисман включён.', updateStatus)),
-      page('Меню', h('div', { class: 'row' }, h('span', { class: 'hint' }, 'Меню'),
-        segmented([['list', 'Список'], ['wheel', 'Колесо']], () => S.nav === 'wheel' ? 'wheel' : 'list', v => { S.nav = v; save(); applyTheme(); railMark(); }, 'Меню')),
+      page('Меню', picks('Меню', [['list', 'Список', 'list'], ['wheel', 'Колесо', 'wheel']], () => S.nav === 'wheel' ? 'wheel' : 'list', v => { S.nav = v; save(); applyTheme(); railMark(); }, { wide: true }),
         check('achievements', 'Достижения', 'Значки за первый гигабайт, неделю без перерыва, свой сервер и другое — в «Сводке».'))),
     section('Перехват трафика', page('Режим',
       choices('mode', [
-        ['proxy', 'Системный прокси', 'Без прав администратора. Браузеры и большинство программ используют его сами.'],
-        ['tun', 'Весь трафик (TUN)', 'Ловит трафик всех программ, включая те, что игнорируют прокси. Нужны права администратора.'],
+        ['proxy', 'Системный прокси', 'Без прав администратора. Браузеры и большинство программ используют его сами.', Sections.shot('proxy')],
+        ['tun', 'Весь трафик (TUN)', 'Ловит трафик всех программ, включая те, что игнорируют прокси. Нужны права администратора.', Sections.shot('tun')],
       ], () => S.mode, v => { S.mode = v; save(); updateStatus(); }),
       h('div', { id: 'adminBox' }),
       window.NAIVKA_HOST && check('proxyPac', 'Без Naivka — интернет напрямую (PAC)', 'Системный прокси скриптом настройки: если компьютер выключили или Naivka упала, сайты откроются и без неё. Некоторые программы скрипт не понимают и идут мимо сервера — если что-то стало медленнее или отваливается, выключите.'))),
@@ -4393,7 +4484,7 @@ function viewSettings() {
         check('watchdog', 'Следить за соединением', 'Переподключаться после сбоев и смены сети.'),
         check('failover', 'Переходить на рабочий сервер', 'Если выбранный сервер перестал отвечать — временно работать через другой свой, потом вернуться.'),
         check('smartSelect', 'Умный выбор своих серверов', 'Проверять раз в минуту: история успешных запросов, медиана и p95, карантин и защита от частых переключений. Работает в «Автовыборе» и при выборе резерва; ручной выбор сохраняется. Скорость загрузки не измеряется.'),
-        h('button', { class: 'btn small', onclick: () => serverScoresDialog() }, 'Качество серверов'),
+        action('Качество серверов', '', () => serverScoresDialog(), 'gauge'),
         check('sleepReconnect', 'Отключаться перед сном', 'После пробуждения компьютера Naivka подключится снова.')),
       page('Действия',
         check('autoApply', 'Применять изменения сразу', 'Если изменению нужно переподключение, Naivka переподключится сама — без кнопки «Переподключить».'),
@@ -4406,12 +4497,12 @@ function viewSettings() {
       check('showIp', 'Показывать мой IP и страну', 'Как вас видят сайты. Узнаётся через ipwho.is и ipinfo.io.', () => { ip.key = ''; srvGeoKey = ''; }))),
     section('Раздача на другие устройства', page('Подключение',
       h('p', { class: 'hint' }, 'Телевизор, приставка или второй компьютер в той же сети смогут пользоваться подключением Naivka как прокси.'),
-      h('div', { id: 'shareBox' }))),
-    section('Ядро sing-box', page('Обновление', h('div', { id: 'coreBox' }))),
+      h('div', { class: 'set-lead' }, Sections.shot('share'), h('div', { id: 'shareBox' })))),
+    section('Ядро sing-box', page('Обновление', h('div', { class: 'set-lead' }, Sections.shot('core'), h('div', { id: 'coreBox' })))),
     section('Резервная копия', page('Данные',
-      h('p', { class: 'hint' }, 'Серверы, правила и настройки в одном файле. Пароль от копии не восстановить — не забудьте его.'),
-      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: backupDialog }, 'Сохранить копию'),
-        h('button', { class: 'btn', onclick: restoreBackup }, 'Восстановить из копии')))),
+      h('div', { class: 'set-opts two' }, h('button', { class: 'set-opt', type: 'button', onclick: backupDialog }, Sections.shot('save'), h('span', null, 'Сохранить копию')),
+        h('button', { class: 'set-opt', type: 'button', onclick: restoreBackup }, Sections.shot('restore'), h('span', null, 'Восстановить из копии'))),
+      h('p', { class: 'hint' }, 'Серверы, правила и настройки в одном файле. Пароль от копии не восстановить — не забудьте его.'))),
     section('Для опытных',
       page('Сеть', field('mixedPort', 'Порт локального прокси', { type: 'number', min: 1, max: 65535, hint: 'HTTP и SOCKS5 на 127.0.0.1.' }),
         check('ipv4Only', 'Только IPv4', 'Меньше проблем у провайдеров с кривым IPv6.'),
@@ -4422,15 +4513,15 @@ function viewSettings() {
       page('Конфиг', h('label', { class: 'field' }, h('span', null, 'Подробность журнала'),
         h('select', { onchange: e => { S.logLevel = e.target.value; save(); } },
           ['error', 'warn', 'info', 'debug', 'trace'].map(l => h('option', { value: l, selected: S.logLevel === l }, l)))),
-        action('Дополнительные outbounds', 'Свои выходы в формате JSON.', () => editSettingsJSON('extraOutbounds', 'Дополнительные outbounds', '[\n  { "type": "socks", "tag": "work", "server": "10.0.0.5", "server_port": 1080 }\n]', true)),
-        action('Ручные правки конфига', 'Изменения поверх сгенерированного конфига.', () => editSettingsJSON('override', 'Ручные правки конфига', '{\n  "route": { "final": "direct" }\n}', false)),
-        action('Итоговый конфиг', 'Просмотр и копирование.', showSettingsConfig))),
+        action('Дополнительные outbounds', 'Свои выходы в формате JSON.', () => editSettingsJSON('extraOutbounds', 'Дополнительные outbounds', '[\n  { "type": "socks", "tag": "work", "server": "10.0.0.5", "server_port": 1080 }\n]', true), 'swap'),
+        action('Ручные правки конфига', 'Изменения поверх сгенерированного конфига.', () => editSettingsJSON('override', 'Ручные правки конфига', '{\n  "route": { "final": "direct" }\n}', false), 'code'),
+        action('Итоговый конфиг', 'Просмотр и копирование.', showSettingsConfig, 'doc'))),
     section('Приложение',
-      page('Язык · Language', segmented([['ru', 'Русский'], ['en', 'English']], () => S.lang === 'en' ? 'en' : 'ru', async v => {
+      page('Язык · Language', picks('Язык · Language', [['ru', 'Русский', 'ru'], ['en', 'English', 'en']], () => S.lang === 'en' ? 'en' : 'ru', async v => {
         S.lang = v; save(); if (!await saveNow()) return;
         try { localStorage.setItem('naivka-lang', v); } catch (_) { /* загрузим из настроек */ }
         location.reload();
-      }, 'Язык')),
+      }, { wide: true })),
       page('Разделы', check('ownServer', 'Свой сервер', 'Установка своего сервера на VPS. Выключите, если не нужно.', applySections)),
       window.NAIVKA_HOST && page('Окно',
         check('trayMini', 'Мини-окно по щелчку в трее', 'Если выключить, щелчок по значку сразу открывает окно.'),
@@ -4438,8 +4529,8 @@ function viewSettings() {
     section('О программе',
       page('Программа', h('div', { id: 'selfBox' }), check('updateCheck', 'Проверять обновления', 'Устанавливаются только по вашей кнопке.')),
       page('Компоненты', h('div', { id: 'versionsBox' }, AD ? versionsCard(AD.updates) : h('p', { class: 'hint' }, 'Загружаю…'))),
-      page('Помощь', action('Как пользоваться', 'Подсказки по работе с Naivka.', openGuide),
-        action('Написать автору в Telegram', 'Вопросы, ошибки и идеи — @mixazvv.', openFeedback),
+      page('Помощь', action('Как пользоваться', 'Подсказки по работе с Naivka.', openGuide, 'book'),
+        action('Написать автору в Telegram', 'Вопросы, ошибки и идеи — @mixazvv.', openFeedback, 'tg'),
         h('button', { class: 'btn danger', onclick: async () => {
           try { if (!await saveNow()) return; await api('/api/quit', {}); } catch (_) { /* уже закрывается */ }
           setTimeout(() => window.close(), 300);
@@ -4452,6 +4543,8 @@ function viewSettings() {
 // по страницам; крупный редактор открывается отдельно, поэтому ничего не обрезается.
 let settingsCategory = 'Внешний вид';
 const settingsPositions = new Map();
+const SETTINGS_ICON = { 'Внешний вид': 'palette', 'Перехват трафика': 'route', 'Надёжность': 'shield', 'Запуск': 'power', 'Раздача на другие устройства': 'tv', 'Ядро sing-box': 'chip',
+  'Резервная копия': 'box', 'Для опытных': 'code', 'Приложение': 'app', 'О программе': 'info' };
 let settingsDispose = null;
 function settingsScreens(sections) {
   if (settingsDispose) settingsDispose();
@@ -4479,7 +4572,7 @@ function settingsScreens(sections) {
 
   for (const sec of sections) {
     categorySelect.append(h('option', { value: sec.title }, sec.title));
-    nav.append(h('button', { type: 'button', 'data-category': sec.title, onclick: () => selectCategory(sec.title) }, sec.title));
+    nav.append(h('button', { type: 'button', 'data-category': sec.title, onclick: () => selectCategory(sec.title) }, svgIcon(SETTINGS_ICON[sec.title]), h('span', null, sec.title)));
     sec.pages.forEach((tab, ti) => tab.items.forEach(content => {
       const words = [sec.title, tab.title];
       const textNodes = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
@@ -4494,6 +4587,7 @@ function settingsScreens(sections) {
         const title = text.querySelector('b')?.textContent || tab.title;
         const wrap = h('div', { class: 'settings-control' });
         label.replaceWith(wrap); wrap.append(label);
+        if (label.dataset.pic) label.querySelector('input').after(Sections.pic(label.dataset.pic));
         if (desc) {
           const detail = desc.querySelector('small') || desc;
           if (detail.textContent.trim()) wrap.append(h('button', { class: 'settings-info', type: 'button', title: 'Подробнее: ' + title, 'aria-label': 'Подробнее: ' + title,
@@ -4508,7 +4602,9 @@ function settingsScreens(sections) {
         const dlg = settingsHelp(tab.title, inner);
         dlg.addEventListener('close', () => { el.prepend(inner); schedule(); }, { once: true });
       } }, h('span', null, h('b', null, content.querySelector('b,h3')?.textContent || tab.title), h('small', null, 'Открыть параметры')), h('span', { 'aria-hidden': 'true' }, '↗'));
-      const el = h('div', { class: 'settings-item', hidden: true }, h('div', { class: 'settings-context' }, `${sec.title} · ${tab.title}`), inner, open);
+      // Переключатели, поля и выбор картинками — плитки в две колонки, остальное — во всю ширину.
+      const half = content.matches('.settings-control, .field, .set-pick:not(.wide)');
+      const el = h('div', { class: 'settings-item' + (half ? ' half' : ''), hidden: true }, h('div', { class: 'settings-context' }, `${sec.title} · ${tab.title}`), inner, open);
       const item = { el, inner, open, sec: sec.title, tab: ti, searchText: searchText.toLowerCase() };
       all.push(item); body.append(el);
     }));
@@ -4540,11 +4636,14 @@ function settingsScreens(sections) {
   function reflow() {
     frame = 0;
     if (disposed || !view.isConnected || !body.clientHeight) return;
-    const stems = query.length >= 5 ? [query, query.slice(0, -1), query.slice(0, -2)] : [query];
-    const eligible = all.filter(it => query ? stems.some(q => it.searchText.includes(q)) : it.sec === settingsCategory && it.tab === activeTab);
+    // Точное совпадение важнее: без окончания слово ищем, только если целиком его нигде нет.
+    const found = n => all.filter(it => it.searchText.includes(n ? query.slice(0, -n) : query));
+    const eligible = !query ? all.filter(it => it.sec === settingsCategory && it.tab === activeTab)
+      : [0, 1, 2].slice(0, query.length >= 5 ? 3 : 1).reduce((hit, n) => hit.length ? hit : found(n), []);
     const focused = all.find(it => it.el.contains(document.activeElement));
     const available = body.clientHeight;
-    pages = []; let batch = [], used = 0;
+    pages = []; let batch = [], top = 0;
+    body.classList.add('measuring'); // без выравнивания по ряду: нужна собственная высота каждой плитки
     // Сначала показываем кандидатов вместе: временное скрытие активного поля
     // во время замера сбросило бы фокус после ввода символа.
     all.forEach(it => { it.el.hidden = !eligible.includes(it); });
@@ -4561,18 +4660,23 @@ function settingsScreens(sections) {
           } else item.inner.hidden = true;
         }
       }
-      const height = item.el.getBoundingClientRect().height;
+    }
+    body.classList.remove('measuring');
+    for (const item of eligible) {
+      if (item.el.hidden) continue;
+      const r = item.el.getBoundingClientRect();
       // Пустые динамические блоки и пояснения другой темы не занимают страницу.
-      if (height < 1) { item.el.hidden = true; continue; }
-      const gap = batch.length ? 12 : 0;
-      if (batch.length && used + gap + height > available) { pages.push(batch); batch = []; used = 0; }
-      used += (batch.length ? 12 : 0) + height; batch.push(item);
+      if (r.height < 1) { item.el.hidden = true; continue; }
+      if (batch.length && r.bottom - top > available + .5) { pages.push(batch); batch = []; }
+      if (!batch.length) top = r.top;
+      batch.push(item);
     }
     if (batch.length) pages.push(batch);
     if (focused && eligible.includes(focused)) { const at = pages.findIndex(p => p.includes(focused)); if (at >= 0) pageIndex = at; }
     pageIndex = Math.max(0, Math.min(pageIndex, pages.length - 1));
     all.forEach(it => { it.el.hidden = !pages[pageIndex]?.includes(it); });
     empty.hidden = !!pages.length;
+    footer.classList.toggle('single', pages.length < 2 && !query);
     prev.disabled = pageIndex === 0; next.disabled = pageIndex >= pages.length - 1;
     const message = pages.length > 1 ? `${pageIndex + 1} / ${pages.length}` : query ? `${pages.flat().length} найдено` : 'Все параметры';
     if (status.textContent !== message) status.textContent = message;
@@ -4829,9 +4933,9 @@ async function act(path, okText) {
 }
 
 function viewBypass() {
-  return h('div', { class: 'view', style: 'max-width:960px' },
+  return h('div', { class: 'view bypass-view' },
     h('h1', null, 'Обход без сервера'),
-    h('p', { class: 'sub' }, 'Выберите сценарий: сайты и звонки через zapret или Telegram Desktop. Они включаются отдельно.'),
+    h('p', { class: 'sub' }, 'Сайты и звонки открывает zapret, Telegram Desktop — отдельный прокси. Включаются по отдельности.'),
     h('div', { id: 'bypassBox' }, h('p', { class: 'hint' }, 'Загружаю…')));
 }
 
@@ -4839,9 +4943,8 @@ function renderBypass() {
   if (!AD) return;
   const z = AD.zapret, t = AD.telegram;
   // Счётчик соединений Telegram меняется постоянно, а в этом блоке не показывается.
-  const sig = JSON.stringify([z, { ...t, conns: 0 }, AD.updates, AD.conflict, ST && ST.admin, S.zapret, S.telegram]);
+  const sig = JSON.stringify([z, { ...t, conns: 0 }, AD.updates, AD.conflict, ST && [ST.admin, ST.running], S.zapret, S.telegram, S.rules.filter(r => r.action === 'zapret').length]);
   patch('bypassBox', sig, () => [
-    needElevation() ? notice('info', 'zapret нужны права администратора. При включении Windows спросит разрешение, и Naivka сама перезапустится с правами — подключение восстановится.') : null,
     AD.conflict ? notice('error', AD.conflict) : null,
     zapretCard(z),
     telegramCard(t),
@@ -4859,52 +4962,58 @@ function zapretTrouble(z) {
   return 'YouTube и Discord не открываются через zapret.';
 }
 
+// Что стоит на концах дороги: YouTube, Discord и остальные сайты из списков — у каждого своё состояние.
+function zapretMarks(z, state) {
+  const zs = S.zapret, mine = S.rules.filter(r => r.action === 'zapret' && r.kind === 'domain').length;
+  const all = z.degraded && !z.degradedYt && !z.degradedDc, viaServer = !zs.routeDirect && ST && ST.running;
+  const of = bad => state === 'wait' ? 'wait' : !z.running ? 'off' : (bad || all) ? (zs.fallback ? 'server' : 'bad') : viaServer ? 'server' : 'ok';
+  return [
+    { icon: SVC_ICONS.video, label: 'YouTube', state: of(z.degradedYt) },
+    { icon: SVC_ICONS.chat, label: 'Discord', state: of(z.degradedDc) },
+    { icon: SVC_ICONS.globe, label: mine ? 'Ваши сайты' : 'Другие сайты', state: of(z.degradedDc) },
+  ];
+}
+
 function zapretCard(z) {
   const zs = S.zapret;
   if (ST && ST.legacy) {
     return h('section', { class: 'card addon' }, h('div', { class: 'addon-head' }, h('div', null, h('h3', null, 'zapret'),
       h('p', null, 'В Naivka zapret пока работает только на Windows 10 и 11: на Windows 7 ему нужен другой драйвер WinDivert. Заблокированные сайты на этом компьютере идут через ваш сервер Reality.'))));
   }
-  const installed = !!z.installed;
-  const status = !installed ? null
-    : z.pick.active ? h('div', { class: 'addon-status' }, h('span', { class: 'k warn' }), 'Подбираю стратегию…')
-    : z.trial.active ? h('div', { class: 'addon-status' }, h('span', { class: 'k warn' }), 'Идёт ручная проверка — выбранная стратегия не меняется, пока вы не нажмёте «Работает».')
-    : z.running && z.degraded ? h('div', { class: 'addon-status' }, h('span', { class: 'k warn' }), zapretTrouble(z), ' Подберите стратегию заново.' + (zs.fallback ? ' Пока через сервер.' : ''),
+  const installed = !!z.installed, pick = z.pick, trial = z.trial, noAdmin = ST && ST.os === 'windows' && !ST.admin;
+  const road = pick.active || trial.active ? 'wait' : !z.running ? 'off' : z.degraded && !!z.degradedYt === !!z.degradedDc ? 'bad' : 'on'; // открыто хоть что-то — шлагбаум поднят
+  const say = Sections.state;
+  const status = !installed ? say('off', 'Не установлен', 'Антивирус может ругаться на драйвер WinDivert — это не вирус.')
+    : pick.active ? say('wait', 'Подбираю стратегию…', `«${pick.current}» — ${pick.index} из ${pick.count - 1}`)
+    : trial.active ? say('wait', 'Ручная проверка', 'Выбранная стратегия не меняется, пока вы не нажмёте «Работает».')
+    : z.running && z.degraded ? say('bad', 'Не справляется', zapretTrouble(z) + ' Подберите стратегию заново.' + (zs.fallback ? ' Пока через сервер.' : ''),
         zs.fallback ? h('button', { class: 'btn small', title: 'Снова пустить сайты zapret напрямую. Если zapret правда не справляется, Naivka заметит это за несколько минут', onclick: () => act('/api/zapret/restore', 'Сайты zapret снова идут напрямую') }, 'Вернуть на zapret') : null)
-    : z.running ? h('div', { class: 'addon-status' }, h('span', { class: 'k on' }), `Работает: «${z.strategy}», ${fmtDur(Date.now() / 1000 - z.since)}. В списках ${count(z.domains, 'домен', 'домена', 'доменов')}.`)
-    : z.lastError ? h('div', { class: 'addon-status' }, h('span', { class: 'k err' }), z.lastError)
-    : h('div', { class: 'addon-status' }, h('span', { class: 'k' }), 'Выключен.');
-  const pick = z.pick;
-  const trial = z.trial;
-  const pickBox = pick.active ? h('div', { class: 'mt' },
-      h('div', { class: 'row' }, h('span', null, `Проверяю «${pick.current}» — ${pick.index} из ${pick.count - 1}`), h('span', { class: 'spacer' }),
-        h('button', { class: 'btn small', onclick: () => act('/api/zapret/pick/cancel') }, 'Остановить')),
-      h('div', { class: 'pick-bar' }, h('span', { style: `width:${pick.index / Math.max(1, pick.count - 1) * 100}%` })),
-      h('p', { class: 'hint' }, 'Пока идёт подбор, YouTube и Discord могут подтормаживать.'))
-    : null;
+    : z.running ? say('on', 'Работает', [fmtDur(Date.now() / 1000 - z.since), z.domains ? count(z.domains, 'домен', 'домена', 'доменов') : ''].filter(Boolean).join(' · '))
+    : z.lastError ? say('bad', 'Не запустился', z.lastError)
+    : say('off', 'Выключен', needElevation() ? 'При включении Windows спросит разрешение администратора.' : '');
   const results = !pick.active && !trial.active && pick.results && pick.results.length ? pickTable(pick, zs) : null;
-  return h('section', { class: 'card addon' },
+  return h('section', { class: 'card addon', 'data-state': road },
     h('div', { class: 'addon-head' },
-      h('div', null, h('h3', null, 'Сайты и звонки', verLabel(z)),
-        h('p', null, 'zapret: обход DPI для YouTube, Discord и сайтов из ваших правил. Эти сайты идут напрямую.')),
-      installed ? sw(zs.enabled, z.pick.active, v => { S.zapret.enabled = v; save(0); if (v && needElevation()) elevateFor('zapret'); }, zs.enabled ? 'Включён' : 'Выключен') : null),
+      h('div', null, h('h3', null, 'Сайты и звонки', installed && verLabel(z)),
+        h('p', { class: 'hint' }, 'zapret обходит замедление YouTube, Discord и сайтов из ваших правил — напрямую, без сервера.')),
+      installed ? sw(zs.enabled, pick.active, v => { S.zapret.enabled = v; save(0); if (v && needElevation()) elevateFor('zapret'); }, zs.enabled ? 'Включён' : 'Выключен')
+        : h('button', { class: 'btn primary', disabled: !!z.busy, onclick: () => act('/api/zapret/install') }, 'Установить zapret')),
+    Sections.road(road, zapretMarks(z, road)),
     status,
-    !installed ? h('div', { class: 'row mt' },
-      h('button', { class: 'btn primary', disabled: !!z.busy, onclick: () => act('/api/zapret/install') }, 'Установить zapret'),
-      h('span', { class: 'hint' }, 'Антивирус может ругаться на драйвер WinDivert — это не вирус.')) : null,
+    pick.active ? h('div', { class: 'pick-row' }, h('div', { class: 'pick-bar' }, h('span', { style: `width:${pick.index / Math.max(1, pick.count - 1) * 100}%` })),
+      h('button', { class: 'btn small', title: 'Пока идёт подбор, YouTube и Discord могут подтормаживать.', onclick: () => act('/api/zapret/pick/cancel') }, 'Остановить')) : null,
     busyLine(z),
     z.error ? h('p', { class: 'err-text' }, z.error) : null,
     installed && trial.active ? trialPanel(z) : null,
     installed && !trial.active ? h('div', { class: 'strat-row' },
       h('span', { class: 'hint' }, 'Стратегия'),
-      h('select', { disabled: pick.active, onchange: e => { S.zapret.strategy = e.target.value; save(0); } },
+      h('select', { 'aria-label': 'Стратегия', disabled: pick.active, onchange: e => { S.zapret.strategy = e.target.value; save(0); } },
         z.strategies.map(n => h('option', { value: n, selected: n === zs.strategy }, n))),
-      h('button', { class: 'btn', disabled: pick.active || (ST && ST.os === 'windows' && !ST.admin), onclick: () => pickStrategy(false), title: 'Останавливается на первой стратегии, которая открыла всё' }, 'Подобрать автоматически'),
-      h('details',{class:'secondary-actions'},h('summary',{class:'btn'},'Другие проверки'),h('div',{class:'row'},
-      h('button', { class: 'btn', disabled: pick.active || (ST && ST.os === 'windows' && !ST.admin), onclick: () => pickStrategy(true), title: 'Проверяет все стратегии и выбирает самую быструю' }, 'Проверить все стратегии'),
-      h('button', { class: 'btn', disabled: pick.active || (ST && ST.os === 'windows' && !ST.admin), onclick: () => startTrial(z) }, 'Проверить вручную'))),
+      h('button', { class: 'btn' + (z.degraded ? ' primary' : ''), disabled: pick.active || noAdmin, onclick: () => pickStrategy(false), title: 'Останавливается на первой стратегии, которая открыла всё' }, 'Подобрать автоматически'),
+      h('details', { class: 'secondary-actions' }, h('summary', { class: 'btn' }, 'Другие проверки'), h('div', { class: 'row' },
+        h('button', { class: 'btn', disabled: pick.active || noAdmin, onclick: () => pickStrategy(true), title: 'Проверяет все стратегии и выбирает самую быструю' }, 'Проверить все стратегии'),
+        h('button', { class: 'btn', disabled: pick.active || noAdmin, onclick: () => startTrial(z) }, 'Проверить вручную'))),
       z.latest && z.installed !== z.latest ? h('button', { class: 'btn', disabled: !!z.busy, onclick: () => act('/api/zapret/install') }, `Обновить до ${z.latest}`) : null) : null,
-    pickBox,
     installed && !pick.active && !trial.active ? sitesBox(z) : null,
     results,
     installed ? more('Настройки zapret', [zs.gameFilter !== 'off' && 'режим игр', zs.ipset !== 'none' && 'ipset ' + zs.ipset, zs.routeDirect ? 'сайты напрямую' : 'сайты через сервер'].filter(Boolean).join(', '),
@@ -4922,33 +5031,31 @@ function zapretCard(z) {
 }
 
 function telegramCard(t) {
-  const ts = S.telegram;
-  const installed = !!t.installed;
-  return h('section', { class: 'card addon' },
+  const ts = S.telegram, installed = !!t.installed, say = Sections.state;
+  const road = t.running ? 'on' : t.lastError ? 'bad' : 'off';
+  return h('section', { class: 'card addon', 'data-state': road },
     h('div', { class: 'addon-head' },
-      h('div', null, h('h3', null, 'Telegram без сервера', verLabel(t)),
-        h('p', null, 'Прокси для Telegram Desktop: работает даже без вашего сервера.')),
-      installed ? sw(ts.enabled, false, v => { S.telegram.enabled = v; save(0); }, ts.enabled ? 'Включён' : 'Выключен') : null),
-    installed ? h('div', { class: 'addon-status' }, h('span', { class: 'k ' + (t.running ? 'on' : t.lastError ? 'err' : '') }),
-      t.running ? `Работает на 127.0.0.1:${t.port}` : t.lastError || 'Выключен.') : null,
-    !installed ? h('div', { class: 'row mt' },
-      h('button', { class: 'btn', disabled: !!t.busy, onclick: () => act('/api/tg/install') }, 'Установить tg-ws-proxy'),
-      h('span', { class: 'hint' }, 'Антивирусы иногда ошибочно ругаются на неё.')) : null,
+      h('div', null, h('h3', null, 'Telegram без сервера', installed && verLabel(t)),
+        h('p', { class: 'hint' }, 'Прокси для Telegram Desktop: работает даже без вашего сервера.')),
+      installed ? sw(ts.enabled, false, v => { S.telegram.enabled = v; save(0); }, ts.enabled ? 'Включён' : 'Выключен')
+        : h('button', { class: 'btn primary', disabled: !!t.busy, onclick: () => act('/api/tg/install') }, 'Установить tg-ws-proxy')),
+    Sections.road(road, [{ icon: SVC_ICONS.send, label: 'Telegram', state: road === 'on' ? 'ok' : road, note: road === 'on' ? 'в объезд' : '' }], true),
+    !installed ? say('off', 'Не установлен', 'Антивирусы иногда ошибочно ругаются на неё.')
+      : t.running ? say('on', 'Работает', `127.0.0.1:${t.port}`) : t.lastError ? say('bad', 'Не запустился', t.lastError) : say('off', 'Выключен', ''),
     busyLine(t),
     t.error ? h('p', { class: 'err-text' }, t.error) : null,
-    installed ? h('div', { class: 'row mt' },
-      h('button', { class: 'btn', disabled: !t.running, onclick: () => act('/api/tg/open', 'Telegram должен предложить подключить прокси') }, 'Подключить Telegram'),
+    installed ? h('div', { class: 'strat-row' },
+      h('button', { class: 'btn' + (t.running ? ' primary' : ''), disabled: !t.running, title: 'Откроется Telegram Desktop — нажмите «Подключить».', onclick: () => act('/api/tg/open', 'Telegram должен предложить подключить прокси') }, 'Подключить Telegram'),
       h('button', { class: 'btn', onclick: async () => { try { await navigator.clipboard.writeText(t.link); toast('Ссылка скопирована'); } catch (_) { toast('Не удалось скопировать', true); } } }, 'Скопировать ссылку'),
       t.latest && t.installed !== t.latest ? h('button', { class: 'btn', disabled: !!t.busy, onclick: () => act('/api/tg/install') }, `Обновить до ${t.latest}`) : null) : null,
-    installed ? h('p', { class: 'hint mt' }, 'Откроется Telegram Desktop — нажмите «Подключить».') : null,
-    installed ? more('Порт', String(ts.port),
+    installed ? more('Настройки прокси', `порт ${ts.port}`,
+      h('label', { class: 'check' },
+        h('input', { type: 'checkbox', checked: ts.viaServer !== false, onchange: e => { S.telegram.viaServer = e.target.checked; save(0); } }),
+        h('span', null, h('b', null, 'Пока Naivka подключена — через сервер'),
+          h('small', null, 'Если провайдер режет прямые соединения с серверами Telegram, без этого Telegram не загрузится. Без подключения tg-ws-proxy работает напрямую, как раньше.'))),
       h('div', { class: 'grid2' }, h('label', { class: 'field' }, h('span', null, 'Порт прокси'),
         h('input', { type: 'number', value: ts.port, min: 1, max: 65535, onchange: e => { S.telegram.port = parseInt(e.target.value, 10) || 1443; save(0); } }))),
-      h('p', { class: 'hint' }, 'После смены порта заново нажмите «Подключить Telegram».')) : null,
-    installed ? h('label', { class: 'check mt' },
-      h('input', { type: 'checkbox', checked: ts.viaServer !== false, onchange: e => { S.telegram.viaServer = e.target.checked; save(0); } }),
-      h('span', null, h('b', null, 'Пока Naivka подключена — через сервер'),
-        h('small', null, 'Если провайдер режет прямые соединения с серверами Telegram, без этого Telegram не загрузится. Без подключения tg-ws-proxy работает напрямую, как раньше.'))) : null);
+      h('p', { class: 'hint' }, 'После смены порта заново нажмите «Подключить Telegram».')) : null);
 }
 
 const componentDownloads = [
@@ -5141,7 +5248,7 @@ function wlCard() {
   return h('section', { class: 'card addon' },
     h('div', { class: 'addon-head' },
       h('div', null, h('h3', null, 'Запасная подписка для белых списков', h('span', { class: 'ver' }, 'zieng2/wl')),
-        h('p', null, 'Запасные серверы на случай белых списков на мобильном интернете. Включаются сами, когда ваши серверы не отвечают.')),
+        h('p', { class: 'hint' }, 'Запасные серверы на случай белых списков на мобильном интернете. Включаются сами, когда ваши серверы не отвечают.')),
       sw(on, false, v => { S.wl.enabled = v; save(0); if (v) setTimeout(() => act('/api/wl/refresh'), 600); }, on ? 'Включена' : 'Выключена')),
     on ? h('div', { class: 'addon-status' }, h('span', { class: 'k ' + (w.error ? 'err' : w.active ? 'warn' : w.used ? 'on' : '') }),
       w.busy ? 'Загружаю подписку…' : w.error ? w.error :
@@ -5177,7 +5284,6 @@ async function refreshTraffic() {
 
 function viewTraffic() {
   return h('div', null,
-    h('p', { class: 'sub' }, 'Сколько прошло через сервер и мимо него — по дням.'),
     h('div', { id: 'trafficBox', 'aria-label': 'Загружаю…' },
       h('div', { class: 'skel', style: 'width:180px;height:12px' }),
       h('div', { class: 'skel', style: 'width:240px;height:30px;margin-top:8px' }),
@@ -5218,8 +5324,9 @@ function renderTraffic() {
   const y = v => (bottom - top) * v / max;
   const tip = h('div', { class: 'chart-tip', hidden: true });
   const cols = [], hits = [];
+  const square = ['blocks', 'gold'].includes(document.documentElement.dataset.scene);
   const topRound = (x, yTop, w, hgt) => {
-    const r = Math.min(4, hgt, w / 2);
+    const r = square ? 0 : Math.min(4, hgt, w / 2);
     return `M${x} ${yTop + hgt}V${yTop + r}Q${x} ${yTop} ${x + r} ${yTop}H${x + w - r}Q${x + w} ${yTop} ${x + w} ${yTop + r}V${yTop + hgt}Z`;
   };
   days.forEach((d, i) => {
@@ -5277,7 +5384,7 @@ function renderTraffic() {
     h('tbody', null, rows.filter(([, v]) => v && tsum(v) > 0).map(([n, v]) => h('tr', null,
       h('td', { class: n.startsWith('  ') ? 'cell-sub' : '', style: n.startsWith('  ') ? 'padding-left:24px' : '' }, n.trim()),
       h('td', { class: 'r num' }, fmtBytes(v[0])), h('td', { class: 'r num' }, fmtBytes(v[1])), h('td', { class: 'r num' }, fmtBytes(tsum(v))))))));
-  box.replaceChildren(head, h('div', { class: 'panel mt', style: 'padding:14px 14px 8px' }, chart, legend), table);
+  box.replaceChildren(h('section', { class: 'card sum-days' }, head, chart, legend), table);
 }
 
 // ---------- тест скорости ----------
@@ -5288,17 +5395,15 @@ async function refreshSpeed() {
 }
 
 function viewSpeed() {
-  return h('div', null,
-    h('p', { class: 'sub' }, 'Скорость и задержка напрямую и через каждый ваш сервер.'),
-    h('div', { class: 'row' },
+  return h('section', { class: 'card race-card' },
+    h('div', { class: 'race-head' }, h('h2', null, 'Какой путь быстрее?'),
+      h('p', { class: 'hint' }, 'За минуту Naivka измерит задержку и скорость загрузки напрямую и через каждый ваш сервер — и покажет, насколько каждый медленнее прямого.'),
+      h('span', { class: 'hint', id: 'speedNote' }, ST && !ST.running ? 'Сейчас Naivka отключена — будет замер только напрямую.' : ''),
       h('button', { class: 'btn primary', id: 'speedBtn', onclick: async () => {
         try { await api('/api/speedtest', {}); } catch (e) { toast(e.message, true); }
         refreshSpeed();
-      } }, 'Запустить тест'),
-      h('span', { class: 'hint', id: 'speedNote' }, ST && !ST.running ? 'Сейчас Naivka отключена — будет замер только напрямую.' : '')),
-    h('div', { class: 'panel mt' }, h('table', { class: 'table speed' },
-      h('thead', null, h('tr', null, h('th', null, 'Маршрут'), h('th', { class: 'r' }, 'Задержка'), h('th', null, 'Скорость загрузки'), h('th', { class: 'r' }, 'К прямому'))),
-      h('tbody', { id: 'speedBody' }))));
+      } }, 'Запустить тест')),
+    h('div', { class: 'race', id: 'speedBody', role: 'list' }));
 }
 
 function renderSpeed() {
@@ -5309,29 +5414,28 @@ function renderSpeed() {
   const rows = (SPEED && SPEED.rows) || [];
   const note = $('#speedNote');
   if (note && SPEED && SPEED.at && rows.length) note.textContent = (SPEED.active ? 'Замер начат в ' : 'Последний замер — в ') + fmtTime(SPEED.at);
-  if (!rows.length) {
-    body.replaceChildren(h('tr', null, h('td', { class: 'speed-empty', colspan: 4 },
-      svgIcon('gauge'),
-      h('b', null, 'Какой путь быстрее?'),
-      h('span', { class: 'hint' }, 'За минуту Naivka измерит задержку и скорость загрузки напрямую и через каждый ваш сервер — и покажет, насколько каждый медленнее прямого.'),
-      h('button', { class: 'btn primary', onclick: () => $('#speedBtn') && $('#speedBtn').click() }, 'Запустить тест'))));
+  const lane = (r, right, part) => {
+    const cc = r.kind === 'server' || r.kind === 'wl' ? nameCountry(r.name) : '';
+    const row = h('div', { class: 'race-row ' + (r.kind === 'direct' ? 'direct' : 'proxy'), role: 'listitem', 'data-state': r.state || 'idle' },
+      h('span', { class: 'race-flag', 'aria-hidden': 'true' }, cc ? flag(cc) : h('i', { class: 'way-ico' }, svgIcon(r.kind === 'direct' ? 'globe' : 'server'))),
+      h('span', { class: 'race-name' }, h('b', null, splitFlag(r.name).name), h('small', null, r.kind === 'direct' ? 'без сервера' : r.kind === 'wl' ? 'подписка' : 'ваш сервер')),
+      h('span', { class: 'race-track', 'aria-hidden': 'true' }, h('i')), right);
+    row.style.setProperty('--part', part.toFixed(3));
+    return row;
+  };
+  if (!rows.length) { // замеров ещё не было — пустые дорожки тех, кто побежит
+    patch('speedBody', 'idle|' + S.servers.map(x => x.name).join('|'), () => [{ kind: 'direct', name: 'Напрямую' }, ...S.servers.slice(0, 4).map(x => ({ kind: 'server', name: x.name || x.host }))].map(r => lane(r, h('span', { class: 'race-val' }), 0)));
     return;
   }
   const max = Math.max(1, ...rows.map(r => r.mbps || 0));
   const direct = rows.find(r => r.kind === 'direct');
-  body.replaceChildren(...rows.map(r => {
+  patch('speedBody', JSON.stringify([rows, LOCALE]), () => rows.map(r => {
     const vs = r.kind !== 'direct' && direct && direct.mbps > 0 && r.mbps > 0 ? Math.round((r.mbps / direct.mbps - 1) * 100) : null;
-    return h('tr', null,
-      h('td', null, h('div', { class: 'cell-main' }, r.name), h('div', { class: 'cell-sub' }, r.kind === 'direct' ? 'без сервера' : r.kind === 'wl' ? 'подписка' : 'ваш сервер')),
-      h('td', { class: 'r num' }, r.state === 'done' || r.state === 'ping' ? `${r.ping} мс` : ''),
-      h('td', null, r.state === 'wait' || r.state === 'ping' ? h('span', { class: 'hint' }, 'в очереди')
-        : r.state === 'run' ? h('span', { class: 'hint' }, 'меряю…')
-        : r.state === 'error' ? h('span', { class: 'err-text' }, r.error)
-        : h('div', { class: 'row', style: 'flex-wrap:nowrap' },
-          h('div', { class: 'score-bar', style: 'flex:1;height:8px' }, h('span', { style: `width:${r.mbps / max * 100}%;background:${r.kind === 'direct' ? 'var(--direct)' : 'var(--tunnel)'}` })),
-          h('b', { class: 'num', style: 'min-width:92px;text-align:right' }, `${r.mbps.toLocaleString(LOCALE, { maximumFractionDigits: 1 })} Мбит/с`))),
-      h('td', { class: 'r num ' + (vs === null ? 'cell-sub' : vs >= -15 ? 'delay good' : vs >= -50 ? 'delay mid' : 'delay bad') },
-        vs === null ? '—' : (vs > 0 ? '+' : '') + vs + '%'));
+    const done = r.state === 'done', ping = done || r.state === 'ping' ? `${r.ping} мс` : '';
+    return lane(r, h('span', { class: 'race-val' },
+      done ? h('b', { class: 'num' }, r.mbps.toLocaleString(LOCALE, { maximumFractionDigits: 1 }), h('small', null, ' Мбит/с'))
+        : r.state === 'error' ? h('span', { class: 'err-text' }, r.error) : h('span', { class: 'hint' }, r.state === 'run' ? 'меряю…' : 'в очереди'),
+      h('small', { class: 'num' }, ping, vs === null ? null : h('i', { class: vs >= -15 ? 'good' : vs >= -50 ? 'mid' : 'bad', title: 'К прямому' }, (vs > 0 ? '+' : '') + vs + '%'))), done ? r.mbps / max : 0);
   }));
 }
 

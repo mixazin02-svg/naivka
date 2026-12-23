@@ -32,7 +32,7 @@
     const parts = [
       { key: 'proxy', name: 'Через сервер', color: 'var(--chart-tunnel, var(--tunnel))', v: (t[0] || 0) + (t[1] || 0) },
       { key: 'direct', name: 'Напрямую', color: 'var(--chart-direct, var(--direct))', v: (t[2] || 0) + (t[3] || 0) },
-      { key: 'zapret', name: 'zapret', color: 'var(--warn)', v: (t[4] || 0) + (t[5] || 0) },
+      { key: 'zapret', name: 'zapret', color: 'var(--zapret)', v: (t[4] || 0) + (t[5] || 0) },
       { key: 'tg', name: 'Telegram', color: 'var(--tg, var(--direct))', v: (t[6] || 0) + (t[7] || 0) },
     ];
     const sum = parts.reduce((a, p) => a + p.v, 0);
@@ -202,29 +202,6 @@
     });
   }
 
-  // ---------- Правила: распределение по действиям и «нагрев» по срабатываниям ----------
-  function rules() {
-    const sum = document.getElementById('ruleSummary'), body = document.getElementById('ruleBody');
-    if (!sum || !body) return;
-    const list = g('S')?.rules || [];
-    let bar = sum.parentElement.querySelector(':scope > .ins-dist');
-    if (!list.length) { bar?.remove(); return; }
-    if (!bar) { bar = el('div', 'ins-dist', { role: 'img' }); sum.after(bar); }
-    const n = { proxy: 0, direct: 0, zapret: 0, block: 0 };
-    list.forEach(r => { if (r.action in n) n[r.action]++; });
-    const sig = JSON.stringify(n);
-    if (bar.dataset.sig !== sig) {
-      bar.dataset.sig = sig;
-      const names = { proxy: 'через сервер', direct: 'напрямую', zapret: 'через zapret', block: 'блокируются' };
-      bar.replaceChildren(...Object.entries(n).filter(([, v]) => v).map(([k, v]) => { const s = el('i', 'ins-dist-' + k); s.style.flexGrow = v; s.dataset.tip = `${v} ${names[k]}`; s.title = `${v} ${names[k]}`; return s; }));
-      bar.setAttribute('aria-label', Object.entries(n).filter(([, v]) => v).map(([k, v]) => `${v} ${names[k]}`).join(', '));
-    }
-    // Нагрев: доля срабатываний правила от самого «горячего».
-    const cells = [...body.querySelectorAll('td.hits')];
-    const vals = cells.map(c => parseInt(c.textContent, 10) || 0), max = Math.max(1, ...vals);
-    cells.forEach((c, i) => c.style.setProperty('--heat', (vals[i] / max).toFixed(3)));
-  }
-
   // ---------- Меню: точки состояния у значков ----------
   function navDots() {
     const servers = document.querySelector('.nav-item[data-view="servers"]'), diag = document.querySelector('.nav-item[data-view="diag"]');
@@ -240,7 +217,7 @@
 
   function tick() {
     if (document.hidden || !g('S')) return;
-    for (const f of [homeChart, homeRing, liveSummary, launchPing, serverGauges, rules, navDots]) { try { f(); } catch (e) { /* оформление не должно ломать приложение */ } }
+    for (const f of [homeChart, homeRing, liveSummary, launchPing, serverGauges, navDots]) { try { f(); } catch (e) { /* оформление не должно ломать приложение */ } }
   }
   let queued = 0;
   const soon = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; tick(); }); };

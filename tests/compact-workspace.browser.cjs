@@ -218,10 +218,11 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await page.getByRole('dialog').getByRole('button',{name:'Удалить',exact:true}).click();
   await page.getByRole('button',{name:'Подтвердить',exact:true}).click();
   await page.waitForFunction(()=>!S.servers.some(s=>s.id===beforeDelete.id));
-  await page.evaluate(()=>{const o={id:'delete-own',host:'vps.example.invalid',sshUser:'root',sshPort:22};S.ownHosts.push(o);const box=h('div',{id:'deleteOwnTest'},hostCard(o));document.body.append(box);});
-  await page.locator('#deleteOwnTest').getByRole('button',{name:'Убрать сервер из списка',exact:true}).click();
+  await page.evaluate(()=>{const o={id:'delete-own',host:'vps.example.invalid',sshUser:'root',sshPort:22};S.ownHosts.push(o);const box=h('div',{id:'deleteOwnTest'},hostCard(o));document.body.append(box);OwnStatus.paint(true);});
+  const forget=async()=>{await page.locator('#deleteOwnTest').getByRole('button',{name:'Ещё',exact:true}).click();await page.getByRole('menuitem',{name:'Убрать сервер из списка',exact:true}).click();};
+  await forget();
   await page.keyboard.press('Escape');assert(await page.evaluate(()=>S.ownHosts.some(s=>s.id==='delete-own')));
-  await page.locator('#deleteOwnTest').getByRole('button',{name:'Убрать сервер из списка',exact:true}).click();
+  await forget();
   await page.getByRole('button',{name:'Подтвердить',exact:true}).click();
   await page.waitForFunction(()=>!S.ownHosts.some(s=>s.id==='delete-own'));await page.locator('#deleteOwnTest').evaluate(e=>e.remove());
   await page.evaluate(()=>installServerDialog());

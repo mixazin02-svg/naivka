@@ -244,7 +244,7 @@ p { margin: 0 0 10px; }
 button.br-node { pointer-events: auto; cursor: pointer; }
 button.br-node:hover .br-disc { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 25%, transparent); }
 .br-node[data-key="proxy"] { --c: var(--tunnel); }
-.br-node[data-key="zapret"] { --c: var(--warn); }
+.br-node[data-key="zapret"] { --c: var(--zapret); }
 .br-node[data-key="tg"] { --c: var(--tg); }
 .br-node.side { transform: translate(-22px, -22px); align-items: start; grid-auto-flow: column; align-items: center; gap: 10px; text-align: left; justify-items: start; }
 .br-node.comp { transform: translate(-50%, 0); }
@@ -483,8 +483,6 @@ label.field > span { font-size: 13px; color: var(--muted); }
 .empty::before { content: ""; display: block; width: 96px; height: 38px; margin: 0 auto 12px; background: var(--faint); opacity: .7;
   -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20120%2048%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2724%27%20r%3D%277%27/%3E%3Ccircle%20cx%3D%27108%27%20cy%3D%2724%27%20r%3D%277%27/%3E%3Cpath%20d%3D%27M19%2024c18%200%2022-14%2041-14s23%2014%2041%2014%27%20stroke-dasharray%3D%271%206%27/%3E%3Cpath%20d%3D%27M19%2024c18%200%2022%2014%2041%2014s23-14%2041-14%27%20opacity%3D%27.5%27%20stroke-dasharray%3D%271%206%27/%3E%3Ccircle%20cx%3D%2760%27%20cy%3D%2710%27%20r%3D%274%27%20fill%3D%27black%27%20stroke%3D%27none%27/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20120%2048%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2724%27%20r%3D%277%27/%3E%3Ccircle%20cx%3D%27108%27%20cy%3D%2724%27%20r%3D%277%27/%3E%3Cpath%20d%3D%27M19%2024c18%200%2022-14%2041-14s23%2014%2041%2014%27%20stroke-dasharray%3D%271%206%27/%3E%3Cpath%20d%3D%27M19%2024c18%200%2022%2014%2041%2014s23-14%2041-14%27%20opacity%3D%27.5%27%20stroke-dasharray%3D%271%206%27/%3E%3Ccircle%20cx%3D%2760%27%20cy%3D%2710%27%20r%3D%274%27%20fill%3D%27black%27%20stroke%3D%27none%27/%3E%3C/svg%3E") center / contain no-repeat; }
 td.empty::before { margin-bottom: 8px; }
-.hits { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.hits.hot { color: var(--ink); font-weight: 600; }
 .tag-select { border: 0; border-radius: 10px; min-height: 0; padding: 2px 8px; font-size: 12.5px; cursor: pointer; }
 .tag-select.proxy { background: var(--tunnel-soft); color: var(--tunnel); }
 .tag-select.direct { background: var(--direct-soft); color: var(--direct); }
@@ -641,7 +639,7 @@ dialog h2 { margin-top: 0; }
 .leg-name { color: var(--muted); }
 .leg-share { color: var(--faint); font-size: 11px; }
 .area { opacity: .6; }
-.dot.zapret { background: var(--warn); }
+.dot.zapret { background: var(--zapret); }
 .dot.tg { background: var(--tg); }
 
 .proc-list { max-height: 46vh; overflow: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; }
@@ -923,11 +921,6 @@ body.mini-mode { overflow: hidden; height: auto; background: var(--surface); }
 .tile-v { gap: 6px; }
 .tile-v .hint { margin-left: 6px; }
 .tile-v .hint:first-child { margin-left: 0; }
-.own-protos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.own-proto { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--ink) 3%, transparent); }
-.own-proto span { color: var(--muted); font-size: 13px; }
-:root[data-skin="gold"] .own-proto { border-radius: 0; }
-@media (max-width: 760px) { .own-protos { grid-template-columns: 1fr; } }
 .sig { display: none; }
 
 /* Оформление «Пикселей» — pixels.css; графика кнопки скрыта в остальных темах. */
@@ -1130,12 +1123,6 @@ body:has(.route-pop) .br-leaf .why { display: none !important; }
 
 
 /* Правила: блоки «Режим», «Особые случаи», «Куда идут соединения»; у разделов заголовок, пояснение и кнопки — по строкам. */
-.rules-card { margin-top: 16px; padding: 16px 18px; display: grid; gap: 10px; }
-.rules-card > h2 { font-size: 16px; }
-.rules-card .mode-desc { margin: 0; }
-.sec-head { display: grid; gap: 6px; margin: 28px 0 12px; }
-.sec-head .sub { margin: 0; }
-.sec-tools { flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .toggle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; }
 .toggle-grid > .check { margin: 0; padding: 14px 16px; border-radius: var(--r-md); background: var(--raised); border: 1px solid var(--line); align-items: flex-start; }
 .toggle-grid > .check:hover:not(:has(input:disabled)) { border-color: var(--muted); }
@@ -1148,8 +1135,6 @@ body:has(.route-pop) .br-leaf .why { display: none !important; }
 .cat-row b { color: var(--ink); font-weight: 600; }
 :root[data-skin="blocks"] :is(.toggle-grid .check, .cat-row i, .theme-tile, .theme-prev) { border-radius: 0; }
 
-.rules-card > h2 { margin: 0; }
-.rules-card > .seg { justify-self: start; }
 
 /* ---------- Свой фон окна ----------
    Слой под всем интерфейсом: файл (или пиксельный холст) на весь экран «с обрезкой», поверх — затемнение,
@@ -1251,9 +1236,6 @@ body[data-state="wait"] .wall.react .wall-tint::after, body[data-state="revive"]
 /* Друзья на своём сервере */
 .friends { display: flex; flex-direction: column; gap: 12px; }
 .friends-card { display: flex; flex-direction: column; gap: 12px; }
-.friends-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.friends-card .panel { margin: 0; }
-.friends-card .empty { margin: 0; }
 .friend-state { font-weight: 600; }
 .friend-state.ok { color: var(--tunnel); }
 .friend-state.paused { color: var(--warn); }

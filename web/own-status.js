@@ -143,55 +143,61 @@ window.OwnStatus = (() => {
   }
 
   function card(o) {
-    const H = health(o), r = H.report, m = r && r.metrics, fr = FRIENDS[o.id];
+    const H = health(o), r = H.report, m = r && r.metrics;
     const sing = check(r, 'service_sing-box'), warn = (r && r.checks || []).filter(c => c.level === 'warning').length;
-    const head = h('div', { class: 'os-head' },
-      h('span', { class: 'os-led', 'data-state': H.state, 'aria-hidden': 'true' }),
-      h('div', { class: 'os-word' }, h('b', null, H.word),
-        h('small', null, [H.inUse ? 'вы подключены через него' : '',
-          H.best ? H.best.d.ms + ' мс · ' + protoName(H.best.sv) : '',
-          H.list.length ? H.live.length + ' из ' + H.list.length + ' протоколов' : 'протоколов в списке нет'].filter(Boolean).join(' · '))),
-      H.hist.length > 1 ? h('div', { class: 'os-spark', title: 'Задержка за сеанс' }, spark(H.hist.slice(-30), 120, 28)) : null,
-      h('button', { class: 'btn small', disabled: H.state === 'pending', onclick: () => ping(o), title: 'Проверить, отвечают ли протоколы' }, 'Пинг'));
+    const can = ST && ST.install, cc = H.list.map(x => ((srvGeo[x.sv.id] || {}).info || {}).countryCode || nameCountry(x.sv.name)).find(Boolean) || nameCountry(o.name || '');
+    // Стойка: каждый блок — то, что стоит на сервере; огонёк говорит, отвечает ли он.
+    const rack = h('div', { class: 'own-yard' }, h('div', { class: 'own-rack', role: 'list', 'aria-label': 'Установлено на сервере' },
+      H.list.map(({ sv, d }) => unit({
+        name: protoName(sv), note: d && d.pending ? '…' : d && d.ms ? d.ms + ' мс' : d && d.error ? 'нет ответа' : '', state: !d || d.pending ? 'none' : d.error || !d.ms ? 'bad' : d.ms < 300 ? 'good' : 'mid',
+        title: (sv.name || '') + (d && d.ms ? ' · ' + d.ms + ' мс' : d && d.error ? ' · ' + d.error : ''),
+        onclick: () => { go('servers'); requestAnimationFrame(() => document.querySelector(`.scard[data-id="${CSS.escape(sv.id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })); } })),
+      panelsOf(o).map(p => unit({ name: PANEL_TITLE[p.type] || p.type, note: 'панель', state: 'panel', title: 'Открыть панель', onclick: () => openPanel(p) })),
+      sing ? unit({ name: 'sing-box', note: (VPS_VALUES[sing.value] || sing.value || '?').toLowerCase(), state: sing.value === 'active' ? 'good' : sing.value === 'failed' ? 'bad' : 'mid', title: 'Служба sing-box на сервере' }) : null,
+      h('button', { class: 'own-unit add', type: 'button', disabled: !can, title: 'Поставить ещё протоколы или панель на этот сервер',
+        onclick: () => installServerDialog({ host: o.host, port: o.sshPort || 22, user: o.sshUser || 'root', name: o.name || '' }) }, '+ протокол')));
 
-    const chips = h('div', { class: 'os-chips', role: 'list', 'aria-label': 'Установлено на сервере' },
-      H.list.map(({ sv, d }) => h('button', {
-        class: 'os-chip', role: 'listitem', 'data-q': !d || d.pending ? 'none' : d.error || !d.ms ? 'bad' : d.ms < 300 ? 'good' : 'mid',
-        title: (sv.name || '') + (d && d.ms ? ' · ' + d.ms + ' мс' : d && d.error ? ' · ' + d.error : ''), onclick: () => { go('servers'); requestAnimationFrame(() => document.querySelector(`.scard[data-id="${CSS.escape(sv.id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })); }
-      }, h('i', { 'aria-hidden': 'true' }), protoName(sv), d && d.ms ? h('small', null, d.ms) : null)),
-      panelsOf(o).map(p => h('button', { class: 'os-chip panel', role: 'listitem', onclick: () => openPanel(p), title: 'Открыть панель' },
-        h('i', { 'aria-hidden': 'true' }), PANEL_TITLE[p.type] || p.type)),
-      sing ? h('span', { class: 'os-chip svc', role: 'listitem', 'data-q': sing.value === 'active' ? 'good' : sing.value === 'failed' ? 'bad' : 'mid',
-        title: 'Служба sing-box на сервере' }, h('i', { 'aria-hidden': 'true' }), 'sing-box: ' + (VPS_VALUES[sing.value] || sing.value || '?').toLowerCase()) : null,
-      h('button', { class: 'os-chip add', role: 'listitem', disabled: !(ST && ST.install), title: 'Поставить ещё протоколы или панель на этот сервер',
-        onclick: () => installServerDialog({ host: o.host, port: o.sshPort || 22, user: o.sshUser || 'root', name: o.name || '' }) }, '+ протокол'));
+    const act = (label, run) => h('button', { role: 'menuitem', onclick: () => { closeRoutePop(); run(); } }, label);
+    const menu = e => QuickActions.menu(h('div', { class: 'route-pop server-action-menu', role: 'menu', 'aria-label': 'Действия с сервером' }, h('b', null, o.name || o.host),
+      act('Сменить IP', () => vpsAddressDialog(o)), act('Обновить доступы', () => ownFriends(o)), act(o.paidUntil ? 'Изменить дату оплаты' : 'Напомнить об оплате', () => paidDialog(o)),
+      act('Убрать сервер из списка', () => ownForget(o))), e.currentTarget);
+    const main = h('div', { class: 'own-main' },
+      h('div', { class: 'own-name' }, cc ? flag(cc, true) : null, h('div', { class: 'os-word' }, h('b', null, o.name || o.host), h('small', null, `${o.host} · SSH ${o.sshUser || 'root'}@${o.sshPort || 22}`))),
+      h('div', { class: 'own-state', 'data-state': H.state, role: 'status' }, h('span', { class: 'os-led', 'data-state': H.state, 'aria-hidden': 'true' }), h('b', null, H.word),
+        h('small', null, [H.inUse ? 'вы подключены через него' : '', H.list.length ? H.live.length + ' из ' + H.list.length + ' протоколов' : 'протоколов в списке нет'].filter(Boolean).join(' · '))),
+      h('div', { class: 'own-acts' },
+        h('button', { class: 'btn', disabled: H.state === 'pending', onclick: () => ping(o), title: 'Проверить, отвечают ли протоколы' }, svgIcon('gauge'), 'Пинг'),
+        h('button', { class: 'btn', onclick: () => vpsManagerDialog(o) }, 'Управление VPS'),
+        h('button', { class: 'btn', 'aria-haspopup': 'menu', onclick: menu }, 'Ещё')),
+      H.best ? h('div', { class: 'sh-ping own-ping' }, h('b', null, H.best.d.ms, h('small', null, 'мс')), h('span', null, protoName(H.best.sv))) : null,
+      H.hist.length > 1 ? h('div', { class: 'os-spark', title: 'Задержка за сеанс' }, spark(H.hist.slice(-30), 120, 28)) : null);
 
     const load = h('div', { class: 'os-load' },
       m ? [gauge('CPU', m.cpu_usage, 'Загрузка процессора'), gauge('RAM', pct(m, 'memory'), 'Оперативная память'), gauge('Диск', pct(m, 'disk'), 'Корневой диск')]
-        : h('div', { class: 'os-empty' }, 'Нагрузка VPS не замерялась'),
-      h('div', { class: 'os-facts' },
-        m && Number.isFinite(m.uptime) ? h('span', { title: 'Время работы ОС' }, 'аптайм ' + (m.uptime >= 86400 ? Math.floor(m.uptime / 86400) + ' д ' : '') + Math.floor(m.uptime % 86400 / 3600) + ' ч') : null,
-        r ? h('span', { 'data-q': warn ? 'bad' : 'good', title: 'Предупреждения аудита' }, warn ? 'предупреждений: ' + warn : 'аудит без замечаний') : null,
-        r ? h('span', { title: new Date(r.checkedAt * 1000).toLocaleString('ru-RU') }, ago(r.checkedAt)) : null),
+        : [gauge('CPU', null), gauge('RAM', null), gauge('Диск', null)],
       h('div', { class: 'os-act' },
-        h('button', { class: 'btn small', disabled: busy.has(o.id), onclick: () => report(o) }, busy.has(o.id) ? 'Замер…' : r ? 'Обновить' : 'Замерить'),
-        r ? h('button', { class: 'btn small', onclick: () => vpsDialog(o) }, 'Подробно') : null));
+        h('div', { class: 'os-facts' },
+          m && Number.isFinite(m.uptime) ? h('span', { title: 'Время работы ОС' }, 'аптайм ' + (m.uptime >= 86400 ? Math.floor(m.uptime / 86400) + ' д ' : '') + Math.floor(m.uptime % 86400 / 3600) + ' ч') : null,
+          r ? h('span', { 'data-q': warn ? 'bad' : 'good', title: 'Предупреждения аудита' }, warn ? 'предупреждений: ' + warn : 'аудит без замечаний') : null,
+          r ? h('span', { title: new Date(r.checkedAt * 1000).toLocaleString('ru-RU') }, ago(r.checkedAt)) : h('span', null, 'Нагрузка VPS не замерялась')),
+        r ? h('button', { class: 'btn small', onclick: () => vpsDialog(o) }, 'Подробно') : null,
+        h('button', { class: 'btn small', disabled: busy.has(o.id), onclick: () => report(o) }, busy.has(o.id) ? 'Замер…' : r ? 'Обновить' : 'Замерить')));
 
-    const list = fr && fr.list;
-    const people = h('div', { class: 'os-people' },
-      h('span', { class: 'os-people-n' }, list ? String(list.length) : '—'),
-      h('span', null, list ? [
-        list.filter(f => !f.paused && !f.expired).length + ' активно',
-        list.filter(f => f.paused).length ? list.filter(f => f.paused).length + ' на паузе' : '',
-        list.filter(f => f.expired).length ? list.filter(f => f.expired).length + ' истекло' : ''].filter(Boolean).join(' · ') : 'доступы не загружены'),
-      h('button', { class: 'btn small', disabled: fr && fr.busy, onclick: () => list ? inviteDialog(o) : friendsCall(o, { action: 'list' }) }, list ? '+ доступ' : 'Показать'));
-
-    return h('div', { class: 'os-body' }, head, upbar(H.watch), alerts(o, H), chips, h('div', { class: 'os-grid' }, load, people));
+    return h('div', { class: 'os-body' }, h('div', { class: 'own-top' }, rack, main), upbar(H.watch), alerts(o, H), load);
   }
+
+  // Блок стойки: огонёк, название, заметка и решётка вентиляции.
+  function unit({ name, note, state, title, onclick }) {
+    return h(onclick ? 'button' : 'div', { class: 'own-unit', type: onclick ? 'button' : null, role: onclick ? null : 'listitem', 'data-state': state, title, onclick: onclick || null },
+      h('i', { 'aria-hidden': 'true' }), h('b', null, name), note ? h('small', null, note) : null, h('span', { class: 'own-vent', 'aria-hidden': 'true' }));
+  }
+  const face = f => h('span', { class: 'own-face', 'data-state': f.paused ? 'paused' : f.expired ? 'expired' : 'ok', 'aria-hidden': 'true' }, [...(f.name || '?').trim()][0].toUpperCase());
+  const peopleNote = list => [[f => !f.paused && !f.expired, ' активно'], [f => f.paused, ' на паузе'], [f => f.expired && !f.paused, ' истекло']]
+    .map(([t, w]) => [list.filter(t).length, w]).filter(([n]) => n).map(([n, w]) => n + w).join(' · ');
 
   function summary() {
     const hosts = S.ownHosts || [];
-    if (!hosts.length) return null;
+    if (hosts.length < 2) return null; // у одного сервера всё видно на его карточке
     const all = hosts.map(health);
     const pl = (n, a, b, c) => { const m = Math.abs(n) % 100, d = m % 10; return m > 10 && m < 20 ? c : d === 1 ? a : d > 1 && d < 5 ? b : c; };
     const tile = (n, label, q) => h('div', { class: 'os-tile', 'data-q': q || '' }, h('b', null, n), h('span', null, label));
@@ -226,12 +232,12 @@ window.OwnStatus = (() => {
       if (force || box.dataset.sig !== k) { box.dataset.sig = k; box.replaceChildren(...[summary()].filter(Boolean)); }
     }
     const hero = document.querySelector('.own-hero');
-    if (hero) hero.classList.toggle('has-hosts', !!(S.ownHosts || []).length);
+    if (hero) { const has = !!(S.ownHosts || []).length; hero.classList.toggle('has-hosts', has); hero.querySelector('h2').textContent = has ? 'Ещё один сервер' : 'Поставить на свой VPS'; }
   }
   setInterval(() => { if (document.querySelector('.own-status, #ownSummary') && !document.hidden) paint(); }, 1200);
   setInterval(() => { if ((S.ownHosts || []).length && !document.hidden) loadWatch(); }, 60000);
   setTimeout(loadWatch, 1500);
   new MutationObserver(() => { if (document.querySelector('.own-status:not([data-sig]), #ownSummary:not([data-sig])')) paint(); })
     .observe(document.getElementById('main') || document.body, { childList: true, subtree: true });
-  return { paint, health, loadWatch, _setWatch: w => { WATCH = w || {}; paint(true); } };
+  return { unit, face, peopleNote, paint, health, loadWatch, _setWatch: w => { WATCH = w || {}; paint(true); } };
 })();

@@ -85,7 +85,7 @@ body:has(:is(.home-connect, .simple-power .power):hover) .hud { --hud: #ffdf9f; 
 @media (max-width: 560px) { .scene[data-art="gold"]::after { display: none; } }
 
 /* Срезанный угол с тонкой золотой кромкой — рисунком, без обрезки: списки и подсказки внутри не режутся. */
-:root[data-scene="gold"][data-scene][data-scene] :is(.drawer :is(.card, .panel:not(.os-chip), .set-card, .set-panel), .home-calm .live-col, .home-launch .notice, dialog) { border-radius: 0; clip-path: none; box-shadow: none;
+:root[data-scene="gold"][data-scene][data-scene] :is(.drawer :is(.card, .panel, .set-card, .set-panel), .home-calm .live-col, .home-launch .notice, dialog) { border-radius: 0; clip-path: none; box-shadow: none;
   background: linear-gradient(315deg, var(--cut-to, #0b0b0b) 12px, #a37a36 12.500px 13.600px, transparent 14px), linear-gradient(150deg, rgba(230, 174, 76, .055), transparent 46%), var(--surface); background-origin: border-box; }
 :root[data-scene="gold"][data-scene][data-scene] .drawer .scard.sel, :root[data-scene="gold"][data-scene][data-scene] .drawer .scard.sel:hover { background: linear-gradient(90deg, #3a2d17, #1d1a16 70%); box-shadow: inset 3px 0 var(--tunnel); }
 :root[data-scene="gold"][data-scene][data-scene] .drawer .scard { background: var(--surface); }

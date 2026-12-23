@@ -124,9 +124,19 @@ const server = http.createServer(async (req, res) => {
       await p.getByRole('radio', { name: 'Системный прокси', exact: true }).check(); await settle();
       await fits('aligned traffic rows');
       await category('Запуск'); await tab(0);
-      const checkColumns = await p.locator('.settings-body .settings-control input[type=checkbox]').evaluateAll(es => es.filter(e => e.getBoundingClientRect().width).map(e => e.getBoundingClientRect().x));
-      assert.equal(checkColumns.length, 4, 'settings without descriptions use the same row layout');
-      assert(checkColumns.every(x => Math.abs(x - checkColumns[0]) < .25));
+      const checks = await p.locator('.settings-body .settings-control').evaluateAll(es => es.filter(e => e.getBoundingClientRect().width).map(e => {
+        const r = e.getBoundingClientRect(), i = e.querySelector('input').getBoundingClientRect();
+        return { x: r.x, top: r.top, height: r.height, input: i.x - r.x, pic: !!e.querySelector('.set-pic svg') };
+      }));
+      assert.equal(checks.length, 4, 'settings without descriptions use the same tile layout');
+      assert(checks.every(c => c.pic), 'every switch has its picture');
+      // Плитки стоят в две колонки: переключатель на одном месте в каждой, соседи по ряду одной высоты.
+      const columns = [...new Set(checks.map(c => Math.round(c.x)))];
+      assert.equal(columns.length, 2, JSON.stringify(checks));
+      for (const c of checks) {
+        const pair = checks.find(o => o !== c && Math.abs(o.top - c.top) < 1);
+        assert(pair && Math.abs(pair.height - c.height) < .25, 'neighbours share the row height');
+      }
       await category('Перехват трафика'); await tab(0);
     }
     await controlGeometry(); await alignedTraffic();
