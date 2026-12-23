@@ -7,6 +7,7 @@
 .branches .br-node[data-key="net"].side { grid-template-columns: 44px minmax(0, 1fr); }
 .branches .br-node[data-key="net"] .br-txt { max-width: 100%; }
 .branches .br-node[data-key="net"] .br-txt small { max-width: 100%; }
+.branches .br-node[data-key="net"].end .br-txt { max-width: none; width: max-content; transform: translateX(8px); }
 :root:not([data-skin]) .branches .br-disc {
   background: color-mix(in srgb, var(--c, var(--muted)) 9%, var(--surface));
   box-shadow: none;

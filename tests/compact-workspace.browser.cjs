@@ -26,8 +26,8 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   for(const theme of ['dark','pereval','atlas','gold','blocks','custom'])for(const [width,height]of [[1280,720],[1920,1080],[600,900],[320,720]]){
    await page.setViewportSize({width,height});await page.evaluate(theme=>{S.theme=theme;applyTheme();updateStatus();renderLive();document.querySelector('#main').scrollTop=0;},theme);await page.evaluate(()=>document.fonts.ready);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    const geometry=await page.locator('#homeConnect').evaluate(e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,width:r.width};});assert(geometry.top>=0&&geometry.bottom<=height&&geometry.width>=80,`${theme}/${width}: primary action outside viewport`);
-   // Обычное окно — панорама: схема лежит на картине темы, под ней две карточки. Узкое — прежняя колонка.
-   const pano=width>1000;assert.equal(await page.locator('.stage-inner').evaluate(e=>e.classList.contains('panorama')),pano,`${theme}/${width}: panorama only in a roomy window`);
+   // Панорама — схема на картине темы, под ней две карточки — нужна и маленькому окну. Совсем узкое — прежняя колонка.
+   const pano=width>=600;assert.equal(await page.locator('.stage-inner').evaluate(e=>e.classList.contains('panorama')),pano,`${theme}/${width}: panorama only in a roomy window`);
    assert(await page.locator('.stage-inner').evaluate(e=>e.classList.contains('home-compact')));assert.equal(await page.locator('#tileIp').isVisible(),false);
    const overflow=await page.locator('#main').evaluate(e=>{const m=e.getBoundingClientRect();return {bad:e.scrollWidth>e.clientWidth+2,width:e.clientWidth,scroll:e.scrollWidth,nodes:[...e.querySelectorAll('*')].filter(x=>{const r=x.getBoundingClientRect();return r.width&&r.right>m.right+2}).slice(0,12).map(x=>({id:x.id,cls:String(x.className),width:x.getBoundingClientRect().width}))};});
    assert(!overflow.bad,`${theme}/${width}: horizontal overflow `+JSON.stringify(overflow));
@@ -91,14 +91,15 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await page.evaluate(async()=>{await InterfacePolish.togglePin('firefox.exe');S.rules=[];ST.running=true;updateStatusNow();});
   // Visible site/process labels and the computer button remain functional
   // in compact mode. Hidden labels must still never leave stray canvas stems.
-  await page.setViewportSize({width:800,height:900});await page.waitForFunction(()=>!document.querySelector('.panorama'));await page.evaluate(()=>{
+  await page.setViewportSize({width:800,height:430});await page.waitForFunction(()=>!document.querySelector('.panorama'));await page.evaluate(()=>{
    S.theme='dark';S.telegram.enabled=true;S.zapret.enabled=true;AD.telegram.running=true;AD.zapret.running=true;applyTheme();updateStatusNow();renderLanes();
    window.stemCalls=0;const original=CanvasRenderingContext2D.prototype.quadraticCurveTo;
    CanvasRenderingContext2D.prototype.quadraticCurveTo=function(...args){if(this.canvas.classList.contains('br-canvas'))stemCalls++;return original.apply(this,args);};
   });
   await page.waitForFunction(()=>stemCalls>0);assert(await page.locator('.br-leaves').isVisible());
   await page.waitForFunction(()=>[...document.querySelectorAll('.br-leaf[data-kind="process"]')].some(e=>e.dataset.hidden==='false'&&e.getBoundingClientRect().width>0));
-  assert(await page.locator('.br-leaf[data-kind="site"][data-hidden="false"]').count()>0,'no site labels in compact view');
+  // Метки сайтов встают на следующем кадре после смены размера окна — ждём их, как и метки программ строкой выше.
+  await page.waitForFunction(()=>[...document.querySelectorAll('.br-leaf[data-kind="site"]')].some(e=>e.dataset.hidden==='false'&&e.getBoundingClientRect().width>0));
   await page.evaluate(()=>{document.querySelector('.br-leaves').style.display='none';stemCalls=0;});await page.waitForTimeout(150);assert.equal(await page.evaluate(()=>stemCalls),0,'hidden labels must not leave canvas stems');
   await page.evaluate(()=>{document.querySelector('.br-leaves').style.removeProperty('display');renderLanes();});await page.waitForFunction(()=>stemCalls>0);
   // На панораме значки лежат на самой дороге, без ножек: сервисы или программы — как выбрано в списке справа.
@@ -109,7 +110,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await page.getByRole('button',{name:'Сервисы',exact:true}).click();await beads('site');
   // На панораме схема и так во всё окно, а её начало — большая кнопка; узел «Компьютер» и «Развернуть» — у раскладки узкого окна.
   assert.equal(await page.locator('#diagramExpand').isVisible(),false);assert.equal(await page.locator('#connectBtn').isVisible(),false);
-  await page.setViewportSize({width:800,height:900});await page.waitForFunction(()=>!document.querySelector('.panorama')&&document.querySelector('#connectBtn').offsetWidth>0);
+  await page.setViewportSize({width:800,height:430});await page.waitForFunction(()=>!document.querySelector('.panorama')&&document.querySelector('#connectBtn').offsetWidth>0);
   await page.getByRole('button',{name:'Развернуть схему',exact:true}).click();assert(await page.locator('.br-leaves').isVisible());
   await page.getByRole('button',{name:'Свернуть схему',exact:true}).click();assert(await page.locator('.br-leaves').isVisible());
   const computer=page.locator('#connectBtn');assert.equal(await computer.getAttribute('aria-hidden'),null);assert.equal(await computer.evaluate(e=>e.tabIndex),0);
@@ -117,7 +118,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   const connects=await page.evaluate(()=>apiCalls.filter(x=>x.url==='/api/connect').length);const reconnectControl=await page.locator('#homeIdle').isVisible()?page.locator('#idleConnect'):await page.locator('.home-launch').count()?page.locator('#homeConnect'):computer;await reconnectControl.focus();await page.keyboard.press('Enter');await page.waitForFunction(()=>!busy);assert.equal(await page.evaluate(()=>apiCalls.filter(x=>x.url==='/api/connect').length),connects+1);assert.equal(await page.evaluate(()=>ST.running),true);
   await page.evaluate(()=>{window.paintCalls=0;const clear=CanvasRenderingContext2D.prototype.clearRect;CanvasRenderingContext2D.prototype.clearRect=function(...args){if(this.canvas.classList.contains('br-canvas'))paintCalls++;return clear.apply(this,args);};main.setAttribute('inert','');renderLanes();});await page.waitForTimeout(200);assert.equal(await page.evaluate(()=>paintCalls),0,'covered main continues painting');
   await page.evaluate(()=>{main.removeAttribute('inert');renderLanes();});await page.waitForFunction(()=>paintCalls>0);
-  await page.setViewportSize({width:800,height:900});await page.evaluate(()=>{S.telegram.enabled=false;S.zapret.enabled=false;AD.telegram.running=false;AD.zapret.running=false;updateStatusNow();});
+  await page.setViewportSize({width:800,height:430});await page.evaluate(()=>{S.telegram.enabled=false;S.zapret.enabled=false;AD.telegram.running=false;AD.zapret.running=false;updateStatusNow();});
   await page.evaluate(()=>{S.zapretOnly=true;ST.zapretOn=true;ST.running=false;updateStatusNow();});assert((await page.locator('#sysLine').textContent()).includes('без VPN'));assert((await page.locator('#homeMetrics').textContent()).includes('zapret'));assert(!(await page.locator('#homeMetrics').textContent()).includes('через сервер'));await page.evaluate(()=>{S.zapretOnly=false;ST.zapretOn=false;ST.running=true;updateStatusNow();});
   await page.getByRole('button',{name:'Развернуть схему',exact:true}).click();assert(await page.locator('.stage-inner').evaluate(e=>e.classList.contains('diagram-expanded')));await page.getByRole('button',{name:'Свернуть схему',exact:true}).click();
   await page.setViewportSize({width:1280,height:720});await page.waitForSelector('.panorama');

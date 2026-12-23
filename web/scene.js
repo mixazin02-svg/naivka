@@ -39,8 +39,11 @@
   function widen(need) {
     if (!!scene.querySelector('.wing') === need) return;
     if (!need) { scene.querySelectorAll('.wing').forEach(e => e.remove()); return; }
-    for (const e of scene.querySelectorAll('.land:not(.bands)')) for (const side of ['wing-l', 'wing-r']) {
-      const copy = e.cloneNode(true); copy.classList.add('wing', side); e.after(copy);
+    // Каждый слой продолжается сразу за собой, одним цветом и внахлёст: у отдельной зеркальной картинки
+    // на стыке просвечивали бы нижние слои.
+    for (const e of [...scene.querySelectorAll('.land:not(.bands) > *')]) for (const [side, x] of [['wing-l', 8], ['wing-r', 7592]]) {
+      const copy = document.createElementNS(e.namespaceURI, 'g'); copy.classList.add('wing', side);
+      copy.setAttribute('transform', `translate(${x} 0) scale(-1 1)`); copy.append(e.cloneNode(true)); e.after(copy);
     }
   }
 
@@ -88,8 +91,9 @@
     // Открыт раздел: «камера» отходит — картина становится полосой над содержимым, солнце стоит в ней же.
     const open = scene.classList.contains('away') && drawer.parentElement.getBoundingClientRect(), band = open && parseFloat(getComputedStyle(drawer).paddingTop);
     // В разделе солнце — это и есть кнопка возврата: оно стоит за крестиком, а нажатие ведёт его обратно на главную.
-    const back = open && document.getElementById('drawerClose').getBoundingClientRect(), small = open && back.width * .68;
-    const box = open ? { left: back.left + back.width / 2 - small, top: back.top + back.height / 2 - small, width: small * 2 } : welcome ? { left: innerWidth / 2 - high, top: innerHeight * .18 - high, width: high * 2 } : button && rest(button);
+    // Место крестика берём по раскладке, а не по экрану: пока раздел въезжает, на экране крестик ещё ниже своего места.
+    const back = open && document.getElementById('drawerClose'), small = open && back.offsetWidth * .68;
+    const box = open ? { left: open.left + back.offsetLeft + back.offsetWidth / 2 - small, top: open.top + back.offsetTop - small, width: small * 2 } : welcome ? { left: innerWidth / 2 - high, top: innerHeight * .18 - high, width: high * 2 } : button && rest(button);
     if (!box || !box.width) return;
     const r = box.width / 2;
     let k = r / 84, land = box.top + r * 1.82 - HORIZON * k, rays = k, lx = box.left + r;

@@ -78,8 +78,9 @@
 :root[data-skin="blocks"] .scard.live::after { display: none; }
 :root[data-skin="blocks"] :is(.scard-ico, .star, .bars4 i, .cc, .chip, .proto, .route-tag, .tag, .iptag, code, .cat-bar) { border-radius: 0; }
 :root[data-skin="blocks"] :is(.theme-tile, .theme-prev) { border-radius: 0; clip-path: var(--px-r); }
-:root[data-skin="blocks"] .theme-tile { border: 2px solid #A89577; background: #F5E8CE; color: #302A22; box-shadow: inset 0 -4px #D2BFA0; }
-:root[data-skin="blocks"] .theme-tile[aria-checked="true"] { border-color: #B05A41; background: #F3CDB3; box-shadow: inset 0 -4px #D39B7C; }
+/* Рамки нет: у ступенчатого угла она рвётся на отрезки. Плитку держат цвет и нижняя грань. */
+:root[data-skin="blocks"] .theme-tile { border: 2px solid transparent; background: #F5E8CE; color: #302A22; box-shadow: inset 0 -4px #D2BFA0; }
+:root[data-skin="blocks"] .theme-tile[aria-checked="true"] { background: #F09278; box-shadow: inset 0 -4px #B05A41; }
 .theme-tile[data-theme="blocks"] .theme-prev { background: #242320 url(pixel-grid.svg); border-radius: 0; }
 .theme-tile[data-theme="blocks"] .theme-prev i { border-radius: 0; }
 .theme-tile[data-theme="blocks"] .theme-prev i:nth-child(1) { background: #E8D9BC; height: 8px; box-shadow: 4px 4px #12110E; }

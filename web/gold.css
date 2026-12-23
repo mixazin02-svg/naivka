@@ -109,6 +109,7 @@
 :root[data-skin="gold"] .pw-device { stroke: var(--tunnel); }
 :root[data-skin="gold"] .pw-core { fill: #191816; }
 :root[data-skin="gold"] body[data-state="on"] .pw-core { fill: #30281A; }
+:root[data-skin="gold"] body[data-state="on"] .power.small .pw-core { fill: var(--tunnel); stroke: none; } :root[data-skin="gold"] .power.small .pw-ticks { display: none; }
 :root[data-skin="gold"] .pw-track { fill: #191816; stroke: var(--gold-edge); }
 :root[data-skin="gold"] .pw-halo { animation: none; opacity: .12; }
 :root[data-skin="gold"] .stage-ready { border-color: var(--gold-edge); border-radius: 0; }

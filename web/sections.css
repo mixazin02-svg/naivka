@@ -29,15 +29,17 @@
 :root[data-scene="blocks"][data-scene] .st-line > b { font-size: 18px; font-family: var(--font); }
 
 /* ---------- дорога со шлагбаумом ---------- */
-.road { --lane: var(--road-off); position: relative; display: grid; grid-template-columns: 58px minmax(28px, 1fr) 96px minmax(36px, 1.3fr) auto; align-items: center;
-  margin-top: 16px; padding: 14px 20px; min-height: 148px; box-sizing: border-box; border-radius: var(--r-md); overflow: hidden; background: linear-gradient(var(--yard) calc(50% + 44px), var(--yard-ground) 0); transition: --lane .4s; }
+.road { --lane: var(--road-off); --post: 44px; /* от линии дороги до земли: столько же, сколько от глазка до низа стойки */ position: relative; display: grid; grid-template-columns: 58px minmax(28px, 1fr) 96px minmax(36px, 1.3fr) auto; align-items: center;
+  margin-top: 16px; padding: 14px 20px; min-height: 148px; box-sizing: border-box; border-radius: var(--r-md); overflow: hidden; background: linear-gradient(var(--yard) calc(50% + var(--post)), var(--yard-ground) 0); transition: --lane .4s; }
 .road[data-state="on"] { --lane: var(--direct); } .road[data-state="wait"] { --lane: var(--warn); } .road[data-state="bad"] { --lane: var(--danger); }
 .rd-pc { width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); color: var(--ink); z-index: 1; }
 .rd-pc .ico { width: 27px; height: 27px; }
 .rd-in { position: relative; height: 4px; margin-right: -16px; } .rd-in > i { position: absolute; inset: 0; background: var(--lane); transition: background-color .5s; }
-.rd-gate { width: 96px; height: 96px; overflow: visible; align-self: center; z-index: 1; }
+/* Все части стоят в одной строке сетки, а не на глазок: линии начинаются у компьютера и кончаются у табличек при любой их ширине. */
+.road > * { grid-row: 1; } .rd-pc { grid-column: 1; } .rd-in { grid-column: 2; } .rd-gate { grid-column: 3; } .rd-fork { grid-column: 4; } .rd-marks { grid-column: 5; }
+.rd-gate { width: 96px; height: 96px; overflow: visible; align-self: center; z-index: 1; transform: translateY(3%); } /* глазок — на линии дороги, стойка — на земле */
 /* На горизонте площадки — силуэты своей темы: лес, город, горизонтали карты. */
-.road::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(50% - 45px); height: 36px; background: var(--yard-far); -webkit-mask: var(--yard-art) 0 100% repeat-x; mask: var(--yard-art) 0 100% repeat-x; }
+.road::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(50% - var(--post) - 1px); height: 36px; background: var(--yard-far); -webkit-mask: var(--yard-art) 0 100% repeat-x; mask: var(--yard-art) 0 100% repeat-x; }
 .rd-gate .post { fill: var(--ink); } .rd-gate .eye { fill: var(--lane); transition: fill .5s; }
 .rd-gate .a { fill: var(--arm-2); } .rd-gate .b { fill: var(--arm); }
 .rd-gate .arm { transform-origin: 22px 45px; transition: transform .8s var(--glide); }
@@ -47,16 +49,17 @@
 .rd-line { fill: none; stroke: var(--road-off); stroke-width: 4; transition: stroke .5s; }
 .rd-line[data-state="ok"] { stroke: var(--direct); } .rd-line[data-state="server"] { stroke: var(--tunnel); } .rd-line[data-state="wait"] { stroke: var(--warn); stroke-dasharray: 7 7; }
 .rd-line:is([data-state="off"], [data-state="bad"]) { stroke-dasharray: 2 9; stroke-linecap: round; }
-.rd-marks { display: grid; min-width: max-content; gap: 8px; align-self: stretch; grid-auto-rows: 1fr; align-items: center; z-index: 1; }
+.rd-marks { display: grid; min-width: max-content; align-self: stretch; grid-auto-rows: 1fr; align-items: center; z-index: 1; }
+.rd-marks > .rd-mark { margin: 4px 0; } /* отступ у каждой свой, поэтому середины строк совпадают с концами линий */
 .rd-mark { display: flex; align-items: center; gap: 10px; min-width: 168px; box-sizing: border-box; padding: 5px 16px 5px 5px; border-radius: var(--sign-r); background: var(--surface); color: var(--ink); }
 .rd-mark > i { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: var(--sign-r); background: var(--raised); color: var(--muted); transition: background-color .5s, color .5s; }
 .rd-mark .ico { width: 18px; height: 18px; } .rd-mark b { display: block; font-size: 13.5px; line-height: 1.2; white-space: nowrap; } .rd-mark small { display: block; font-size: 11.5px; line-height: 1.3; color: var(--muted); white-space: nowrap; }
 .rd-mark[data-state="ok"] > i { background: var(--direct); color: var(--surface); } .rd-mark[data-state="server"] > i { background: var(--tunnel); color: var(--on-accent); }
 .rd-mark[data-state="bad"] > i { background: var(--danger); color: var(--surface); } .rd-mark[data-state="wait"] > i { background: var(--warn); color: var(--surface); }
 /* Объезд: шлагбаум закрыт всегда, дорога идёт поверх него. */
-.detour .rd-in > i { background: none; border-top: 4px dotted var(--road-off); opacity: .7; } .detour .rd-gate { --lane: var(--danger); transform: scale(.72); transform-origin: 50% 100%; margin-bottom: 14px; }
+.detour .rd-in > i { background: none; border-top: 4px dotted var(--road-off); opacity: .7; } .detour .rd-gate { --lane: var(--danger); }
 .detour .rd-fork .rd-line { stroke: var(--road-off); stroke-dasharray: 2 9; stroke-linecap: round; opacity: .7; }
-.rd-over { position: absolute; left: 49px; right: 200px; bottom: 50%; height: calc(50% - 22px); }
+.rd-over { position: relative; grid-column: 2 / 5; align-self: start; height: calc(50% - 6px); margin: 6px -3px 0; }
 .rd-over .rd-line { stroke: var(--lane); } .detour:not([data-state="on"]) .rd-over .rd-line { stroke-dasharray: 2 9; stroke-linecap: round; opacity: .6; }
 .detour .rd-dot.fork { display: none; }
 .rd-dot { position: absolute; inset: 0; opacity: 0; pointer-events: none; } .rd-dot > span { position: absolute; inset: 0; } .rd-dot i { position: absolute; left: -4px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--ink); }
@@ -85,9 +88,9 @@
 .bypass-view .card.addon > .more:last-child { margin-bottom: -6px; }
 @media (min-width: 1240px) { .bypass-view #bypassBox { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); } .bypass-view #bypassBox > .notice { grid-column: 1 / -1; } }
 @media (max-width: 620px) {
-  .road { grid-template-columns: 40px minmax(12px, 1fr) 64px minmax(18px, 1fr) auto; padding: 12px; }
+  .road { --post: 30px; grid-template-columns: 40px minmax(12px, 1fr) 64px minmax(18px, 1fr) auto; padding: 12px; }
   .rd-pc { width: 40px; height: 40px; } .rd-pc .ico { width: 20px; height: 20px; } .rd-gate { width: 64px; height: 64px; }
-  .rd-mark { min-width: 0; padding-right: 12px; gap: 8px; } .rd-in { margin-right: -10px; } .bypass-view .switch { font-size: 0; } .rd-over { left: 32px; right: 150px; } .rd-fork { margin-left: -44px; }
+  .rd-mark { min-width: 0; padding-right: 12px; gap: 8px; } .rd-in { margin-right: -10px; } .bypass-view .switch { font-size: 0; } .rd-fork { margin-left: -44px; }
 }
 
 /* ---------- «Серверы»: один список; выбранная строка раскрыта на своём месте ---------- */
@@ -192,7 +195,7 @@
 .rl-board.dragging .rl-lane { box-shadow: inset 0 0 0 2px var(--line); } .rl-board .rl-lane.over { box-shadow: inset 0 0 0 3px var(--lane); } .rl-lane.over .rl-none { border-color: var(--lane); color: var(--ink); }
 .rl-lists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .rl-preset { --lane: var(--tunnel); display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 0; border-radius: var(--r-md); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; } .rl-preset.direct { --lane: var(--direct); } .rl-preset:hover { background: var(--raised); }
 .rl-preset .ico { flex: none; width: 22px; height: 22px; color: var(--lane); } .rl-preset b { display: block; font-size: 14px; line-height: 1.3; } .rl-preset small { color: var(--lane); font-size: 12.5px; font-weight: 600; }
-.rules-view .rule-groups { position: relative; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; margin: 30px 0 12px; } .rules-view .rule-groups > .card { margin: 0; } .rules-view .rule-groups > .routing-outcome { grid-column: 1 / -1; padding: 16px 200px 16px 18px; } .rules-view .rule-groups > .btn { position: absolute; right: 16px; bottom: 16px; }
+.rules-view .rule-groups { position: relative; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; margin: 30px 0 12px; } :root .drawer .view.rules-view .rule-groups > .card.card { margin: 0; } .rules-view .rule-groups > .routing-outcome { grid-column: 1 / -1; padding: 16px 200px 16px 18px; } .rules-view .rule-groups > .btn { position: absolute; right: 16px; bottom: 16px; }
 .server-action-menu [aria-checked="true"]::after { content: "✓"; float: right; margin-left: 18px; } .rules-view .rule-raw { margin-top: 12px; padding: 0 18px; } .rules-view .rule-raw > .more { margin: 0; border: 0; }
 @media (max-width: 1100px) { .rl-mode { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; justify-items: start; padding: 16px 18px; } .mode-art { grid-row: auto; max-width: 260px; margin-bottom: 8px; } }
 @media (max-width: 760px) { .rl-board, .rl-lists, .rules-view #smartBox:not(:empty) { grid-template-columns: minmax(0, 1fr); } .rl-lane { min-height: 0; } .rl-modes { gap: 8px; } .rl-mode { padding: 12px; } .rl-mode > b { font-size: 15px; } .rl-mode > small { display: none; } .rl-head > .row { flex: 1 0 100%; } .rules-view .rule-groups { grid-template-columns: minmax(0, 1fr); } .rules-view .rule-groups > .routing-outcome { padding: 16px; } .rules-view .rule-groups > .btn { position: relative; inset: auto; }
@@ -331,8 +334,9 @@ button.own-unit { cursor: pointer; transition: filter .15s; } button.own-unit:ho
 .settings-bar { display: flex; flex: none; gap: 8px; } :root[data-scene][data-scene][data-scene] .settings-view .settings-bar > .set-search { flex: 1 1 200px; margin: 0; } :root[data-scene][data-scene][data-scene] .settings-bar > .settings-category-select { flex: 0 1 280px; width: auto; min-width: 0; font-weight: 600; } 
 :root[data-scene][data-scene][data-scene]:not([data-scene="blocks"]) .settings-layout .settings-workspace { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; clip-path: none; overflow: visible; } :root[data-scene][data-scene][data-scene]:not([data-scene="blocks"]) .settings-workspace::after { display: none; }
 :root[data-scene][data-scene][data-scene]:not([data-scene="blocks"]) .settings-view :is(.settings-control:not(:has(> .choice)), .settings-action, .set-pick, .set-opts.two .set-opt), :root[data-scene][data-scene][data-scene]:not([data-scene="blocks"]) .settings-item.half .field { background: var(--surface); }
-@media (max-width: 1100px), (max-height: 760px) { .settings-workspace > h2:not(:only-child) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .settings-searching .settings-workspace > h2.settings-found { position: static; } }
+@media (max-width: 1100px), (max-height: 760px) { .settings-workspace > h2:not(:only-child) .lean-info { display: none; } .settings-workspace > h2:not(:only-child) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .settings-searching .settings-workspace > h2.settings-found { position: static; } }
 .settings-layout .settings-workspace { position: relative; overflow: hidden; } .settings-workspace > * { position: relative; } .settings-workspace::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: var(--yard-far); -webkit-mask: var(--yard-art) 0 100% repeat-x; mask: var(--yard-art) 0 100% repeat-x; pointer-events: none; opacity: .7; } .settings-workspace > .settings-pager:not(.single) { z-index: 1; }
+.settings-workspace:has(> .settings-pager:not(.single))::after { display: none; } /* когда страниц несколько, внизу стоят кнопки — украшение их не касается */
 :root .settings-item-body .settings-control > .check { grid-template-columns: auto minmax(0, 1fr) auto; }
 .settings-control > .check > .set-pic { order: 0; } .settings-control > .check > span { order: 1; } .settings-control > .check > input { order: 2; } .settings-control > .check:not(:has(> .set-pic)) { grid-template-columns: minmax(0, 1fr) auto !important; }
 .set-pic { flex: none; display: grid; place-items: center; width: 46px; height: 46px; box-sizing: border-box; border-radius: var(--r-md); background: var(--yard); color: var(--muted); font-style: normal; transition: color .2s; } .set-pic .ico { width: 23px; height: 23px; }
@@ -366,10 +370,12 @@ button.own-unit { cursor: pointer; transition: filter .15s; } button.own-unit:ho
 }
 .own-view #panelsBox > div { display: grid; gap: 10px; } .own-panel.card { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; margin: 0; padding: 14px 18px; } .own-panel > .set-pic { color: var(--tunnel); } .own-panel .row { margin: 0; flex-wrap: wrap; } .own-panel > .grow { flex: 1; min-width: 130px; }
 .strat-row select { min-width: 0; max-width: 100%; }
-@media (max-width: 380px) { .road { grid-template-columns: 30px minmax(2px, 1fr) 40px minmax(8px, 1fr) auto; padding: 10px 6px; } .rd-pc { width: 30px; height: 30px; } .rd-pc .ico { width: 16px; height: 16px; } .rd-gate { width: 40px; height: 40px; } .rd-fork { margin-left: -28px; } .rd-marks { min-width: 0; } .rd-mark > i { width: 26px; height: 26px; } .rd-mark b { white-space: normal; } .rd-over { left: 22px; right: 96px; }
+@media (max-width: 380px) { .road { --post: 19px; grid-template-columns: 30px minmax(2px, 1fr) 40px minmax(8px, 1fr) auto; padding: 10px 6px; } .rd-pc { width: 30px; height: 30px; } .rd-pc .ico { width: 16px; height: 16px; } .rd-gate { width: 40px; height: 40px; } .rd-fork { margin-left: -28px; } .rd-marks { min-width: 0; } .rd-mark > i { width: 26px; height: 26px; } .rd-mark b { white-space: normal; }
   .rd-mark { gap: 6px; padding-right: 6px; font-size: 12px; } .rd-mark > span { max-width: 62px; } .rd-mark b { font-size: 12px; overflow-wrap: anywhere; } .rd-mark small { display: none; } .strat-row select { flex: 1 1 100%; } .strat-row .btn { max-width: 100%; height: auto; white-space: normal; } }
 .bypass-view .addon-head .switch { font-size: 0; gap: 0; } /* состояние крупно написано под дорогой */
 @media (max-width: 460px) { :root[data-scene][data-scene][data-scene] .servers-view .server-search-field { flex-basis: 100%; } .server-list .sh-ping > span { display: none; } .server-list .sh-ping b { font-size: 28px; } }
+@media (max-width: 900px) { .diagnostics .diag-nav .seg button { padding-inline: 9px; white-space: nowrap; } }
+@media (max-width: 700px) { .diagnostics .diag-nav .seg button { flex: 1 1 auto; padding-inline: 5px; font-size: 13px; } }
 @media (max-width: 620px) { .diagnostics .diag-nav .seg { flex-wrap: nowrap; } .diagnostics .diag-nav .seg button { flex: 1 1 auto; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; } }
 @media (max-width: 460px) { .diagnostics .diag-nav .seg { flex-wrap: wrap; } }
 /* Совсем узкое окно: без значков в строках, «Проверить» — одной иконкой, поиск — отдельной строкой. */

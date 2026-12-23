@@ -197,13 +197,15 @@ function qrSvg(text) {
   return s('svg', { viewBox: `-2 -2 ${n + 4} ${n + 4}`, 'shape-rendering': 'crispEdges' }, s('path', { d, fill: '#000' }));
 }
 
-// Окно — приложение, а не браузер: никаких перезагрузок, поиска и масштаба.
+// Окно — приложение, а не браузер: никаких перезагрузок, поиска и масштаба. Масштаб в самом окне — «Размер интерфейса»;
+// если Naivka открыта в браузере, работает его собственный.
+const ZOOM_KEYS = ['+', '-', '=', '0'];
 document.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (e.key === 'F5' || e.key === 'F3' || e.key === 'F7' ||
-      (e.ctrlKey && ['r', 'f', 'p', 'g', 'u', 's', 'j', '+', '-', '=', '0'].includes(k))) e.preventDefault();
+      (e.ctrlKey && (['r', 'f', 'p', 'g', 'u', 's', 'j'].includes(k) || window.NAIVKA_HOST && ZOOM_KEYS.includes(k)))) e.preventDefault();
 });
-document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+document.addEventListener('wheel', e => { if (e.ctrlKey && window.NAIVKA_HOST) e.preventDefault(); }, { passive: false });
 document.addEventListener('contextmenu', e => {
   if (!e.target.closest('input, textarea')) e.preventDefault();
 });
@@ -4500,6 +4502,7 @@ function viewSettings() {
     section('Внешний вид',
       page('Тема', themeTiles(),
         action('Своя тема', 'Собственные цвета, шрифт и готовые палитры.', editCustomTheme, 'palette')),
+      page('Размер', ...(window.InterfacePolish?.sizes() || [])),
       page('Фон', wallBox()),
       page('Эффекты и звуки', ...experienceSettings()),
       page('Простой режим', h('div', { class: 'settings-action' }, Sections.shot('simple'),

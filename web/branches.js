@@ -32,7 +32,9 @@ const Branches = (() => {
 
   // ---------- геометрия ----------
   const narrow = () => W < 620;
-  // Две кривые с общей точкой-узлом: вход и выход касаются кружка по одной касательной.
+  // Дорога держится за свои элементы: выходит из кнопки в сторону своей таблички, входит в левый торец
+  // таблички, выходит из правого и приходит к «Интернету» со своей стороны. Поэтому у общих точек
+  // дороги не ложатся друг на друга, а у таблички не выглядывают сбоку.
   // Панорама: схема лежит на картине темы и растёт прямо из кнопки подключения (sun), а не из узла «Компьютер».
   const cx0 = () => sun ? sun.x : Math.max(W * .095, narrow() ? 40 : 52);
   const netPoint = () => [narrow() ? W - 40 : W - (sun ? 118 : 155), sun ? sun.y : H * .5];
@@ -45,14 +47,16 @@ const Branches = (() => {
     const r = b.getBoundingClientRect(), s = box.getBoundingClientRect(), m = new DOMMatrixReadOnly(getComputedStyle(b).transform);
     sun = { x: r.left + r.width / 2 - m.e - s.left, y: r.top + r.height / 2 - m.f - s.top, r: b.offsetWidth / 2, node: W * .5 };
     // Таблички маршрутов стоят посередине, а в маленьком окне — правее, чтобы не наехать на плашки под заголовком.
-    const bar = box.closest('.panorama').querySelector('.stage-controls')?.lastElementChild?.getBoundingClientRect();
+    const marks = [...box.closest('.panorama').querySelectorAll('.stage-controls > *')].map(e => e.getBoundingClientRect()).filter(q => q.width);
+    const bar = marks.length ? { width: 1, right: Math.max(...marks.map(q => q.right)), bottom: Math.max(...marks.map(q => q.bottom)) } : null;
     if (bar?.width && sun.y - H * .27 - 27 < bar.bottom - s.top) sun.node = Math.max(sun.node, Math.min(bar.right - s.left + 110, W - 300));
     // Места правее не хватило — верхние дороги прижимаются к солнцу, чтобы табличка прошла под плашками.
     sun.lift = bar?.width && sun.node - 96 < bar.right - s.left ? Math.max(0, sun.y - (bar.bottom - s.top + 30)) : Infinity;
   }
   function geom(key) {
     const telegram = !!(br.tg?.active && br.tg.target > 0);
-    const three = !!br.zapret?.active, signature = [W, H, telegram, sun && [Math.round(sun.x), Math.round(sun.y), Math.round(sun.node), Math.round(Math.min(sun.lift, 9999)), three]].join('|');
+    const three = !!br.zapret?.active, half = sun ? halves.get(key) || 0 : 0;
+    const signature = [W, H, telegram, [...halves].join(), sun && [Math.round(sun.x), Math.round(sun.y), Math.round(sun.node), Math.round(Math.min(sun.lift, 9999)), three]].join('|');
     if (signature !== geometryKey) { geometryKey = signature; geometries.clear(); samples.clear(); }
     if (geometries.has(key)) return geometries.get(key);
     const c = rootPoint(), end = netPoint();
@@ -60,16 +64,19 @@ const Branches = (() => {
     const y = sun ? sun.y + { proxy: up(telegram ? .17 : .27), direct: H * (three ? .03 : .2), zapret: H * .27, tg: up(.38) }[key]
       : { proxy: H * (telegram ? .32 : .24), direct: H * .54, zapret: H * .83, tg: H * .1 }[key];
     // Одинаковые X узлов и управляющих точек сохраняют порядок маршрутов на всём пути.
-    const x = sun ? sun.node : W * .5;
-    const reach = Math.min(W * .16, (x - c[0]) * .55, (end[0] - x) * .5);
-    const curve = [c, [c[0] + reach, c[1]], [x - reach, y], [x, y], [x + reach, y], [end[0] - reach, end[1]], end];
-    curve.terminal = key === 'tg';
+    const x = sun ? sun.node : W * .5, inX = x - half, outX = x + half;
+    const reach = Math.min(W * .16, (inX - c[0]) * .55), back = Math.min(W * .16, (end[0] - outX) * .5);
+    // Наклон у концов: чем дальше табличка от прямой «кнопка — Интернет», тем круче, но не больше 45°.
+    const lean = (dy, far, k) => Math.sign(dy) * Math.min(Math.abs(dy) * k, far);
+    const curve = [c, [c[0] + reach, c[1] + lean(y - c[1], reach, key === 'tg' ? .8 : .5)], [inX - reach, y], [inX, y],
+      [outX, y], [outX + back, y], [end[0] - back * .7, end[1] + lean(y - end[1], back * .7, .85)], end];
+    curve.terminal = key === 'tg'; curve.node = [x, y];
     geometries.set(key, curve); return curve;
   }
   const cubic = (p, t) => { const u = 1 - t; return [0, 1].map(i => u*u*u*p[0][i] + 3*u*u*t*p[1][i] + 3*u*t*t*p[2][i] + t*t*t*p[3][i]); };
   const cubicTan = (p, t) => { const u = 1 - t; return [0, 1].map(i => 3*u*u*(p[1][i]-p[0][i]) + 6*u*t*(p[2][i]-p[1][i]) + 3*t*t*(p[3][i]-p[2][i])); };
-  const bez = (p, t) => p.terminal ? cubic(p.slice(0, 4), t) : t <= .5 ? cubic(p.slice(0, 4), t * 2) : cubic(p.slice(3), (t - .5) * 2);
-  const tan = (p, t) => p.terminal ? cubicTan(p.slice(0, 4), t) : t <= .5 ? cubicTan(p.slice(0, 4), t * 2) : cubicTan(p.slice(3), (t - .5) * 2);
+  const bez = (p, t) => p.terminal ? cubic(p.slice(0, 4), t) : t <= .5 ? cubic(p.slice(0, 4), t * 2) : cubic(p.slice(4), (t - .5) * 2);
+  const tan = (p, t) => p.terminal ? cubicTan(p.slice(0, 4), t) : t <= .5 ? cubicTan(p.slice(0, 4), t * 2) : cubicTan(p.slice(4), (t - .5) * 2);
   const norm = (p, t) => { const d = tan(p, t), l = Math.hypot(d[0], d[1]) || 1; return [-d[1] / l, d[0] / l]; };
 
   // ---------- построение ----------
@@ -90,7 +97,7 @@ const Branches = (() => {
     for (const k in br) delete br[k];
     ro = new ResizeObserver(resize); ro.observe(box);
     resize();
-    raf = requestAnimationFrame(frame);
+    redraw();
   }
   function unmount() {
     if (!box) return;
@@ -100,7 +107,7 @@ const Branches = (() => {
     box.querySelectorAll('.br-more').forEach(el => el.remove());
     box.classList.remove('branches');
     delete box.dataset.highlight;box = null; leaves.clear(); dragging = false; dragOver = null;focusRoute=null;
-    geometries.clear(); samples.clear(); geometryKey = '';
+    geometries.clear(); samples.clear(); halves.clear(); badges.clear(); geometryKey = '';
     for (const k in parts) delete parts[k];
   }
   function resize() {
@@ -114,8 +121,11 @@ const Branches = (() => {
     findSun();
     // Кнопка подключения стоит на месте узла «Компьютер».
     box.style.setProperty('--pcx', cx0() + 'px'); box.style.setProperty('--pcy', H * 0.5 + 'px');
-    placeNodes(); layout();
+    placeNodes(); layout(); redraw();
   }
+  // Новый размер холста стирает рисунок. Без анимации кадр сам не придёт — просим его, иначе от схемы
+  // остались бы одни значки без дорог.
+  function redraw() { if (box && !raf && !document.hidden) raf = requestAnimationFrame(frame); }
 
   // Узлы — HTML поверх canvas.
   let nodesSig = '', popNodes = false;
@@ -176,14 +186,18 @@ const Branches = (() => {
     nodesSig = sig; // только после успешной сборки: при сбое на следующем обновлении соберём снова
     placeNodes();
   }
+  // Половины ширины табличек: по ним дороги находят торцы. Чуть меньше, чтобы линия заходила под табличку.
+  const halves = new Map();
+  const badges = new Map();    // нитки счётчиков «+N» на полной схеме
   function placeNodes() {
     if (!nodesEl) return;
+    for (const el of nodesEl.children) if (el.classList.contains('route-node')) halves.set(el.dataset.key, Math.max(0, Math.round(el.offsetWidth / 2) - 9));
     for (const el of nodesEl.children) {
       const k = el.dataset.key;
       let p;
       if (k === 'comp') p = [cx0(), H * 0.5 + (narrow() ? 44 : 60)]; // подпись под кнопкой
       else if (k === 'net') p = netPoint();
-      else p = bez(geom(k), k === 'tg' ? 1 : .5);
+      else p = geom(k).node;
       el.style.left = p[0] + 'px'; el.style.top = p[1] + 'px';
     }
     measureHoles();
@@ -207,7 +221,7 @@ const Branches = (() => {
     for (const d of nodesEl.querySelectorAll('.br-disc')) add(d);
     // Кнопка подключения: кольцо нарисовано внутри неё, меньше самого элемента, — меряем по кольцу
     // (его рамка без толщины линии, поэтому +2 — до середины обводки). В пиксельной теме кольца нет.
-    if (sun) out.push({ x: sun.x, y: sun.y, r: sun.r * (document.documentElement.dataset.skin === 'gold' ? .84 : .97) });
+    if (sun) out.push({ x: sun.x, y: sun.y, r: sun.r - (document.documentElement.dataset.skin === 'blocks' ? 0 : 1), form: document.documentElement.dataset.skin });
     const pw = !sun && box.querySelector('.power');
     if (pw) {
       const ring = pw.querySelector('.pw-track.pw-c');
@@ -215,12 +229,20 @@ const Branches = (() => {
     }
     holes = out;
   }
+  // Кнопка на картине своей формы: круг, грани («Никогда не проси об этом») или ступеньки («Пиксели»).
+  // Дорога обрезается ровно по этой форме — не залезает на кнопку и не отстаёт от неё.
+  const STEPS = [3, 5, 6, 6, 7, 7, 7, 7, 7, 7, 6, 6, 5, 3];
+  function cutSun(c) {
+    if (c.form === 'gold') for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i - Math.PI / 2; ctx[i ? 'lineTo' : 'moveTo'](c.x + c.r * Math.cos(a), c.y + c.r * Math.sin(a)); }
+    else { const cell = c.r / 7; STEPS.forEach((w, i) => ctx.rect(c.x - w * cell, c.y - c.r + i * cell - .5, w * cell * 2, cell + 3)); }
+  }
   function cutHoles() {
     ctx.save();
     ctx.globalCompositeOperation = 'destination-out';
     ctx.beginPath();
     for (const c of holes) {
-      if (c.square) ctx.rect(c.x - c.r, c.y - c.r, c.r * 2, c.r * 2);
+      if (c.form) cutSun(c);
+      else if (c.square) ctx.rect(c.x - c.r, c.y - c.r, c.r * 2, c.r * 2);
       else { ctx.moveTo(c.x + c.r, c.y); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); }
     }
     ctx.fill();
@@ -296,7 +318,7 @@ const Branches = (() => {
   const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   function layout() {
     if (!box || !data) return;
-    if (sun) { findSun(); placeNodes(); } else measureHoles(); // плашки под заголовком могли стать шире — таблички подвинутся
+    if (sun) { findSun(); placeNodes(); redraw(); } else measureHoles(); // плашки под заголовком могли стать шире — таблички подвинутся
     const sr = box.getBoundingClientRect(), pad = 6, blocked = [];
     for (const el of nodesEl.children) { const r = el.getBoundingClientRect(); blocked.push({ x: r.left - sr.left - pad, y: r.top - sr.top - pad, w: r.width + pad * 2, h: r.height + pad * 2 }); }
     // На картине лежат и другие вещи: заголовок, выбор сервера, сама кнопка — метки их обходят.
@@ -305,7 +327,7 @@ const Branches = (() => {
     if (pw) { const r = pw.getBoundingClientRect(); blocked.push({ x: r.left - sr.left - pad, y: r.top - sr.top - pad, w: r.width + pad * 2, h: r.height + pad * 2 }); }
     const curves = {};
     for (const k in br) if (br[k].grow > .5) { const p = geom(k), pts = []; for (let i = 0; i <= 60; i++) pts.push(bez(p, i / 60)); curves[k] = pts; }
-    const placed = [], over = { ...untracked };
+    const placed = [], stems = [], over = { ...untracked };
     const free = r => r.x >= 4 && r.y >= 4 && r.x + r.w <= W - 4 && r.y + r.h <= H - (sun ? 34 : 4) &&
       !blocked.some(b => hit(r, b)) && !placed.some(b => hit(r, b));
     const crosses = (r, except) => {
@@ -317,7 +339,10 @@ const Branches = (() => {
       }
       return false;
     };
-    const list = [...leaves.values()].sort((a, b) => (b.drop ? 1 : 0) - (a.drop ? 1 : 0) || a.host.localeCompare(b.host));
+    // Места раздаём по очереди: сайт, программа, сайт… Иначе на тесной схеме одни вытеснили бы других.
+    const list = [...leaves.values()].sort((a, b) => a.host.localeCompare(b.host)), turn = {}, order = new Map();
+    for (const lf of list) order.set(lf, turn[lf.kind] = (turn[lf.kind] || 0) + 1);
+    list.sort((a, b) => (b.drop ? 1 : 0) - (a.drop ? 1 : 0) || order.get(a) - order.get(b));
     for (const lf of list) {
       const w = lf.el.offsetWidth || 110, h = lf.el.offsetHeight || 24, p = geom(lf.b);
       if (!br[lf.b] || br[lf.b].grow < ready()) { lf.over = true; continue; }
@@ -333,13 +358,14 @@ const Branches = (() => {
         // Keep the stem on its own side of adjacent routes.
         const stem = { x: Math.min(base[0], cx) - 5, y: Math.min(base[1], cy),
           w: Math.abs(base[0] - cx) + 10, h: Math.abs(base[1] - cy) };
-        if (crosses(stem, lf.b)) continue;
-        bestScore = score; best = { t, side, cx, cy, r, base };
+        // Нитка не проходит сквозь чужую метку, и метка не ложится на чужую нитку.
+        if (crosses(stem, lf.b) || !sun && (placed.some(b => hit(stem, b)) || stems.some(b => hit(r, b)))) continue;
+        bestScore = score; best = { t, side, cx, cy, r, base, stem };
         if (score < 1.2) break outer;
       }
       lf.over = !best;
       if (best) {
-        placed.push(best.r);
+        placed.push(best.r); if (!sun) stems.push(best.stem);
         Object.assign(lf, { t: best.t, side: best.side, pos: [best.cx, best.cy], base: best.base });
       }
       delete lf.drop;
@@ -365,37 +391,52 @@ const Branches = (() => {
     overflow = over;
     for (const k in br) {
       let badge = box.querySelector(`.br-more[data-branch="${k}"]`);
+      badges.delete(k);
       if (!over[k] || br[k].grow < .9) { if (badge) badge.remove(); continue; }
       if (!badge) {
         badge = document.createElement('button'); badge.className = 'br-more'; badge.type = 'button'; badge.dataset.branch = k;
         badge.title = 'Показать соединения'; badge.setAttribute('aria-label', 'Показать соединения');
         badge.addEventListener('click', () => { if (data.onMore) data.onMore(k); }); box.append(badge);
       }
-      badge.textContent = '+' + over[k]; badge.style.color = br[k].color;
-      // Try both sides of this route before using a free spot on the line itself.
+      badge.style.color = br[k].color; badge.textContent = '+' + over[k];
+      // Счётчик — такая же бусина на своей дороге. Рядом с ней встаёт, только если на самой дороге тесно.
       const w = badge.offsetWidth + 6, h = badge.offsetHeight + 6;
       let spot, fallback;
       const path = geom(k);
-      search: for (const t of [.72, .62, .38, .82, .28, .18, .9, .5]) {
-        const [x, y] = bez(path, t), [nx, ny] = norm(path, t);
-        for (const distance of [21, -21, 37, -37, 55, -55, 0]) {
-          const r = { x: x + nx * distance - w / 2, y: y + ny * distance - h / 2, w, h };
-          if (!free(r)) continue;
+      // Последний сервис дороги уступает место счётчику вместе со своей ниткой.
+      const takeLast = () => {
+        const last = [...leaves.values()].filter(l => l.b === k && !l.over && l.pos && !l.el.classList.contains('drag')).sort((a, b) => b.t - a.t)[0];
+        if (!last) return;
+        last.over = true; last.el.dataset.hidden = 'true'; badge.textContent = '+' + ++over[k];
+        spot = { x: last.pos[0] - w / 2, y: last.pos[1] - h / 2, w, h, base: last.base };
+      };
+      const onRoad = [.72, .62, .38, .82, .28, .18, .88, .56, .44, .67, .77, .33, .23];
+      search: for (const distance of [0, 21, -21, 37, -37, 55, -55]) {
+        // В панораме счётчик не висит в стороне: на тесной дороге он занимает место последнего сервиса.
+        if (sun && distance === 21) { takeLast(); if (spot) break search; }
+        for (const t of distance || !sun ? onRoad : onRoad.concat(onRoad.map(v => v + .02), onRoad.map(v => v - .02))) {
+          const [x, y] = bez(path, t), [nx, ny] = norm(path, t);
+          const r = { x: x + nx * distance - w / 2, y: y + ny * distance - h / 2, w, h, base: distance && [x, y] };
+          const lead = distance && !sun && { x: Math.min(x, x + nx * distance) - 3, y: Math.min(y, y + ny * distance), w: Math.abs(nx * distance) + 6, h: Math.abs(ny * distance) };
+          if (!free(r) || !distance && crosses(r, k) || stems.some(b => hit(r, b)) || lead && placed.some(b => hit(lead, b))) continue;
           fallback ||= r;
-          if (!crosses(r)) { spot = r; break search; }
+          if (!crosses(r, distance ? undefined : k)) { spot = r; break search; }
         }
       }
       spot ||= fallback;
+      if (!spot) takeLast();
       if (!spot) {
         // A very small viewport can leave no room beside the curve.
         for (let y = 4; y <= H - h - 4 && !spot; y += 8) {
           for (let x = 4; x <= W - w - 4; x += 8) {
-            if (free({ x, y, w, h })) { spot = { x, y, w, h }; break; }
+            if (free({ x, y, w, h })) { spot = { x, y, w, h, base: bez(path, .5) }; break; }
           }
         }
       }
       if (!spot) { badge.remove(); continue; }
       placed.push(spot);
+      // Рядом с дорогой счётчик держится за неё такой же ниткой, как метки.
+      const cy = spot.y + h / 2; badges.set(k, !sun && spot.base ? { base: spot.base, tip: [spot.x + w / 2, cy + Math.sign(spot.base[1] - cy) * (h / 2 - 3)] } : null);
       badge.style.left = spot.x + 3 + 'px'; badge.style.top = spot.y + 3 + 'px';
     }
   }
@@ -486,7 +527,9 @@ const Branches = (() => {
         const t = i / 80;
         points.push({ t, point: bez(p, t), normal: norm(p, t), droop: Math.sin(Math.PI * t * 2) ** 2 * 14 });
       }
-      samples.set(k, { points, L: [], R: [], w0: 0 });
+      // Длина пути до каждой точки: по ней штрихи потока идут ровно, на одном расстоянии друг от друга.
+      let len = 0; points.forEach((q, i) => { if (i) len += Math.hypot(q.point[0] - points[i - 1].point[0], q.point[1] - points[i - 1].point[1]); q.len = len; });
+      samples.set(k, { points, L: [], R: [], w0: 0, len });
     }
     return samples.get(k);
   }
@@ -535,6 +578,10 @@ const Branches = (() => {
     }
     ctx.restore();
   }
+  function thread(from, to, color) {
+    ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.quadraticCurveTo((from[0] + to[0]) / 2, from[1], to[0], to[1]);
+    ctx.strokeStyle = color; ctx.globalAlpha = .5; ctx.lineWidth = 1.3; ctx.stroke(); ctx.globalAlpha = 1;
+  }
   function drawBranch(k, time) {
     const b = br[k];
     if (!b || b.grow < 0.01) return;
@@ -561,12 +608,11 @@ const Branches = (() => {
       // Короткая связь следует за меткой, включая CSS-переход при переносе.
       const rect = lf.el.getBoundingClientRect();
       const tip = [rect.left - frameRect.left + rect.width / 2, rect.top - frameRect.top + (lf.side > 0 ? 0 : rect.height)];
-      const by = lf.base[1] + b.droop * Math.sin(Math.PI * lf.t * 2) ** 2 * 14;
-      ctx.beginPath(); ctx.moveTo(lf.base[0], by);
-      ctx.quadraticCurveTo((lf.base[0] + tip[0]) / 2, by, tip[0], tip[1]);
-      ctx.strokeStyle = col; ctx.globalAlpha = .5; ctx.lineWidth = 1.3; ctx.stroke(); ctx.globalAlpha = 1;
+      thread([lf.base[0], lf.base[1] + b.droop * Math.sin(Math.PI * lf.t * 2) ** 2 * 14], tip, col);
     }
+    const more = badges.get(k); if (more && leavesVisible) thread(more.base, more.tip, col);
     if (dead || reduce() || b.grow < .98) { parts[k] = []; return; }
+    if (sun) { drawFlow(k); return; }
     // Загрузка течёт к компьютеру (t уменьшается), отдача — к интернету.
     const list = parts[k] || (parts[k] = []), p = geom(k);
     for (const direction of [-1, 1]) {
@@ -579,14 +625,33 @@ const Branches = (() => {
       for (const q of stream.slice(0, want)) {
         q.t = (q.t + direction * pace * frameDt + 1) % 1;
         const pt = bez(p, q.t), tangent = tan(p, q.t);
-        if (pixels()) { ctx.save(); ctx.fillStyle = '#fff6e2'; ctx.globalAlpha = Math.sin(Math.PI * q.t); ctx.fillRect(Math.round(pt[0] / CELL) * CELL - CELL / 2, Math.round(pt[1] / CELL) * CELL - CELL / 2, CELL, CELL); ctx.restore(); continue; }
         ctx.save(); ctx.translate(pt[0], pt[1]);
         ctx.rotate(Math.atan2(tangent[1], tangent[0]) + (direction < 0 ? Math.PI : 0));
-        ctx.fillStyle = sun ? '#fff' : col; ctx.globalAlpha = Math.sin(Math.PI * q.t) * .9;
-        ctx.beginPath(); ctx.ellipse(0, 0, sun ? 5 : 4, 1.7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = col; ctx.globalAlpha = Math.sin(Math.PI * q.t) * .9;
+        ctx.beginPath(); ctx.ellipse(0, 0, 4, 1.7, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.globalAlpha *= .7; ctx.beginPath(); ctx.arc(2, 0, 1, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       }
     }
+  }
+  // Поток на картине: ровные штрихи внутри самой дороги, в ту сторону, куда сейчас идёт больше.
+  // Число штрихов зависит только от длины дороги, скорость меняет их ход, поэтому они не прыгают.
+  const DASH = 46;
+  function drawFlow(k) {
+    const b = br[k], { points, len } = curveSamples(k), n = Math.max(1, Math.round(len / DASH)), scale = window.NaivkaExperience?.scale ?? 1;
+    const speed = Math.max(b.down, b.up), dir = b.up > b.down ? 1 : -1;
+    if (speed < 50 || !scale) return;
+    b.run = ((b.run || 0) + dir * frameDt * (46 + 22 * Math.min(5, Math.log10(speed / 1024 + 1))) / len + 1) % 1;
+    ctx.save(); ctx.fillStyle = pixels() ? '#fff6e2' : '#fff'; ctx.globalAlpha = pixels() ? 1 : Math.min(.85, .3 + .12 * Math.log2(speed / 1024 + 1));
+    for (let i = 0, j = 0; i < n; i++) {
+      const at = ((i + b.run * n) % n) / n * len;
+      if (!i || at < points[j].len) j = 0;
+      while (j < points.length - 2 && points[j + 1].len < at) j++;
+      const a = points[j], c = points[j + 1], m = (at - a.len) / (c.len - a.len || 1), x = a.point[0] + (c.point[0] - a.point[0]) * m, y = a.point[1] + (c.point[1] - a.point[1]) * m;
+      if (pixels()) { ctx.fillRect(Math.round(x / CELL) * CELL - CELL / 2, Math.round(y / CELL) * CELL - CELL / 2, CELL, CELL); continue; }
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(c.point[1] - a.point[1], c.point[0] - a.point[0]));
+      ctx.beginPath(); ctx.ellipse(0, 0, 5.5, 1.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    ctx.restore();
   }
   // «Рельсы»: по бокам живой ветки — две тонкие линии, которые чуть покачиваются (концы у узлов
   // неподвижны), а по ветке бегут короткие поперечные штрихи — как поезд на схеме. Без свечения:
@@ -596,7 +661,7 @@ const Branches = (() => {
     if (!b || b.grow < .98 || data.offline || !b.active || b.wilt || b.thin || data.phase !== 'on' || reduce() || !scale) return;
     if (document.documentElement.dataset.skin === 'blocks') return;
     if (focusRoute && focusRoute !== k) return;
-    const col = css(sun ? 'var(--casing)' : b.color, time), { points } = curveSamples(k), s = time / 1000;
+    const col = css(b.color, time), { points } = curveSamples(k), s = time / 1000;
     const kb = Math.max(0, b.speed) / 1024, gauge = 5 + Math.min(2.5, Math.log2(kb + 1) * .25);
     const centre = (i) => { const q = points[i]; return [q.point[0], q.point[1] + b.droop * q.droop]; };
     // Живая плазма без свечения: несколько жгутов переплетаются вокруг линии,
@@ -708,8 +773,8 @@ const Branches = (() => {
     const key = Object.keys(br).map(k => k + (br[k].grow > ready() ? 1 : 0)).join('');
     if (key !== growKey) { growKey = key; layout(); }
     if (dragging) drawBands(time);
-    for (const k of ['tg', 'zapret', 'proxy', 'direct']) drawPlasma(k, time);
-    if (sun) for (const k of ['tg', 'zapret', 'proxy', 'direct']) drawCasing(k, time);
+    // На картине ничего не выходит за края дороги, поэтому «рельсы» остаются только на полной схеме.
+    for (const k of ['tg', 'zapret', 'proxy', 'direct']) sun ? drawCasing(k, time) : drawPlasma(k, time);
     for (const k of ['tg', 'zapret', 'proxy', 'direct']) drawBranch(k, time);
     drawPulses(time);
     cutHoles();

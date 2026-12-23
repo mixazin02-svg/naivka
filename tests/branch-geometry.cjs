@@ -11,7 +11,7 @@ vm.runInContext(source.replace('return { update, unmount, hoverAt, endHover, mov
 };return { update, unmount, hoverAt, endHover, moveLeaf, clearLeaf };`),context);
 const probe=context.probe;assert(probe,'test hook missing');
 function point(points,t){let row=points.map(p=>[...p]);while(row.length>1)row=row.slice(1).map((p,i)=>p.map((v,j)=>row[i][j]*(1-t)+v*t));return row[0];}
-function reference(curve,t){const half=curve.terminal?curve.slice(0,4):t<=.5?curve.slice(0,4):curve.slice(3),u=curve.terminal?t:t<=.5?t*2:(t-.5)*2;
+function reference(curve,t){const half=curve.terminal?curve.slice(0,4):t<=.5?curve.slice(0,4):curve.slice(4),u=curve.terminal?t:t<=.5?t*2:(t-.5)*2;
  const p=point(half,u),d=point(half.slice(1).map((p,i)=>p.map((v,j)=>3*(v-half[i][j]))),u),length=Math.hypot(...d)||1;
  return {p,n:[-d[1]/length,d[0]/length]};}
 let maxError=0,cases=0;
@@ -29,5 +29,5 @@ assert(maxError<1e-9,`outline changed: ${maxError}`);
 probe.setup(1000,480,true,'proxy',{grow:1,speed:2e6,droop:0,active:true,target:1});const first=probe.shape('proxy',0),left=first.L,vertex=left[40];normalCalls=0;
 for(let i=0;i<120;i++){const current=probe.shape('proxy',i);assert.equal(current.L,left);assert.equal(current.L[40],vertex);}
 assert.equal(normalCalls,0,'unchanged frames recompute normals');
-probe.setup(1100,480,true,'proxy',{grow:1,speed:2e6,droop:0,active:true,target:1});probe.shape('proxy',0);assert.equal(normalCalls,81,'resize must rebuild geometry');
+probe.setup(1100,480,true,'proxy',{grow:1,speed:2e6,droop:0,active:true,target:1});probe.shape('proxy',0);assert.equal(normalCalls,81+80,'resize must rebuild geometry: 81 normals and 80 lengths between them');
 console.log(`${cases} branch geometry cases: max error ${maxError}; 120 warm frames: 0 normal recalculations, outline buffers reused`);

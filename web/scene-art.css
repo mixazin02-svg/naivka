@@ -70,8 +70,6 @@
 .hud .hud-line { fill: none; stroke: var(--hud); stroke-width: 2.4; } .hud .hud-dot { fill: var(--hud); }
 .city .far { fill: var(--city); } .city .win-a { fill: var(--win-a); } .city .win-b { fill: var(--win-b); transition-delay: .5s; }
 [data-art="gold"] .town { fill: var(--ground); }
-.flyer { margin: -8px 0 0 -24px; fill: #0b0b0b; opacity: 0; transition: opacity .5s; transform: translate(2150px, 176px); } .flyer .lamp { fill: #ffe2a6; } .flyer .tail { fill: #e2553d; }
-.scene[data-art="gold"][data-mood="on"] .flyer { opacity: 1; }
 /* По краям картина темнее: свет держится у кнопки, а подписи читаются. */
 .scene[data-art="gold"]::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .8s; background: linear-gradient(90deg, rgba(11, 11, 11, .92) 12%, rgba(11, 11, 11, .55) 34%, transparent 46% 62%, rgba(11, 11, 11, .6) 82%, rgba(11, 11, 11, .85)); }
 .scene[data-art="gold"][data-mood="on"]:not(.away):not(.simple-on)::after { opacity: 1; }
@@ -172,8 +170,6 @@ body:has(:is(.home-connect, .simple-power .power):hover) .hud { --hud: #ffdf9f; 
 .clouds { width: 3800px; height: 400px; } .cloud { position: absolute; width: 168px; height: 48px; fill: var(--cloud); transition: fill .6s steps(4); }
 [data-art="blocks"] .sun { --dip: 3; fill: #f7b267; } [data-art="blocks"] .sun .core { fill: #ffe0a3; } .scene[data-art="blocks"][data-mood="wait"] .sun { --dip: 1.05; }
 [data-art="blocks"] .moon { fill: #e8d9bc; } [data-art="blocks"] .moon .crater { fill: #cbb994; } .scene[data-art="blocks"][data-mood="err"] .moon { fill: #f1a99b; } .scene[data-art="blocks"][data-mood="err"] .crater { fill: #d98577; }
-.balloon { width: 72px; height: 88px; opacity: 0; transition: opacity .6s steps(4); transform: translate(2190px, 128px); } .balloon .a { fill: #e26d5a; } .balloon .b { fill: #fff1d6; } .balloon .c { fill: #6d5a45; } .balloon .d { fill: #8a6a49; }
-.scene[data-art="blocks"][data-mood="on"] .balloon { opacity: 1; }
 
 /* ---------- «Своя»: круги в выбранных цветах ---------- */
 :root[data-scene="custom"][data-scene][data-scene] body:not([data-state="on"]) { --on-disc: var(--ink); }
@@ -182,28 +178,28 @@ body:has(:is(.home-connect, .simple-power .power):hover) .hud { --hud: #ffdf9f; 
 .rings .ring { fill: var(--ink); fill-opacity: .035; transform: scale(.62); transition: transform 1.2s var(--glide), fill .8s, fill-opacity .8s; }
 .rings .r0 { transition-delay: 0.25s; } .rings .r1 { transition-delay: 0.20s; } .rings .r2 { transition-delay: 0.15s; } .rings .r3 { transition-delay: 0.10s; } .rings .r4 { transition-delay: 0.05s; } .rings .r5 { transition-delay: 0.00s; }
 .scene[data-art="custom"][data-mood="wait"] .ring { fill: var(--tunnel); fill-opacity: .06; transform: scale(.8); } .scene[data-art="custom"][data-mood="on"] .ring { fill: var(--tunnel); fill-opacity: .13; transform: none; } .scene[data-art="custom"][data-mood="err"] .ring { fill: var(--danger); fill-opacity: .08; transform: scale(.8); }
-.orbit .moonlet { fill: var(--direct); opacity: 0; } .scene[data-art="custom"][data-mood="on"] .moonlet { opacity: 1; }
+.halo { fill: var(--tunnel); opacity: 0; transition: opacity .8s; } .scene[data-art="custom"][data-mood="on"] .halo { opacity: .14; }
 [data-art="custom"] .shore { fill: var(--ground); }
 [data-art="custom"] .disc { background: var(--raised); } .scene[data-art="custom"][data-mood="on"] .disc { background: var(--tunnel); } .scene[data-art="custom"][data-mood="err"] .disc { background: var(--danger); }
 
-/* ---------- движение: пока подключено, по каждой картине кто-то едет ---------- */
+/* ---------- движение: пока подключено, картина живёт. Ничего не летает само по себе: едет только то, что держится за канат, ленту или дорогу ---------- */
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-effects="off"]) .scene[data-art="pereval"][data-mood="wait"] .sun { animation: scene-breathe 1.8s ease-in-out infinite alternate; }
   :root:not([data-effects="off"]) .scene[data-mood="wait"] .hud { animation: hud-seek 2.4s steps(24) infinite; }
   :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="pereval"][data-mood="on"] .cabin { animation: cabin-ride 56s linear infinite; }
-  :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="gold"][data-mood="on"] .flyer { animation: flyer-pass 38s linear infinite; }
+  :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="gold"][data-mood="on"] .win-b { animation: city-lights 14s steps(1) infinite; }
   :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="flow"][data-mood="on"] .packet { animation: packet-run 9s linear infinite; }
   :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="flow"][data-mood="on"] .p2 { animation-delay: -3.4s; }
   :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="flow"][data-mood="on"] .p3 { animation-delay: -6.1s; }
   :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="atlas"][data-mood="on"] .walker { animation: walker-go 48s linear infinite; }
-  :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="blocks"][data-mood="on"] .balloon { animation: balloon-fly 90s steps(120) infinite; }
-  :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="custom"][data-mood="on"] .orbit { animation: orbit-go 60s linear infinite; }
+  :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="blocks"][data-mood="on"] .sun .core { animation: sun-blink 5s steps(1) infinite; }
+  :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="custom"][data-mood="on"] .halo { animation: halo-breathe 4s ease-in-out infinite alternate; }
 }
+@keyframes city-lights { 0%, 100% { opacity: 1; } 35% { opacity: .35; } 60% { opacity: .8; } 80% { opacity: .5; } }
+@keyframes sun-blink { 0%, 100% { opacity: 1; } 50% { opacity: .75; } }
+@keyframes halo-breathe { from { opacity: .06; } to { opacity: .22; } }
 @keyframes scene-breathe { to { transform: translate(var(--cx), calc(var(--cy) + .82 * var(--r) * 1px)) scale(calc(var(--r) / 100)); } }
 @keyframes hud-seek { from { transform: translate(var(--cx), var(--cy)) scale(calc(var(--r) / 100)) rotate(0); } to { transform: translate(var(--cx), var(--cy)) scale(calc(var(--r) / 100)) rotate(360deg); } }
-@keyframes orbit-go { from { transform: translate(var(--cx), var(--cy)) scale(calc(var(--r) / 100)) rotate(0); } to { transform: translate(var(--cx), var(--cy)) scale(calc(var(--r) / 100)) rotate(360deg); } }
-@keyframes flyer-pass { 0% { transform: translate(700px, 168px); } 47% { transform: translate(3100px, 126px); } 47.01% { transform: translate(3100px, 126px) scaleX(-1); } 50% { transform: translate(3100px, 148px) scaleX(-1); } 97% { transform: translate(700px, 188px) scaleX(-1); } 97.01%, 100% { transform: translate(700px, 188px); } }
-@keyframes balloon-fly { from { transform: translate(1000px, 150px); } to { transform: translate(2920px, 104px); } }
 /* Точки лежат на канате: от левой опоры — за правый лес, обратно и за левый. Уезжает кабина всегда из покоя. */
 @keyframes cabin-ride { 0% { transform: translate(1648px, 244px); } 3.058% { transform: translate(1711px, 263px); } 6.117% { transform: translate(1774px, 276px); } 9.223% { transform: translate(1838px, 283px); } 12.33% { transform: translate(1902px, 286px); } 15.39% { transform: translate(1965px, 282px); } 18.5% { transform: translate(2029px, 273px); } 21.65% { transform: translate(2094px, 258px); } 24.76% { transform: translate(2158px, 238px); } 37.72% { transform: translate(2425px, 338px); } 50.68% { transform: translate(2158px, 238px); } 53.79% { transform: translate(2094px, 258px); } 56.94% { transform: translate(2029px, 273px); } 60.05% { transform: translate(1965px, 282px); } 63.11% { transform: translate(1902px, 286px); } 66.21% { transform: translate(1838px, 283px); } 69.32% { transform: translate(1774px, 276px); } 72.38% { transform: translate(1711px, 263px); } 75.44% { transform: translate(1648px, 244px); } 87.72% { transform: translate(1395px, 338px); } 100% { transform: translate(1648px, 244px); } }
 @keyframes packet-run { 0% { transform: translate(600px, 290px); opacity: 0.00; } 9.775% { transform: translate(866px, 297px); opacity: 0.81; } 17.25% { transform: translate(1069px, 302px); opacity: 1.00; } 22.79% { transform: translate(1219px, 305px); opacity: 1.00; } 26.73% { transform: translate(1326px, 307px); opacity: 1.00; } 29.44% { transform: translate(1400px, 308px); opacity: 1.00; } 33.94% { transform: translate(1522px, 303px); opacity: 1.00; } 38.12% { transform: translate(1635px, 291px); opacity: 1.00; } 41.92% { transform: translate(1737px, 273px); opacity: 1.00; } 45.28% { transform: translate(1826px, 252px); opacity: 1.00; } 48.12% { transform: translate(1900px, 231px); opacity: 1.00; } 51.19% { transform: translate(1981px, 210px); opacity: 1.00; } 55.21% { transform: translate(2088px, 189px); opacity: 1.00; } 60% { transform: translate(2217px, 170px); opacity: 1.00; } 65.38% { transform: translate(2362px, 157px); opacity: 1.00; } 71.18% { transform: translate(2520px, 152px); opacity: 1.00; } 78.83% { transform: translate(2728px, 146px); opacity: 1.00; } 85.22% { transform: translate(2901px, 133px); opacity: 1.00; } 90.68% { transform: translate(3048px, 115px); opacity: 0.78; } 95.51% { transform: translate(3179px, 98px); opacity: 0.37; } 100% { transform: translate(3300px, 86px); opacity: 0.00; } }

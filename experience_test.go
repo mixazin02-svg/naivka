@@ -8,7 +8,7 @@ import (
 func TestExperienceDoesNotRestartCore(t *testing.T) {
 	s := DefaultSettings()
 	original := s.fingerprint()
-	s.Experience = ExperienceSettings{Landscape: "lake", Weather: "snow", Economy: true, Home: "compact", Activity: "services", Expanded: true, Diagram: "tree", Effects: "off", Sound: "retro", Volume: 87, Atmosphere: "night", Density: "compact", PinnedPrograms: []string{"firefox.exe"}, Labels: "full"}
+	s.Experience = ExperienceSettings{Landscape: "lake", Weather: "snow", Economy: true, Home: "compact", Activity: "services", Expanded: true, Diagram: "tree", Effects: "off", Sound: "retro", Volume: 87, Atmosphere: "night", Density: "roomy", Scale: 90, PinnedPrograms: []string{"firefox.exe"}, Labels: "full"}
 	if s.fingerprint() != original {
 		t.Fatal("presentation settings restart core")
 	}
@@ -49,5 +49,31 @@ func TestScenePreferences(t *testing.T) {
 	s.normalize()
 	if s.Experience.Landscape != "" || s.Experience.Weather != "" {
 		t.Fatal("unknown scenes must use local defaults")
+	}
+}
+
+// Плотность: прежний «просторный» вид был у всех, кто ничего не выбирал, поэтому старая запись
+// «comfortable» становится новым компактным видом. Крупный вид — только по своему выбору.
+func TestDensityAndScale(t *testing.T) {
+	for in, want := range map[string]string{"": "compact", "comfortable": "compact", "bad": "compact", "compact": "compact", "roomy": "roomy"} {
+		s := DefaultSettings()
+		s.Experience.Density = in
+		s.normalize()
+		if s.Experience.Density != want {
+			t.Errorf("density %q: got %q, want %q", in, s.Experience.Density, want)
+		}
+	}
+	for in, want := range map[int]int{0: 0, 100: 0, 90: 90, 120: 120, 80: 80, 10: 80, -5: 80, 500: 120} {
+		s := DefaultSettings()
+		s.Experience.Scale = in
+		s.normalize()
+		if s.Experience.Scale != want {
+			t.Errorf("scale %d: got %d, want %d", in, s.Experience.Scale, want)
+		}
+	}
+	for in, want := range map[int]int{0: 100, 100: 100, 79: 80, 121: 120, 110: 110} {
+		if got := clampScale(in); got != want {
+			t.Errorf("clampScale(%d) = %d, want %d", in, got, want)
+		}
 	}
 }

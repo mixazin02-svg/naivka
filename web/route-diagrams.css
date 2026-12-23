@@ -13,7 +13,7 @@
 @media(max-width:620px){.route-title,.route-service,.route-more { font-size:10px;padding:4px; }.route-group {width:34%;}}
 .routes-alt{min-height:360px;}
 .route-group{transition:left .4s ease,top .4s ease,opacity .3s ease;}
-.route-lines path{transition:d .4s ease,opacity .3s ease,stroke-width .3s ease;}
+.route-lines path{transition:opacity .3s ease,stroke-width .3s ease;} /* сама линия меняется сразу вместе с карточками: иначе на время отрывалась бы от них */
 .route-lines [data-direction="down"],.route-lines [data-direction="up"]{stroke-dasharray:3 20;animation:none;}
 .route-animating .route-lines [data-direction="down"]{animation:route-flow linear infinite;}
 .route-animating .route-lines [data-direction="up"]{animation:route-flow linear infinite reverse;}
@@ -27,7 +27,6 @@
 
 .route-still .route-group,.route-still .route-lines path,.route-still .route-server{transition:none!important;animation:none!important;}
 
-[data-diagram="orbit"] .route-scene::before{content:"";position:absolute;left:50%;top:43%;width:68%;height:65%;border:1px dashed var(--line);border-radius:50%;transform:translate(-50%,-50%);opacity:.35;pointer-events:none;}
 
 /* Reserve space for each route and a single, separate row of servers. */
 #lanesBox.routes-alt{min-height:var(--diagram-min,320px)!important}
@@ -44,4 +43,3 @@
 .diagram-servers{position:absolute;bottom:4px;left:8px;right:8px;display:flex;gap:6px;align-items:center;justify-content:safe center;height:40px;border-top:1px solid var(--line);overflow-x:auto}
 .diagram-servers:empty{display:none}
 .diagram-servers .route-server{position:static;transform:none;flex:0 0 auto;max-width:38%;font-size:12px;border-radius:7px;color:var(--ink,#eee)}
-[data-diagram="orbit"] .route-scene::before{top:var(--pcy);height:42%;width:55%;opacity:.5}

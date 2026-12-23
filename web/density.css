@@ -1,0 +1,117 @@
+/* Компактный вид — обычный для Naivka: ниже кнопки и строки, уже шапка разделов, спокойнее крупные цифры. Текст почти прежний.
+   Просторный вид (в «Настройках») — это правила остальных файлов без этого. Файл подключён последним. */
+:root[data-density="compact"] { --control-height: 34px; --control-small: 28px; --control-line: 18px; --control-radius: 9px; --r-lg: 16px; --r-md: 11px; }
+:root[data-density="compact"] .btn { --py: 6px; --px: 13px; font-size: 13.5px; }
+:root[data-density="compact"] .btn.small { --py: 3px; --px: 10px; font-size: 12.5px; }
+:root[data-density="compact"] .btn.link { padding-block: 5px; }
+:root[data-density="compact"][data-skin="gold"] .btn:not(.link) { --py: 4px; } :root[data-density="compact"][data-skin="blocks"] .btn:not(.link) { --py: 4px; } :root[data-density="compact"][data-skin] .btn.small:not(.link) { --py: 1px; } /* у этих тем кромка кнопки толще — высоту держит min-height */
+:root[data-density="compact"] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select) { padding-block: 5px; font-size: 13.5px; }
+
+/* ---------- боковое меню ---------- */
+:root[data-density="compact"][data-scene]:not([data-nav="wheel"]) .rail { --row: 40px; --gap: 3px; } :root[data-density="compact"][data-scene]:not([data-nav="wheel"]) .sidebar { gap: 18px; padding-top: 14px; padding-bottom: 12px; }
+@media (max-height: 640px) { :root[data-density][data-scene]:not([data-nav="wheel"]) .rail { --row: 36px; --gap: 2px; } :root[data-density][data-scene]:not([data-nav="wheel"]) .sidebar { gap: 12px; padding-top: 10px; padding-bottom: 8px; } }
+@media (max-height: 540px) { :root[data-density][data-scene]:not([data-nav="wheel"]) .rail { --row: 32px; --gap: 1px; } :root[data-density][data-scene]:not([data-nav="wheel"]) .sidebar { gap: 6px; } :root[data-density][data-scene]:not([data-nav="wheel"]) .side-foot { gap: 0; padding-top: 2px; } :root[data-density][data-scene]:not([data-nav="wheel"]) .side-foot > .pet:not(.free) { width: 42px; height: 56px; } :root[data-density][data-scene] .sidebar .feedback { height: 26px; } }
+
+:root[data-density="compact"] .settings-tabs button { padding-inline: 11px; } :root[data-density="compact"][data-skin="gold"] .settings-tabs button { padding-inline: 9px; letter-spacing: .02em; }
+/* В узком меню значки снизу стоят по той же оси, что и разделы. */
+@media (max-width: 900px) { :root[data-density][data-scene]:not([data-nav="wheel"]) .side-foot { align-items: center; } :root[data-density][data-scene]:not([data-nav="wheel"]) .side-foot .feedback { width: 40px; padding: 0; justify-content: center; } }
+
+/* ---------- шапка раздела ---------- */
+:root[data-density="compact"][data-scene][data-scene][data-scene] { --band: 88px; --view-pad: 28px; --title: 700 clamp(24px, 2.5vw, 32px)/1.1 var(--display); }
+/* Заголовки меньше, но шрифт у каждой темы остаётся своим. */
+:root[data-density="compact"][data-scene="gold"][data-scene][data-scene] { --title: 600 clamp(23px, 2.4vw, 31px)/1.1 var(--display); }
+:root[data-density="compact"][data-scene="atlas"][data-scene][data-scene] { --title: 700 clamp(24px, 2.5vw, 32px)/1.1 Georgia, "Times New Roman", serif; }
+:root[data-density="compact"][data-scene="blocks"][data-scene][data-scene] { --title: 400 clamp(14px, 1.65vw, 20px)/1.5 var(--px); }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .drawer .view { padding-top: 14px; padding-bottom: 30px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .drawer :is(.view > .title-row:first-child, .view > h1:first-child, .view > .settings-topbar:first-child) { padding-bottom: 14px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .drawer .view > .title-row:first-child > h1, :root[data-density="compact"][data-scene][data-scene][data-scene] .drawer .view > h1:first-child, :root[data-density="compact"][data-scene][data-scene][data-scene] .settings-topbar h1 { font-size: 26px; }
+:root[data-density="compact"][data-skin="blocks"][data-scene][data-scene][data-scene] .drawer .view :is(.title-row:first-child > h1, h1:first-child, .settings-topbar h1) { font-size: clamp(11px, 3.6vw, 18px); }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .drawer-close { top: calc(var(--band) / 2 - 7px); width: 38px; height: 38px; }
+
+/* ---------- главная ---------- */
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama { --deck: clamp(150px, 22vh, 210px); padding-top: 20px; padding-bottom: 16px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama > .stage-controls { margin-top: 4px; font-size: 13px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama :is(.home-parameters > summary, .stage-help, .sysline) { height: 28px; font-size: 13px !important; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .btn.primary.home-connect.home-connect { --size: clamp(92px, 14vh, 130px); }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .br-node:is(.route-node, [data-key="net"]) { height: 34px; gap: 7px; padding: 0 12px 0 5px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="net"] { padding: 0 5px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-disc { width: 24px; height: 24px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-disc svg { width: 14px; height: 14px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-txt b { font-size: 13px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama :is(.br-leaf-body, .br-leaf .svc) { width: 27px; height: 27px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf .svc svg { width: 15px; height: 15px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama #homeMetrics .metric-download > span:last-child { font-size: clamp(30px, 4.4vh, 40px) !important; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama #homeMetrics .metric-upload > span:last-child { font-size: 13.5px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .live-row .svc { width: 26px; height: 26px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .live-row .svc svg { width: 14px; height: 14px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .live-row .live-name b { font-size: 13.5px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .live-row .live-speed { font-size: 13px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .live-row::after { left: 36px; }
+
+/* ---------- «Серверы» ---------- */
+:root[data-density="compact"][data-scene][data-scene][data-scene] .drawer .server-list .scard { --row: 52px; padding: 0 16px !important; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .drawer .server-list .scard + .scard::before { left: 66px; right: 16px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .drawer .server-list .scard-top { gap: 14px; }
+:root[data-density="compact"] .server-list :is(.scard-flag, .scard-ico), :root[data-density="compact"] .server-list .scard-flag .flag.flag { width: 34px; } :root[data-density="compact"] .server-list .scard-flag .flag.flag { height: 23px; border-radius: 4px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .drawer .server-list .scard-title b { font-size: 14.5px; line-height: 1.25; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .drawer .server-list .scard-title small { margin-top: 1px; font-size: 12px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .drawer .server-list .delay:not(.cell-sub, .bad) { font-size: 15px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .drawer .server-list .scard.sel { --row: 64px; min-height: 176px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .drawer .server-list .scard.sel:not(:has(> .sh-ping)) { min-height: var(--row); }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .drawer .server-list .scard.sel .scard-title b { font-size: 19px; }
+:root[data-density="compact"] .server-list .scard.sel :is(.scard-flag, .scard-flag .flag.flag) { width: 42px; } :root[data-density="compact"] .server-list .scard.sel .scard-flag .flag.flag { height: 28px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .drawer .server-list .scard.sel .scard-tools { bottom: 12px; right: 16px; }
+:root[data-density="compact"] .server-list .sh-acts { left: 16px; bottom: 12px; }
+:root[data-density="compact"] .sh-ping { padding-top: 11px; } :root[data-density="compact"] .sh-ping b { font-size: 30px; } :root[data-density="compact"] .sh-ping b > small { font-size: 14px; } :root[data-density="compact"] .sh-ping b.word { font-size: 18px; }
+:root[data-density="compact"] .sh-ping > span { margin-top: 3px; font-size: 12px; }
+:root[data-density="compact"] .scard.sel > .ridge { height: 104px; } :root[data-density="compact"] .scard.sel > .ridge.flat { height: 48px; }
+
+/* ---------- «Правила» ---------- */
+:root[data-density="compact"] .rl-mode { grid-template-columns: minmax(110px, 168px) minmax(0, 1fr); gap: 0 16px; padding: 8px 16px; }
+:root[data-density="compact"] .rl-mode > b { font-size: 15.5px; } :root[data-density="compact"] .rl-mode > small { margin-top: 2px; font-size: 12.5px; }
+:root[data-density="compact"] .switch-row, :root[data-density="compact"][data-scene][data-scene][data-scene] .switch-row > .check { min-height: 44px; } :root[data-density="compact"] .switch-row { padding: 0 16px; }
+:root[data-density="compact"] .switch-row b { font-size: 14px; } :root[data-density="compact"] .switch-row > .check > .ico { width: 19px; height: 19px; } :root[data-density="compact"] .rules-view #smartBox > * + *::before { left: 51px; right: 16px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .rules-view #smartBox > .more { padding: 0 16px; } :root[data-density="compact"] .rules-view #smartBox > .more > summary { min-height: 40px; padding-left: 35px; }
+:root[data-density="compact"] .rl-head { margin: 20px 0 8px; } :root[data-density="compact"] .rl-head.rl-head > h2 { font-size: 17px; }
+:root[data-density="compact"] .rl-lane { min-height: 116px; padding: 11px 14px 13px; } :root[data-density="compact"] .rl-lane:is(.zapret, .block) { min-height: 96px; }
+:root[data-density="compact"] .rl-lane > header { gap: 10px; margin-bottom: 11px; } :root[data-density="compact"] .rl-lane > header > i { width: 30px; height: 30px; } :root[data-density="compact"] .rl-lane > header .ico { width: 16px; height: 16px; } :root[data-density="compact"] .rl-lane h3 { margin-left: -10px; padding: 0 10px; font-size: 15px; }
+:root[data-density="compact"] .rl-lane > header > .rl-add { width: 30px; } :root[data-density="compact"] .rl-none { min-height: 38px; font-size: 12.5px; }
+:root[data-density="compact"] .rl-name { height: 32px; gap: 7px; padding-left: 11px; font-size: 13px; } :root[data-density="compact"] .rl-name .ico { width: 16px; height: 16px; } :root[data-density="compact"] .rl-x { width: 24px; height: 24px; }
+:root[data-density="compact"] .rl-preset { gap: 12px; padding: 10px 14px; } :root[data-density="compact"] .rl-preset b { font-size: 13.5px; } :root[data-density="compact"] .rl-preset small { font-size: 12px; }
+:root[data-density="compact"] .rules-view .rule-groups { margin-top: 20px; }
+:root[data-density="compact"] :is(.rl-modes, .rl-board, .rl-lists, .rules-view .rule-groups) { gap: 10px; }
+
+/* ---------- «Обход» ---------- */
+:root[data-density="compact"] .bypass-view #bypassBox { gap: 10px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .bypass-view .card.addon { --pad: 18px; padding: 13px var(--pad) 15px; } :root[data-density="compact"] .bypass-view .addon-head h3 { font-size: 16.5px; }
+@media (min-width: 381px) { :root[data-density="compact"] .rd-mark { min-width: 148px; gap: 8px; padding: 3px 14px 3px 3px; } :root[data-density="compact"] .rd-mark > i { width: 28px; height: 28px; } :root[data-density="compact"] .rd-mark .ico { width: 16px; height: 16px; } :root[data-density="compact"] .rd-mark b { font-size: 13px; } :root[data-density="compact"] .rd-mark small { font-size: 11px; } }
+@media (min-width: 381px) { :root[data-density="compact"] .road { grid-template-columns: 48px minmax(28px, 1fr) 96px minmax(36px, 1.3fr) auto; } :root[data-density="compact"] .rd-pc { width: 48px; height: 48px; } :root[data-density="compact"] .rd-pc .ico { width: 23px; height: 23px; } }
+
+/* ---------- «Сводка» ---------- */
+:root[data-density="compact"] .sum-top { padding-top: 14px; } :root[data-density="compact"] .cn-down { font-size: clamp(28px, 3.4vw, 40px); } :root[data-density="compact"] .cn-up { font-size: 17px; }
+:root[data-density="compact"] .hills-box { height: clamp(150px, 24vh, 250px); } :root[data-density="compact"] .sum-live .legend { font-size: 12.5px; }
+:root[data-density="compact"] .sum-live .facts { gap: 12px 18px; padding-block: 14px 18px; } :root[data-density="compact"][data-scene][data-scene][data-scene] .sum-live .fact b { font-size: 18px; }
+
+/* ---------- «Свой сервер» ---------- */
+:root[data-density="compact"] :is(.own-view #friendsBox) { gap: 10px; } :root[data-density="compact"][data-scene][data-scene][data-scene] .drawer .os-tile { padding: 11px 16px; }
+:root[data-density="compact"] :is(.own-top, .own-hero) { gap: 20px; } @media (min-width: 700px) { :root[data-density="compact"] :is(.own-top, .own-hero) { grid-template-columns: minmax(200px, 248px) minmax(0, 1fr); } } :root[data-density="compact"] .own-yard { padding: 14px 16px 0; }
+:root[data-density="compact"] .own-unit { min-height: 26px; padding: 0 10px; gap: 8px; font-size: 12.5px; } :root[data-density="compact"] .own-unit > small { font-size: 11.5px; } :root[data-density="compact"] .own-hero .own-unit { min-height: 30px; }
+:root[data-density="compact"] .own-main { gap: 10px 18px; padding: 0; } :root[data-density="compact"] .own-name .flag.flag { width: 42px; height: 28px; border-radius: 4px; } :root[data-density="compact"] .own-name .os-word b { font-size: 18px; }
+:root[data-density="compact"] .own-state > b { font-size: 22px; } :root[data-density="compact"] .own-state > small { font-size: 13px; }
+:root[data-density="compact"] .os-body { gap: 13px !important; } :root[data-density="compact"] .os-up-bar { height: 22px !important; } :root[data-density="compact"] .os-alerts > * { padding: 4px 12px !important; font-size: 12.5px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .os-load { gap: 11px 22px; padding-top: 14px; } :root[data-density="compact"] .os-gauge b { font-size: 15px !important; } :root[data-density="compact"] .os-gauge-bar { height: 7px !important; }
+:root[data-density="compact"] .own-people { margin-top: 12px; padding-top: 11px; } :root[data-density="compact"] .own-face { width: 32px; height: 32px; font-size: 14px; } :root[data-density="compact"] .own-start > h2 { font-size: 20px; }
+
+/* ---------- окна и карточки ---------- */
+:root[data-density="compact"] { --card-pad: 14px 16px; } :root:where([data-density="compact"]) .card { padding: 14px 16px; } /* у особых карточек отступы свои — это правило слабее их */
+:root[data-density="compact"] :is(.set-page-head, .settings-body) h2 { font-size: 17px; }
+
+/* ---------- маленькие окна: размеры ещё меньше, порядок строк прежний ---------- */
+@media (max-height: 740px) { :root[data-density="compact"][data-scene][data-scene][data-scene] { --band: 76px; } }
+@media (max-height: 700px), (max-width: 520px) { :root[data-density="compact"] { --control-height: 32px; } :root[data-density="compact"] .btn { --py: 5px; } }
+@media (max-height: 620px) { :root[data-density="compact"][data-scene][data-scene][data-scene] { --band: 64px; } }
+@media (max-width: 1000px) { :root[data-density="compact"][data-scene][data-scene][data-scene] { --view-pad: 20px; } }
+@media (max-width: 1100px) { :root[data-density="compact"] .rl-mode { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; } :root[data-density="compact"] .mode-art { max-width: 200px; margin-bottom: 4px; } }
+@media (max-width: 760px) { :root[data-density="compact"] .rl-lane { min-height: 0; } }
+@media (max-width: 620px) { :root[data-density="compact"][data-scene][data-scene][data-scene] { --view-pad: 14px; --band: 116px; } :root[data-density="compact"][data-scene][data-scene][data-scene] .drawer-close { top: 32px; } }
+@media (max-width: 620px) and (max-height: 620px) { :root[data-density="compact"][data-scene][data-scene][data-scene] { --band: 84px; } :root[data-density="compact"][data-scene][data-scene][data-scene]:has(.drawer .settings-topbar) { --band: 60px; } :root[data-density="compact"][data-scene][data-scene][data-scene] .drawer-close { top: 26px; } }
