@@ -48,12 +48,12 @@
 :root[data-skin="blocks"] :is(h2, h3) { letter-spacing: 0; color: var(--ink); }
 
 /* Светлая поверхность получает собственные читаемые цвета текста и состояний. */
-:root[data-skin="blocks"] :is(.card, .panel, .set-card, .scard, .tile, .preset, .choice, .stage-ready, .own-proto, dialog, .path-pop, .mini, .onb-core, .live-col, .os-tile, .os-head, .os-load, .os-people, .route-pop, .simple-line),
+:root[data-skin="blocks"] :is(.card, .panel, .set-card, .scard, .tile, .preset, .choice, .stage-ready, dialog, .path-pop, .mini, .onb-core, .live-col, .os-tile, .os-load, .route-pop, .simple-line, .paper),
 :root[data-skin="blocks"] .home-calm .stage-head {
   --ink: #302A22; --muted: #655C4D; --faint: #726550; --line: #A89577;
   --bg: #F5EAD4; --layer: #F1E5CC; --os-good: #3E7D52; --os-mid: #875A17; --os-bad: #A62F48;
   --surface: #E8D9BC; --raised: #F5EAD4; --tunnel: #A64934; --tunnel-soft: #F2C5AE;
-  --on-accent: #FFF3DC; --direct: #346B70; --warn: #875A17; --danger: #A62F48;
+  --on-accent: #FFF3DC; --direct: #346B70; --warn: #875A17; --danger: #A62F48; --zapret: #5A4310; --tg: #6B3F9E;
   color: var(--ink); border: 2px solid #8D7B61; border-radius: 0; border-image: none;
   background: var(--surface); box-shadow: inset 0 2px #FFF4DE, inset 0 -2px #C8B596;
 }

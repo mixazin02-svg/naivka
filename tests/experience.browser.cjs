@@ -48,9 +48,12 @@ const server = http.createServer(async (req, res) => {
     await page.evaluate(()=>NaivkaExperience.atmosphere(new Date(2026,0,1,3)));
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.atmosphere),'night');
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.season),'winter');
-    await page.evaluate(()=>{ S={experience:{effects:'low',sound:'quiet',volume:10,atmosphere:'morning'}};main.replaceChildren(experienceSettings()); });
-    assert.equal(await page.getByLabel('Интенсивность эффектов').inputValue(),'low');
-    await page.getByLabel('Интенсивность эффектов').selectOption('off');
+    await page.evaluate(()=>{ S={experience:{effects:'low',sound:'quiet',volume:10,atmosphere:'morning'}};main.replaceChildren(...experienceSettings()); });
+    // Варианты выбираются картинками: отмечен ровно один, выбор сразу попадает в настройки.
+    const effects=page.getByRole('radiogroup',{name:'Интенсивность эффектов',exact:true});
+    assert.deepEqual(await effects.locator('[aria-checked="true"]').allTextContents(),['Минимум']);
+    await effects.getByRole('radio',{name:'Выкл.',exact:true}).click();
+    assert.deepEqual(await effects.locator('[aria-checked="true"]').allTextContents(),['Выкл.']);
     assert.equal(await page.evaluate(()=>S.experience.effects),'off');
     await page.evaluate(() => {
       S.experience.diagram='orbit';

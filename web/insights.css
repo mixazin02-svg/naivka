@@ -59,18 +59,8 @@
 @keyframes draw { from { stroke-dashoffset: 1200; } to { stroke-dashoffset: 0; } }
 
 /* ---------- Правила ---------- */
-.ins-dist { display: flex; gap: 3px; height: 8px; margin: 2px 0 14px; max-width: 520px; }
-.ins-dist i { flex: 1 1 0; min-width: 6px; border-radius: 4px; transform-origin: left; animation: grow-x .8s var(--ease-out, ease) both; }
-.ins-dist i:nth-child(2) { animation-delay: .08s; } .ins-dist i:nth-child(3) { animation-delay: .16s; } .ins-dist i:nth-child(4) { animation-delay: .24s; }
-.ins-dist-proxy { background: var(--chart-tunnel, var(--tunnel)); }
-.ins-dist-direct { background: var(--chart-direct, var(--direct)); }
-.ins-dist-zapret { background: var(--warn); }
-.ins-dist-block { background: var(--danger); }
-:root:is([data-skin="gold"], [data-skin="blocks"]) .ins-dist i { border-radius: 0; }
 @keyframes grow-x { from { transform: scaleX(0); } }
 /* «Нагрев»: подложка ячейки срабатываний растёт с их числом. */
-td.hits { position: relative; }
-td.hits::before { content: ""; position: absolute; right: 8px; bottom: 9px; height: 3px; width: calc(var(--heat, 0) * 44px); border-radius: 2px;
   background: var(--tunnel); opacity: .75; transition: width .8s var(--ease-out, ease); }
 
 /* ---------- Меню: точки состояния ---------- */

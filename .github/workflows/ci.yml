@@ -166,6 +166,7 @@ jobs:
           node tests/simple-mode.browser.cjs || ui_exit_status=1
           node tests/invite.browser.cjs || ui_exit_status=1
           node tests/scene.browser.cjs || ui_exit_status=1
+          node tests/sections.browser.cjs || ui_exit_status=1
           exit "$ui_exit_status"
 
       - name: Checkbox card previews

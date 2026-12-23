@@ -164,7 +164,7 @@ div.at { border-radius: 50%; }
 :root[data-scene][data-scene][data-scene][data-bare] .home-calm .home-pulse { padding: 8px 14px; }
 :root[data-scene][data-scene][data-scene][data-bare] .home-calm .home-parameters:not([open]) > summary { width: fit-content; padding: 4px 12px; border-radius: 999px; background: var(--chip); color: var(--chip-ink); }
 :root[data-scene][data-scene][data-scene][data-bare] .home-launch .ins-launch { background: var(--ground); }
-:root[data-scene][data-scene][data-scene][data-bare] .drawer :is(.card, .panel:not(.os-chip), .set-card, .set-panel) { background-color: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-scene][data-scene][data-scene][data-bare] .drawer :is(.card, .panel, .set-card, .set-panel) { background-color: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root[data-scene][data-scene][data-scene][data-bare] .br-disc { background: var(--surface); } :root[data-scene][data-scene][data-scene][data-bare] .lanes-box.branches .pw-track { fill: var(--surface); }
 :root[data-scene][data-scene][data-scene][data-bare] .sidebar .feedback { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 @supports (color: color-mix(in oklab, red, blue)) { :root[data-scene][data-scene][data-scene][data-bare] .home-calm :is(.lanes-box, .home-pulse) { background: color-mix(in srgb, var(--ground) 88%, transparent); } }
@@ -218,26 +218,13 @@ div.at { border-radius: 50%; }
 :root[data-scene][data-scene][data-scene] .drawer :is(input, select, textarea):hover { border-color: var(--line); }
 :root[data-scene][data-scene][data-scene] .seg, :root[data-scene][data-scene][data-scene] .drawer :is(.tabs, .settings-tabs) { border-color: transparent; background: var(--seg-out); }
 :root[data-scene][data-scene][data-scene] :is(.card, .panel, .live-col) .seg { background: var(--seg); }
-:root[data-scene][data-scene][data-scene] .drawer :is(.os-tile, .os-head, .os-load, .os-people, .os-chip, .own-proto, .log, .choice, .preset, .proc-list, .wl-list) { border-color: transparent; }
+:root[data-scene][data-scene][data-scene] .drawer :is(.os-tile, .os-load, .log, .choice, .preset, .proc-list, .wl-list) { border-color: transparent; }
 :root[data-scene][data-scene][data-scene] .drawer .os-tile { background: var(--surface); border-radius: var(--r-lg); padding: 16px 18px; }
-:root[data-scene][data-scene][data-scene] .drawer :is(.os-head, .os-load, .os-people) { background: var(--layer); }
-:root[data-scene][data-scene][data-scene] .drawer :is(.os-chip, .own-proto) { background: var(--fill); }
 :root[data-scene][data-scene][data-scene] .notice { border-color: transparent; }
 
-/* Серверы: одна спокойная группа строк. Полоса качества и «30 из 30» повторяли пинг. */
-:root[data-scene][data-scene][data-scene] .drawer .scards { gap: 3px; }
-:root[data-scene][data-scene][data-scene] .drawer .scard { border-radius: var(--row-r); clip-path: none; background: var(--card); padding: 16px 20px; }
-:root[data-scene][data-scene][data-scene] .drawer .scards > .scard:first-child { border-top-left-radius: var(--r-lg); border-top-right-radius: var(--r-lg); }
-:root[data-scene][data-scene][data-scene] .drawer .scards > .scard:last-child { border-bottom-left-radius: var(--r-lg); border-bottom-right-radius: var(--r-lg); }
+/* Серверы: сетка карточек — в sections.css. Полоса качества и «30 из 30» повторяли пинг. */
 :root[data-scene][data-scene][data-scene] .drawer .scard > .ins-gauge { display: none; }
-:root[data-scene][data-scene][data-scene] .drawer .scard.sel, :root[data-scene][data-scene][data-scene] .drawer .scard.sel:hover { background: var(--tunnel-soft); border-color: transparent; box-shadow: none; }
-:root[data-scene][data-scene][data-scene] .drawer .scard-title b { font-size: 16px; }
-:root[data-scene][data-scene][data-scene] .drawer .scard .delay { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-@media (hover: hover) and (min-width: 901px) {
-  :root[data-scene][data-scene][data-scene] .drawer .scard .scard-tools { opacity: 0; transition: opacity .15s; }
-  :root[data-scene][data-scene][data-scene] .drawer .scard:is(:hover, :focus-within) .scard-tools { opacity: 1; }
-}
-@media (min-width: 901px) { :root[data-scene][data-scene][data-scene] .drawer .scard-mid { min-width: 350px; } } /* звёздочки стоят в столбик */
+:root[data-scene][data-scene][data-scene] .drawer .scard.sel, :root[data-scene][data-scene][data-scene] .drawer .scard.sel:hover { background: var(--tunnel-soft); border-color: transparent; }
 :root[data-scene][data-scene][data-scene] .server-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 :root[data-scene][data-scene][data-scene] .server-tools .field { flex: 0 1 220px; }
 
@@ -271,10 +258,6 @@ div.at { border-radius: 50%; }
   :root[data-scene][data-scene][data-scene] .drawer-close { top: 26px; }
 }
 @media (max-height: 760px) { :root[data-scene][data-scene][data-scene] .simple { padding-top: max(14px, 11vh); } }
-@media (max-width: 900px) {
-  :root[data-scene][data-scene][data-scene] .drawer .scard { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; }
-  :root[data-scene][data-scene][data-scene] .drawer .scard-mid { justify-content: flex-start; }
-}
 @media (max-width: 760px) {
   :root[data-scene][data-scene][data-scene] .notice { flex-wrap: wrap; }
   :root[data-scene][data-scene][data-scene] .notice > .grow { flex-basis: calc(100% - 40px); }

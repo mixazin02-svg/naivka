@@ -4,7 +4,10 @@ window.InterfacePolish=(()=>{
  const pins=()=>prefs().pinnedPrograms||[];
  function configure(){if(S)document.documentElement.dataset.density=prefs().density==='compact'?'compact':'comfortable';}
  function help(title,text){return h('button',{class:'btn small help-inline',type:'button','aria-label':'Подробнее: '+title,onclick:()=>{const d=openDialog(h('h2',null,title),h('p',null,text),h('div',{class:'row end'},h('button',{class:'btn',onclick:()=>d.close()},'Понятно')));}},'?');}
- function settings(){return h('div',null,h('label',{class:'field'},h('span',null,'Плотность интерфейса'),h('select',{'aria-label':'Плотность интерфейса',onchange:e=>{prefs().density=e.target.value;configure();save();}},h('option',{value:'comfortable',selected:prefs().density!=='compact'},'Просторный'),h('option',{value:'compact',selected:prefs().density==='compact'},'Компактный'))),h('p',{class:'hint'},'Меняет отступы и высоту строк. Размер текста и схема маршрутов сохраняются.'),h('div',{class:'row'},h('button',{class:'btn',onclick:managePins},'Закреплённые программы'),help('Эффекты и доступность','Переходы короткие и не мешают нажатию. Если в Windows включено уменьшенное движение или эффекты Naivka выключены, декоративные переходы отключаются.')));}
+ // Плотность и закреплённые программы — отдельными плитками «Настроек».
+ function settings(){return[
+  picks('Плотность интерфейса',[['comfortable','Просторный','dense1'],['compact','Компактный','dense2']],()=>prefs().density==='compact'?'compact':'comfortable',v=>{prefs().density=v;configure();save();},{info:'Меняет отступы и высоту строк. Размер текста и схема маршрутов сохраняются.'}),
+  h('div',{class:'settings-action'},Sections.pic('grid'),h('b',{class:'grow'},'Закреплённые программы'),help('Эффекты и доступность','Переходы короткие и не мешают нажатию. Если в Windows включено уменьшенное движение или эффекты Naivka выключены, декоративные переходы отключаются.'),h('button',{class:'btn small',onclick:managePins},'Открыть'))];}
  let pinBusy=false;
  async function togglePin(exe){
   exe=(exe||'').trim().toLowerCase();if(!/^[^\\/:\x00-\x1f]{1,124}\.exe$/i.test(exe)){toast('Укажите имя процесса, например firefox.exe, без пути.',true);return false;}

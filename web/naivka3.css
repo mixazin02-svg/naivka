@@ -230,7 +230,6 @@
 .view.diagnostics .empty { padding: 30px 10px; }
 
 /* ---------- правила ---------- */
-.view .sec-head { margin: var(--sp-8) 0 var(--sp-3); gap: var(--sp-2); }
 #ruleSearch { margin: var(--sp-3) 0 var(--sp-2); }
 #ruleSearch input { width: min(100%, 420px); }
 :root:not([data-skin]) .view .panel:has(> .table.rules) { padding: 4px; }
@@ -241,7 +240,6 @@
 .table.rules .cell-sub {
   width: 1%; white-space: nowrap; color: var(--muted); font-size: 12px;
 }
-.table.rules .hits { color: var(--faint); font-variant-numeric: tabular-nums; }
 /* Куда идёт правило — цветная метка-переключатель в тон маршрута на схеме. */
 .tag-select {
   --tone: var(--muted);
@@ -284,8 +282,6 @@
 }
 
 /* ---------- «Свой сервер» ---------- */
-.own-proto { transition: border-color .15s; }
-.own-proto:hover { border-color: color-mix(in srgb, var(--ink) 20%, var(--line)); }
 
 /* ---------- сегменты ---------- */
 :root:not([data-skin]) .seg { border-radius: calc(var(--control-radius) + 2px); }

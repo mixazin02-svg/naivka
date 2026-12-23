@@ -37,7 +37,7 @@ const server=http.createServer((req,res)=>{
     }));
     for(const row of layout){assert(row.padding>=15,`${theme}/${width}: checkbox touches card edge`);assert(row.gap>=10,`${theme}/${width}: text overlaps checkbox`);assert(row.right>=14&&row.inside&&!row.textOverflow,`${theme}/${width}: clipped card content`);assert.equal(row.width,20);}
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${theme}/${width}: horizontal page overflow`);
-    const setting=await page.locator('#setting').evaluate(e=>{const i=e.querySelector('input').getBoundingClientRect(),s=e.querySelector('label > span').getBoundingClientRect();return s.left-i.right});assert(setting>=10,`${theme}: settings grid overlaps indicator`);
+    const setting=await page.locator('#setting').evaluate(e=>{const i=e.querySelector('input').getBoundingClientRect(),s=e.querySelector('label > span').getBoundingClientRect();return Math.max(s.left-i.right,i.left-s.right)});assert(setting>=10,`${theme}: settings grid overlaps indicator`);
     if(screenshotDir&&[1440,320].includes(width))await page.locator('#fixture').screenshot({path:path.join(screenshotDir,`checks-${theme}-${width}.png`)});
    }
   }

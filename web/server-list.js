@@ -25,7 +25,7 @@ window.ServerListUI=(()=>{
   const sort=h('select',{id:'serverSort','aria-label':'Сортировка серверов',onchange:e=>{S.serverSort=e.target.value;save();renderServers(true);}},
    h('option',{value:'manual'},'Мой порядок'),h('option',{value:'ping'},'Пинг: быстрые первыми'),h('option',{value:'ping-desc'},'Пинг: медленные первыми'),h('option',{value:'name'},'По имени'));
   sort.value=sortMode();
-  return h('div',null,h('div',{class:'server-tools'},h('label',{class:'field server-sort-field'},h('span',null,'Сортировка'),sort),
+  return h('div',{class:'server-filters'},h('div',{class:'server-tools'},h('label',{class:'field server-sort-field'},h('span',null,'Сортировка'),sort),
    h('button',{id:'serverFavorites',class:'btn small','aria-pressed':String(state.favorites),onclick:()=>{state.favorites=!state.favorites;renderServers(true);}},'Избранное'),
    h('button',{id:'serverReplies',class:'btn small','aria-pressed':String(state.replies),title:'Есть положительный замер времени ответа. TCP и TLS сами по себе не подтверждают работу VPN. Непроверенные серверы скрываются.',onclick:()=>{state.replies=!state.replies;renderServers(true);}},'С ответом'),
    h('label',{class:'field server-sort-field'},h('span',null,'Протокол'),h('select',{id:'serverProtocol','aria-label':'Фильтр по протоколу',onchange:e=>{state.protocol=e.target.value;renderServers(true);}})),
@@ -46,8 +46,8 @@ window.ServerListUI=(()=>{
   const compare=document.querySelector('#serverCompare');compare.textContent='Сравнить ('+state.compare.size+'/3)';compare.disabled=state.compare.size<2;compare.hidden=!state.compare.size;document.querySelector('#serverCompareClear').disabled=!state.compare.size;document.querySelector('#serverCompareClear').hidden=!state.compare.size;
   const count=S.servers.filter(s=>accept(s,state.query.trim().toLowerCase())).length,answered=S.servers.filter(s=>measured(delayFor(s.id))).length;
   const countText='Показано '+count+' из '+S.servers.length+' · с ответом '+answered;
-  const counter=document.querySelector('#serverCount');if(counter.textContent!==countText)counter.textContent=countText;
-  const hint=sortMode()==='manual'?'Избранные выше. Перетаскивайте строки; ⇄ — сравнить.':sortMode()==='name'?'Список отсортирован по имени. Ручной порядок сохранён.':'Есть замер — выше, без ответа — в конце. Ручной порядок сохранён.';
+  const counter=document.querySelector('#serverCount');if(counter.textContent!==countText)counter.textContent=countText;counter.closest('.server-list-status').classList.toggle('quiet',!filtered()&&!state.query&&!state.compare.size);
+  const hint=sortMode()==='manual'?'Избранные выше. Перетаскивайте карточки; ⇄ — сравнить.':sortMode()==='name'?'Список отсортирован по имени. Ручной порядок сохранён.':'Есть замер — выше, без ответа — в конце. Ручной порядок сохранён.';
   const label=document.querySelector('#serverOrderHint');if(label.textContent!==hint)label.textContent=hint;
  }
  function comparisonButton(sv){

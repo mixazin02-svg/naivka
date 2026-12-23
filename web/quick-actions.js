@@ -20,7 +20,11 @@ window.QuickActions=(()=>{
   if(busy||ST?.starting||ST?.reviving||ST?.blocked)pop.append(h('small',null,ST?.blocked?'Переключение недоступно, пока действует защита от утечек.':'Дождитесь завершения подключения, чтобы выбрать другой сервер.'));
   if(delayFor(id)?.pending)pop.append(h('small',null,'Проверка пинга уже выполняется.'));
   if(sv.subscriptionId)pop.append(h('small',null,'Название задаётся подпиской.'));
-  document.body.append(pop);routePop=pop;routeAnchor=anchor;
+  menu(pop,anchor,point);
+ }
+ // Меню у кнопки или под курсором: стрелки ходят по пунктам, Tab закрывает.
+ function menu(pop,anchor,point){
+  closeRoutePop();document.body.append(pop);routePop=pop;routeAnchor=anchor;
   const r=anchor.getBoundingClientRect(),x=point?.x??r.left,y=point?.y??r.bottom+6;
   pop.style.left=Math.max(8,Math.min(x,innerWidth-pop.offsetWidth-8))+'px';pop.style.top=Math.max(8,Math.min(y,innerHeight-pop.offsetHeight-8))+'px';
   const buttons=[...pop.querySelectorAll('button:not(:disabled)')];buttons[0]?.focus();
@@ -98,5 +102,5 @@ window.QuickActions=(()=>{
    return h('article',{class:'journal-entry','data-event':JSON.stringify(e)},h('div',{class:'row'},h('time',{datetime:new Date(e.t*1000).toISOString()},new Date(e.t*1000).toLocaleString(LOCALE)),h('span',{class:'event-kind '+(['ok','info','warn','error'].includes(e.kind)?e.kind:'info')},labels[e.kind]||'Информация')),h('p',null,short),detail?h('details',{open:expanded.has(JSON.stringify(e))},h('summary',null,'Подробности'),h('pre',null,detail)):null);
   }):[h('p',{class:'empty'},'Событий по этому фильтру нет.')]));
  }
- return {serverButton,bindServer,serverMenu,branch,matches,journal,refreshEvents};
+ return {menu,serverButton,bindServer,serverMenu,branch,matches,journal,refreshEvents};
 })();
