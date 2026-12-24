@@ -39,6 +39,7 @@ const root = path.resolve(__dirname, '..');
       };
       Math.random = () => .5; // distinguish the two streams from consecutive frames
     });
+    await page.addScriptTag({ path: path.join(root, 'web/branch-look.js') });
     await page.addScriptTag({ path: path.join(root, 'web/branches.js') });
     await page.evaluate(() => {
       window.dropCalls = 0; window.acceptDrop = true;

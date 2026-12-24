@@ -1,6 +1,5 @@
 /* Панорама — главная в обычном окне, когда подключено. Картина темы занимает всё окно, схема лежит прямо в ней:
    кнопка-солнце — её начало, дороги идут над пейзажем к интернету. На земле, без рамок, — скорость и то, что сейчас открыто. */
-:root[data-scene][data-scene][data-scene] { --casing: var(--chip); }  /* окантовка дорог на картине */
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama { --deck: clamp(172px, 27vh, 250px); position: relative; display: grid !important; box-sizing: border-box; width: 100%; max-width: none; height: 100%; min-height: 0; overflow: hidden;
   grid-template-columns: minmax(280px, .8fr) minmax(0, 2fr) !important; grid-template-rows: auto auto auto minmax(0, 1fr) var(--deck) auto; gap: 0 clamp(24px, 3.4vw, 60px);
   padding: 26px max(28px, calc((100% - max(1640px, 62vw)) / 2)) 22px; }
@@ -49,7 +48,8 @@
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-txt b { max-width: 150px; font-size: 13.5px; font-weight: 650; color: inherit; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-txt small { display: none; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="net"] .br-txt { display: none; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="proxy"] .br-txt::after { content: ""; align-self: center; width: 5px; height: 5px; margin: -3px 2px 0 3px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); opacity: .7; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-chev { display: block; align-self: center; width: 6px; height: 8px; margin: 0 1px 0 2px; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-chev::before { content: ""; display: block; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); opacity: .7; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="proxy"] .br-txt small { display: block; max-width: 132px; font-size: 12px; color: inherit; opacity: .66; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-disc { width: 30px; height: 30px; border: 0; background: var(--c); }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="net"] .br-disc { background: var(--chip-ink); }
@@ -62,6 +62,8 @@
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf .svc { width: 22px; height: 22px; background: var(--c); border-radius: 50%; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf .svc svg { width: 13px; height: 13px; stroke: var(--on-c, var(--chip)); stroke-width: 2.2; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf:is(:hover, :focus-visible, .lit, .drag) .br-leaf-body { scale: 1.07; background: var(--chip); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .bend .bend-back { fill: var(--chip); stroke: none; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama :is(.br-leaf, .br-node):focus-visible .bend-back { stroke: var(--focus, currentColor); stroke-width: 2.5; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .branches.small .br-leaf-body { gap: 0; padding: 0 4px; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .branches.small .br-leaf-body > .h { display: none; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-more { border: 0; border-radius: 999px; background: var(--chip); color: var(--chip-ink) !important; padding: 6px 9px; }
@@ -142,8 +144,7 @@
 @keyframes pano-show { from { opacity: 0; translate: 0 -8px; } }
 
 /* ---------- по темам ---------- */
-/* «Пиксели»: дороги клетками в тёмной окантовке, таблички и бусины с пиксельными углами. */
-:root[data-scene="blocks"][data-scene][data-scene] { --casing: #302a22; }
+/* «Пиксели»: дороги клетками, таблички и бусины с пиксельными углами. */
 :root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama :is(.br-node.route-node, .br-node[data-key="net"], .br-leaf-body, .home-parameters > summary, .stage-help) { border-radius: 0; clip-path: var(--px-r); }
 :root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama :is(.br-disc, .br-leaf .svc) { border-radius: 0; }
 :root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama :is(.home-pulse, .live-col) { --tunnel: #f08a6c; --chart-tunnel: #f08a6c; --direct: #8cc3b8; --chart-direct: #8cc3b8; --ink: var(--on-ground); --muted: var(--on-ground-soft); }

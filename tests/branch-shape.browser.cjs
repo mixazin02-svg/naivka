@@ -1,5 +1,6 @@
 // Ветви на главной можно двигать: за табличку, за саму ветвь и с клавиатуры. Положение сохраняется, ничего
 // не выходит за картину, не ложится на заголовок и друг на друга; кнопка и двойной щелчок возвращают всё на место.
+// Надписи изогнуты вместе с ветвью, окантовки у ветвей нет, но на картине темы их видно.
 // THEME=blocks — только одна тема.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), http = require('node:http');
 const { chromium } = require('playwright'), root = path.resolve(__dirname, '..', 'web');
@@ -28,12 +29,33 @@ function look() {
     marks: [...document.querySelectorAll('.stage-status, .stage-controls > *')].filter(e => e.getBoundingClientRect().width).map(r), leaves: [...document.querySelectorAll('.br-leaf[data-hidden="false"]')].map(r), ink: { top: top / k, bottom: bottom / k, left: left / k, right: right / k },
     shape: S.experience.branches || {}, reset: !document.querySelector('#branchReset').hidden };
 }
+// Надписи вдоль ветвей: что нарисовано, что написано на самом деле и под каким углом стоят буквы.
+function words() {
+  return [...document.querySelectorAll('.br-leaf[data-hidden="false"] .br-leaf-body, .br-node.route-node')].map(e => {
+    const lines = [...e.querySelectorAll('.bend text')].filter(t => t.getNumberOfChars()), m = e.querySelector('.bend')?.getScreenCTM(); if (!lines.length) return { id: e.textContent, bent: false };
+    const a = lines[0].getStartPositionOfChar(0).matrixTransform(m), last = lines.at(-1), b = last.getEndPositionOfChar(last.getNumberOfChars() - 1).matrixTransform(m), own = e.getBoundingClientRect();
+    return { id: e.dataset.key || e.closest('.br-leaf').dataset.host, lane: e.dataset.key || e.closest('.br-leaf').dataset.branch, leaf: !e.dataset.key, x: own.x + own.width / 2, bent: true, turn: Math.atan2(b.y - a.y, b.x - a.x),
+      drawn: lines.map(t => t.textContent), plain: [...e.querySelectorAll('.h, .br-txt b, .br-txt small')].filter(t => t.offsetWidth).map(t => t.textContent), off: Math.hypot((a.x + b.x) / 2 - own.x - own.width / 2, (a.y + b.y) / 2 - own.y - own.height / 2) };
+  });
+}
+// Ветви на картине: сколько точек холста цвета бывшей окантовки и на скольких столбцах ветвь плохо видно.
+function road() {
+  const cv = document.querySelector('.br-canvas'), box = cv.getBoundingClientRect(), k = cv.width / box.width, px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, c = document.createElement('canvas').getContext('2d');
+  const rgb = v => { c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); }, chip = rgb(document.documentElement.dataset.skin === 'blocks' ? '#302a22' : getComputedStyle(document.documentElement).getPropertyValue('--chip').trim()), hex = v => '#' + v.map(q => Math.round(q).toString(16).padStart(2, '0')).join('');
+  let rim = 0; for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 200 && [0, 1, 2].every(n => Math.abs(px[i + n] - chip[n]) < 6)) rim++;
+  const bad = []; let seen = 0;
+  for (let x = 24; x < cv.width - 24; x += 24) {
+    const runs = []; for (let y = 0; y < cv.height; y++) { const i = (y * cv.width + x) * 4; if (px[i + 3] < 235) continue; const at = BranchLook.backdrop(box.x + x / k, box.y + y / k), ok = at && contrast(hex([...px.slice(i, i + 3)]), hex(at)); if (runs.length && y - runs.at(-1).y < 26 * k) { runs.at(-1).y = y; runs.at(-1).v.push(ok); } else runs.push({ y, v: [ok] }); }
+    for (const r of runs) { seen++; if (Math.max(...r.v) < 1.9) bad.push([Math.round(x / k), Math.round(r.y / k), +Math.max(...r.v).toFixed(2)]); }
+  }
+  return { rim, seen, bad };
+}
 const over = (a, b, gap = 0) => a.x < b.x + b.w - gap && b.x < a.x + a.w - gap && a.y < b.y + b.h - gap && b.y < a.y + a.h - gap;
 const mid = r => [r.x + r.w / 2, r.y + r.h / 2];
 
 async function check(browser, theme) {
   const p = await browser.newPage({ viewport: { width: 1180, height: 820 } }), errors = []; p.on('pageerror', e => errors.push(theme + ': ' + e.stack)); p.setDefaultTimeout(20000);
-  await p.goto(`http://127.0.0.1:${server.address().port}`); for (const f of [mount, look]) await p.addScriptTag({ content: f.toString() });
+  await p.goto(`http://127.0.0.1:${server.address().port}`); for (const f of [mount, look, words, road]) await p.addScriptTag({ content: f.toString() });
   await p.evaluate(t => mount(t), theme); await p.waitForFunction(() => document.querySelectorAll('.br-leaf[data-hidden="false"]').length > 1);
   // Таблички появляются с анимацией — ждём, пока всё встанет.
   await p.waitForFunction(() => { const e = [...document.querySelectorAll('.br-node')], at = JSON.stringify(e.map(n => { const r = n.getBoundingClientRect(); return [r.x, r.y, r.width]; })), same = at === window.lastAt && !e.some(n => n.getAnimations().some(a => a.playState === 'running')); window.lastAt = at; return same; }, null, { polling: 150 });
@@ -55,9 +77,26 @@ async function check(browser, theme) {
   const seen = await p.evaluate(() => {
     const css = (e, k) => getComputedStyle(e).getPropertyValue(k).trim(), hex = v => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = v; return c.fillStyle; }, root = document.documentElement;
     const leaf = document.querySelector('.br-leaf[data-branch="proxy"]'), row = document.querySelector('.live-row .svc');
-    return { lit: contrast(hex(css(leaf, '--lit')), hex(css(root, '--casing'))), icon: contrast(hex(css(leaf, '--on-c')), hex(getComputedStyle(leaf.querySelector('.svc')).backgroundColor)), row: contrast(hex(getComputedStyle(row.querySelector('svg')).stroke), hex(getComputedStyle(row).backgroundColor)) };
+    return { lit: contrast(hex(css(leaf, '--lit')), hex(css(root, '--chip'))), icon: contrast(hex(css(leaf, '--on-c')), hex(getComputedStyle(leaf.querySelector('.svc')).backgroundColor)), row: contrast(hex(getComputedStyle(row.querySelector('svg')).stroke), hex(getComputedStyle(row).backgroundColor)) };
   });
   for (const k in seen) assert(seen[k] >= 2.4, `${theme}: ${k} плохо видно: ${JSON.stringify(seen)}`);
+
+  // Надписи: то же, что в обычной вёрстке, и по наклону ветви — слева от таблички вверх, справа вниз; внизу наоборот.
+  const read = () => p.evaluate(() => words()), said = async at => {
+    const w = await read(); assert(w.length > 5 && w.every(q => q.bent), `${theme}, ${at}: надпись не изогнута: ${JSON.stringify(w.filter(q => !q.bent))}`);
+    for (const q of w) { assert.equal(q.drawn.length, q.plain.length); q.plain.forEach((t, i) => assert(q.drawn[i] === t || q.drawn[i].endsWith('…') && t.startsWith(q.drawn[i].slice(0, -1).trimEnd()), `${theme}, ${at}: ${t} → ${q.drawn[i]}`)); assert(q.off < 34, `${theme}, ${at}: надпись ${q.id} не на своём месте: ${q.off}`); }
+    return w;
+  };
+  let w = await said('начало'); const net = mid(home.nodes.proxy)[0] + box.x, tilt = w.filter(q => q.leaf && q.lane === 'proxy');
+  assert(tilt.length > 1 && tilt.every(q => q.x < net ? q.turn < -.06 : q.turn > .06), `${theme}: метки наклонены по ветви: ${JSON.stringify(tilt)}`);
+  // Окантовки нет, а ветвь видно на любом участке картины. Цвет картины под ветвью берётся из её фигур — сверяем со снимком.
+  const r = await p.evaluate(() => road()); assert(r.rim < 40, `${theme}: у ветвей осталась окантовка: ${r.rim}`); assert(r.seen > 60 && r.bad.length <= r.seen * .06, `${theme}: ветвь сливается с картиной (${r.bad.length} из ${r.seen}): ${JSON.stringify(r.bad.slice(0, 12))}`);
+  const bare = await p.addStyleTag({ content: '.stage-inner, .stage-inner * { visibility: hidden !important; }' }), shot = (await p.screenshot()).toString('base64'); await bare.evaluate(e => e.remove());
+  const wrong = await p.evaluate(async ([png, b]) => {
+    const im = new Image(); im.src = 'data:image/png;base64,' + png; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); let far = 0, n = 0;
+    for (let i = 0; i < 24; i++) for (let j = 0; j < 14; j++) { const at = [b.x + b.width * (i + .5) / 24, b.y + b.height * (j + .5) / 14].map(Math.round), a = x.getImageData(...at, 1, 1).data, q = BranchLook.backdrop(...at); n++; if (Math.max(...[0, 1, 2].map(v => Math.abs(a[v] - q[v]))) > 22) far++; }
+    return far / n;
+  }, [shot, box]); assert(wrong < .12, `${theme}: цвет картины под ветвью угадан неверно: ${wrong}`);
 
   // Табличка: едет за мышью, метки едут с ней, положение сохраняется, а раздел не открывается.
   const names = await p.locator('.br-leaf[data-hidden="false"] .h').allTextContents(); assert(names.length > 1 && names.every(Boolean), 'сервисы на ветвях подписаны');
@@ -67,6 +106,10 @@ async function check(browser, theme) {
   await p.mouse.up(); await p.waitForTimeout(400); s = await tidy('табличка');
   assert(s.shape.direct?.node, 'новое место сохранено'); assert(s.reset, 'появилась кнопка возврата'); assert.deepEqual(await p.evaluate(() => pages), [], 'перетаскивание — не нажатие');
   assert.equal(await p.evaluate(() => saves.filter(v => v !== '{}').length), 1, 'сохраняется один раз, когда отпустили');
+
+  // Пока ветвь тянут, надписи изгибаются вместе с ней.
+  const calmly = (await said('до рывка')).find(q => q.leaf && q.lane === 'proxy' && q.x < net); s = await see(); await drag(mid(s.nodes.proxy), [-20, -70]); await p.waitForTimeout(80);
+  const pulled = (await said('тянут')).find(q => q.id === calmly.id && q.leaf); assert(Math.abs(pulled.turn - calmly.turn) > .04, `${theme}: надпись не поворачивается за ветвью: ${calmly.turn} → ${pulled.turn}`); await p.mouse.up(); await p.waitForTimeout(350); await said('отпустили');
 
   // Табличку сервера тоже можно двигать, а нажать на неё — выбрать сервер.
   await p.locator('.br-node[data-key="proxy"]').click(); await p.waitForSelector('.server-pop'); await p.keyboard.press('Escape'); await p.waitForSelector('.server-pop', { state: 'detached' });
