@@ -50,7 +50,7 @@
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-txt small { display: none; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="net"] .br-txt { display: none; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="proxy"] .br-txt::after { content: ""; align-self: center; width: 5px; height: 5px; margin: -3px 2px 0 3px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); opacity: .7; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="proxy"] .br-txt small { display: block; max-width: 84px; font-size: 12px; color: inherit; opacity: .66; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="proxy"] .br-txt small { display: block; max-width: 132px; font-size: 12px; color: inherit; opacity: .66; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-disc { width: 30px; height: 30px; border: 0; background: var(--c); }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="net"] .br-disc { background: var(--chip-ink); }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-disc svg { width: 17px; height: 17px; stroke: var(--chip); stroke-width: 2; }

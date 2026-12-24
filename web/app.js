@@ -572,15 +572,37 @@ async function refreshIP(force) {
   }
 }
 
+// Где стоят серверы и чьи они. Если про кого-то ответа нет, спрашиваем снова: через 20 секунд, минуту
+// и дальше реже, а после подключения — сразу (через сервер сервисы отвечают чаще).
+let srvGeoBusy = false, srvGeoTries = 0, srvGeoNext = 0, srvGeoUp = false;
+const GEO_PAUSE = [20, 60, 180, 600, 1800];
 async function refreshServerGeo(force) {
   if (!S || !S.showIp || !S.servers.length) return;
-  const key = S.servers.map(x => x.host).join(',');
-  if (!force && key === srvGeoKey) return;
-  srvGeoKey = key;
-  try { srvGeo = await api('/api/geo/servers'); } catch (_) { srvGeoKey = ''; return; }
+  if (srvGeoBusy) { if (force) srvGeoKey = ''; return; }
+  const key = S.servers.map(x => x.host).join(','), up = !!(ST && ST.running);
+  if (key !== srvGeoKey || force) srvGeoTries = 0;
+  else if (S.servers.every(sv => srvGeo[sv.id]?.info?.isp)) return;
+  else if (up && !srvGeoUp) srvGeoTries = 0;
+  else if (Date.now() < srvGeoNext) return;
+  srvGeoKey = key; srvGeoUp = up; srvGeoBusy = true;
+  try { srvGeo = await api('/api/geo/servers') || {}; } catch (_) { /* повторим позже */ } finally {
+    srvGeoBusy = false;
+    srvGeoNext = Date.now() + GEO_PAUSE[Math.min(srvGeoTries++, GEO_PAUSE.length - 1)] * 1000;
+  }
   if (view === 'servers') renderServers();
   updateStatus();
 }
+
+// Чей это сервер — коротко: «Hetzner Online GmbH» → «Hetzner Online», «JSC "TIMEWEB"» → «TIMEWEB».
+// Полное название — в подсказке и в окне «О сервере».
+const LEGAL_END = /[\s,]+(?:gmbh|ag|kg|co|llc|llp|ltd|limited|inc|incorporated|corp|corporation|plc|lp|b\.?v|n\.?v|s\.?a\.?s|s\.?a|s\.?r\.?l|srls|s\.?p\.?a|s\.?r\.?o|a\.?s|a\/s|aps|ab|oy|oü|ou|uab|sia|kft|d\.?o\.?o|sp\.? z o\.?o|pte|pty|pvt|fzco|fze|fz-llc|ltda|eood|ood|jsc|cjsc|ооо|зао|ао)\.?$/i;
+function shortHoster(name) {
+  let out = String(name || '').replace(/["«»“”]/g, '').trim().replace(/^(?:jsc|pjsc|ojsc|cjsc|llc|ooo|ооо|ао|пао|зао)\s+/i, '');
+  for (let next; (next = out.replace(LEGAL_END, '').replace(/[\s,&]+$/, '')) && next !== out;) out = next;
+  return out;
+}
+const geoOf = id => (S.showIp && srvGeo[id] && srvGeo[id].info) || null;
+const hosterOf = id => shortHoster((geoOf(id) || {}).isp);
 
 // skeletonCol — серая «заготовка» колонки, пока данные грузятся.
 function skeletonCol() {
@@ -602,6 +624,7 @@ async function tick() {
     const resting = document.hidden && S?.experience?.economy;
     if (!document.hidden || tickN % (resting ? 15 : 5) === 0) await refreshStats();
     refreshIP(false);
+    if (!document.hidden && tickN % 5 === 0) refreshServerGeo(false);
     if (!resting && view === 'diag' && diagTab === 'conns' && running) await refreshConns();
     if (!resting && view === 'diag' && diagTab === 'logs') await refreshLogs();
     if(view==='servers'&&tickN%30===0)SubscriptionsUI.sync();
@@ -1195,11 +1218,11 @@ function renderHomeServer() {
 
 // Табличка сервера на дороге: короткий список с флагами и задержкой — сменить сервер можно, не уходя с главной.
 function serverMenu(anchor) {
-  const row = (id, name, cc, d) => h('button', { role: 'menuitemradio', 'aria-checked': String(S.selected === id), 'aria-current': String(S.selected === id), onclick: () => { closeRoutePop(); if (S.selected !== id) selectServer(id); } },
-    h('span', { class: 'sm-flag' }, cc ? flag(cc) : svgIcon(id === 'auto' ? 'route' : 'server')), h('span', { class: 'sm-name' }, name), d && h('small', { class: 'num' }, d.ms ? d.ms + ' мс' : d.error ? '—' : '…'));
+  const row = (id, name, cc, d, host) => h('button', { role: 'menuitemradio', 'aria-checked': String(S.selected === id), 'aria-current': String(S.selected === id), onclick: () => { closeRoutePop(); if (S.selected !== id) selectServer(id); } },
+    h('span', { class: 'sm-flag' }, cc ? flag(cc) : svgIcon(id === 'auto' ? 'route' : 'server')), h('span', { class: 'sm-name' }, name, host && h('small', { class: 'sm-host' }, host)), d && h('small', { class: 'num' }, d.ms ? d.ms + ' мс' : d.error ? '—' : '…'));
   const pop = h('div', { class: 'route-pop server-pop', role: 'menu', 'aria-label': 'Сервер' },
     h('div', { class: 'sm-list' }, S.servers.length > 1 && row('auto', 'Автовыбор'),
-      serverOrder().map(sv => row(sv.id, sv.name || sv.host, ((srvGeo[sv.id] || {}).info || {}).countryCode || nameCountry(sv.name), delayFor(sv.id))),
+      serverOrder().map(sv => row(sv.id, sv.name || sv.host, ((srvGeo[sv.id] || {}).info || {}).countryCode || nameCountry(sv.name), delayFor(sv.id), hosterOf(sv.id))),
       S.wl.enabled && row('wl', 'Подписка')),
     h('button', { class: 'sm-all', role: 'menuitem', onclick: () => { closeRoutePop(); go('servers'); } }, 'Все серверы'));
   QuickActions.menu(pop, anchor);
@@ -1382,14 +1405,14 @@ function laneList() {
   const on = p === 'on';
   const sp = lastSpeeds();
   const cs = currentServer();
-  const g = cs.id && srvGeo[cs.id] && srvGeo[cs.id].info;
+  const g = cs.id && geoOf(cs.id);
   const d = cs.id ? delayFor(cs.id) : null;
   const ms = d && !d.error && d.ms ? `${d.ms} мс` : '';
   const lanes = zapretOnly() || !on ? [] : [{
     key: 'proxy', name: 'Через сервер', color: 'var(--tunnel)', speed: on ? sp.pd + sp.pu : 0, active: on,
     node: cs.wlGroup
       ? { icon: 'server', title: cs.name, cc: cs.cc, sub: [cs.host, cs.wlMs ? `${cs.wlMs} мс` : ''].filter(Boolean).join(', ') }
-      : { icon: 'server', title: cs.auto ? cs.name + ' (авто)' : cs.name, cc: g && g.countryCode, sub: [g && g.city, ms].filter(Boolean).join(', ') || cs.host || '' },
+      : { icon: 'server', title: cs.auto ? cs.name + ' (авто)' : cs.name, cc: g && g.countryCode, sub: [ms, hosterOf(cs.id) || (g && g.city)].filter(Boolean).join(' · ') || cs.host || '' },
   }];
   if (tgOn()) lanes.push({
     key: 'tg', name: 'Telegram', color: 'var(--tg)', speed: sp.td + sp.tu, active: true,
@@ -2886,15 +2909,16 @@ function renderServers(force) {
     for (const sv of serverOrder()) {
       if(window.ServerListUI&&!ServerListUI.accept(sv,query))continue;
       if(query&&![sv.name,sv.host,protoName(sv)].join(' ').toLowerCase().includes(query))continue;
-      const geo = srvGeo[sv.id] && srvGeo[sv.id].info;
+      const geo = geoOf(sv.id), hoster = hosterOf(sv.id);
       const cc = (geo && geo.countryCode) || nameCountry(sv.name);
-      const where = geo ? [geo.city || geo.country, geo.isp].filter(Boolean).join(', ') : '';
       const hist = STATS && STATS.delays && STATS.delays[sv.id];
       const off = noNaive && sv.type === 'naive' && (sv.uot || !externalReady('naive'));
       const d = delayFor(sv.id);
       const note = off ? 'Naive не поддерживается этим ядром'
         : sv.type === 'mieru' && !externalReady('mieru') ? 'нужен Mieru — установите его в настройках' : serverNote(sv) === 'xray' && !xr ? 'нужен Xray — установите его в «Настройках» → «О программе»'
-        : serverNote(sv) && serverNote(sv) !== 'xray' ? serverNote(sv) : where;
+        : serverNote(sv) && serverNote(sv) !== 'xray' ? serverNote(sv) : '';
+      // Чей сервер — первым после протокола; пока хостинг не известен, вместо него адрес.
+      const town = geo && (geo.city || geo.country);
       const star = h('button', {
         class: 'star' + (sv.fav ? ' on' : ''), type: 'button', title: sv.fav ? 'Убрать из избранного' : 'В избранное',
         'aria-label': sv.fav ? 'Убрать из избранного' : 'В избранное', 'aria-pressed': sv.fav ? 'true' : 'false',
@@ -2906,7 +2930,7 @@ function renderServers(force) {
         h('div', { class: 'scard-top' },
           h('span', { class: 'scard-flag' }, cc ? flag(cc, true) : h('span', { class: 'scard-ico' }, s('svg', { viewBox: '0 0 24 24' }, s('path', { d: ICONS.globe })))),
           h('div', { class: 'scard-title' }, h('b', { title: sv.name }, sv.name),
-            h('small', { title: `${sv.host}:${sv.port}` }, h('span', { class: 'proto' }, protoName(sv),sv.subscriptionId?' · '+((S.subscriptions||[]).find(x=>x.id===sv.subscriptionId)?.name||'Подписка'):''), note && h('span', { class: 'scard-note', title: note }, ' · ', note))),
+            h('small', { title: [`${sv.host}:${sv.port}`, geo && geo.isp].filter(Boolean).join(' · ') }, h('span', { class: 'proto' }, protoName(sv),sv.subscriptionId?' · '+((S.subscriptions||[]).find(x=>x.id===sv.subscriptionId)?.name||'Подписка'):''), note && h('span', { class: 'scard-note', title: note }, ' · ', note), h('span', { class: 'scard-host' }, ' · ', h('span', { class: 'hoster' }, hoster || sv.host), town && `, ${town}`))),
           // Действия — значками, появляются при наведении: карточка компактнее, адрес — во всплывающей подсказке.
           h('div', { class: 'scard-tools' },
             window.QuickActions?.serverButton(sv),window.ServerListUI?.comparisonButton(sv),h('button', { class: 'btn small', type:'button','data-server-action':'details',onclick:()=>WorkspaceUI.server(sv) }, 'Подробнее')),
@@ -4545,7 +4569,7 @@ function viewSettings() {
       check('autoStart', 'Запускать вместе с Windows', 'Naivka запустится в трее без окна. Для режима TUN и zapret без запроса Windows — только если папка Naivka лежит в Program Files; иначе Windows спросит разрешение при входе (так подменить программу нельзя).'),
       check('autoConnect', 'Подключаться при запуске Naivka'),
       check('exitWithWindow', 'Закрывать Naivka вместе с окном', 'Иначе при закрытии окна Naivka уходит в трей и соединение остаётся.'),
-      check('showIp', 'Показывать мой IP и страну', 'Как вас видят сайты. Узнаётся через ipwho.is и ipinfo.io.', () => { ip.key = ''; srvGeoKey = ''; }))),
+      check('showIp', 'Показывать мой IP и страну', 'Как вас видят сайты и чьи у вас серверы. Узнаётся через ipwho.is и ipinfo.io.', () => { ip.key = ''; srvGeoKey = ''; if (!S.showIp) srvGeo = {}; }))),
     section('Раздача на другие устройства', page('Подключение',
       h('p', { class: 'hint' }, 'Телевизор, приставка или второй компьютер в той же сети смогут пользоваться подключением Naivka как прокси.'),
       h('div', { class: 'set-lead' }, Sections.shot('share'), h('div', { id: 'shareBox' })))),

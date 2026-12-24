@@ -276,6 +276,7 @@ button.br-node:hover .br-disc { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c
 .server-pop .sm-flag .ico { width: 17px; height: 17px; }
 .server-pop .sm-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
 .server-pop button small { padding: 0; }
+.server-pop .sm-host { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 400; font-size: 11.5px; line-height: 1.25; color: var(--muted); }
 .server-pop .sm-list button[aria-current="true"] { background: var(--tunnel-soft); }
 .server-pop .sm-list button[aria-current="true"]::after { margin-left: 0; }
 .server-pop .sm-all { justify-content: center; margin-top: 4px; color: var(--tunnel); font-weight: 600; }
@@ -756,6 +757,7 @@ body[data-state="blocked"] .pw-core { fill: var(--danger-soft); }
 .scard-title { min-width: 0; flex: 1; }
 .scard-title b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scard-title small { display: block; color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scard-title .hoster { color: color-mix(in srgb, var(--ink) 86%, transparent); }
 .scard-title .proto { margin: 0 2px 0 0; }
 .scard-mid { display: flex; align-items: center; gap: 14px; }
 .scard-delay { display: inline-flex; align-items: center; gap: 8px; flex: none; min-width: 96px; }

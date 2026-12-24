@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -122,8 +121,12 @@ func geoClient(proxyPort int) *http.Client {
 	return &http.Client{Timeout: 10 * time.Second, Transport: tr}
 }
 
+// errGeoOffline — ни один сервис не ответил: дело в связи, а не в адресе.
+var errGeoOffline = errors.New("сервисы не отвечают")
+
 func lookupGeo(ctx context.Context, hc *http.Client, ip string) (*GeoInfo, error) {
 	var errs []string
+	offline := true
 	for _, p := range geoProviders {
 		req, _ := http.NewRequestWithContext(ctx, "GET", p.url(ip), nil)
 		req.Header.Set("User-Agent", "Naivka")
@@ -140,11 +143,15 @@ func lookupGeo(ctx context.Context, hc *http.Client, ip string) (*GeoInfo, error
 		}
 		g, err := p.parse(body)
 		if err != nil {
+			offline = false
 			errs = append(errs, p.name+": "+err.Error())
 			continue
 		}
 		g.Source = p.name
 		return g, nil
+	}
+	if offline {
+		return nil, fmt.Errorf("не удалось определить адрес (%s): %w", strings.Join(errs, "; "), errGeoOffline)
 	}
 	return nil, errors.New("не удалось определить адрес (" + strings.Join(errs, "; ") + ")")
 }
@@ -183,106 +190,4 @@ func (a *App) apiIP(*http.Request) (any, error) {
 	}
 	wg.Wait()
 	return out, nil
-}
-
-// ---------- страна серверов ----------
-
-type serverGeoCache struct {
-	mu   sync.Mutex
-	data map[string]cachedGeo // ключ — host
-}
-
-type cachedGeo struct {
-	res geoResult
-	at  time.Time
-}
-
-func (a *App) apiServerGeo(*http.Request) (any, error) {
-	a.mu.Lock()
-	servers := append([]Server(nil), a.settings.Servers...)
-	a.mu.Unlock()
-	directPort, _ := a.core.ProbePorts()
-
-	a.geo.mu.Lock()
-	if a.geo.data == nil {
-		a.geo.data = map[string]cachedGeo{}
-	}
-	a.geo.mu.Unlock()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
-	defer cancel()
-
-	// Хосты без свежего кэша: определяем IP и спрашиваем сервисы геолокации.
-	type job struct{ host, ip string }
-	var jobs []job
-	seen := map[string]bool{}
-	for _, sv := range servers {
-		if seen[sv.Host] {
-			continue
-		}
-		seen[sv.Host] = true
-		a.geo.mu.Lock()
-		c, ok := a.geo.data[sv.Host]
-		a.geo.mu.Unlock()
-		if ok && time.Since(c.at) < 30*time.Minute && c.res.Error == "" {
-			continue
-		}
-		ip, err := resolveHost(ctx, sv.Host)
-		if err != nil {
-			a.geo.put(sv.Host, geoResult{Error: "домен не найден"})
-			continue
-		}
-		jobs = append(jobs, job{sv.Host, ip})
-	}
-	if len(jobs) > 0 {
-		hc := geoClient(directPort)
-		sem := make(chan struct{}, 4) // не больше 4 запросов разом: у бесплатных сервисов есть лимиты
-		var wg sync.WaitGroup
-		for _, j := range jobs {
-			wg.Add(1)
-			go func(j job) {
-				defer wg.Done()
-				sem <- struct{}{}
-				defer func() { <-sem }()
-				if g, err := lookupGeo(ctx, hc, j.ip); err == nil {
-					a.geo.put(j.host, geoResult{Info: g})
-				} else {
-					a.geo.put(j.host, geoResult{Error: "не удалось определить страну", Info: &GeoInfo{IP: j.ip}})
-				}
-			}(j)
-		}
-		wg.Wait()
-	}
-
-	out := map[string]geoResult{}
-	a.geo.mu.Lock()
-	for _, sv := range servers {
-		if c, ok := a.geo.data[sv.Host]; ok {
-			out[sv.ID] = c.res
-		}
-	}
-	a.geo.mu.Unlock()
-	return out, nil
-}
-
-func (c *serverGeoCache) put(host string, r geoResult) {
-	c.mu.Lock()
-	c.data[host] = cachedGeo{res: r, at: time.Now()}
-	c.mu.Unlock()
-}
-
-func resolveHost(ctx context.Context, host string) (string, error) {
-	if ip := net.ParseIP(host); ip != nil {
-		return ip.String(), nil
-	}
-	ips, err := net.DefaultResolver.LookupIP(ctx, "ip", host)
-	if err != nil || len(ips) == 0 {
-		return "", fmt.Errorf("не найден")
-	}
-	for _, ip := range ips {
-		if ip.To4() != nil {
-			return ip.String(), nil
-		}
-	}
-	return ips[0].String(), nil
 }
