@@ -330,6 +330,42 @@ func withFragment(t M, sv Server) M {
 	return t
 }
 
+// fragmentForCore записывает маскировку начала соединения так, как её понимает эта версия sing-box.
+// До 1.15 это два независимых переключателя. С 1.15 способ один — строкой: оба переключателя сразу
+// он отвергает вместе со всем конфигом, а старую запись обещает убрать в 1.17. Версия неизвестна —
+// оставляем то, что принимают обе.
+func fragmentForCore(outbounds []any, version string) {
+	known, modern := version != "", singboxAtLeast(version, 1, 15)
+	if known && !modern {
+		return
+	}
+	for _, o := range outbounds {
+		ob, _ := o.(M)
+		tls, _ := ob["tls"].(M)
+		full, record := tls["fragment"] == true, tls["record_fragment"] == true
+		switch {
+		case full && modern:
+			tls["fragment"] = "segment"
+			delete(tls, "record_fragment")
+		case full:
+			delete(tls, "record_fragment")
+		case record && modern:
+			tls["fragment"] = "record"
+			delete(tls, "record_fragment")
+		}
+	}
+}
+
+// singboxAtLeast — версия sing-box не ниже major.minor. Пробные выпуски (1.15.0-beta.6) уже ведут себя
+// как новая версия. Непонятная версия — false.
+func singboxAtLeast(version string, major, minor int) bool {
+	if i := strings.IndexAny(version, "-+"); i >= 0 {
+		version = version[:i]
+	}
+	v := parseVer(version)
+	return len(v) >= 2 && (v[0] > major || (v[0] == major && v[1] >= minor))
+}
+
 // fragmentSupported — можно ли этому серверу включить маскировку начала соединения.
 func fragmentSupported(sv Server) bool {
 	switch sv.Type {

@@ -3693,7 +3693,7 @@ function importLinksDialog() {
   const err = h('div', { class: 'err-text' });
   const dlg = openDialog(
     h('h2', null, 'Вставить ссылки'),
-    h('p', { class: 'hint' }, 'По одной в строке: vless://, vmess://, hysteria2://, trojan://, naive+https://, mieru:// и другие.'),
+    h('p', { class: 'hint' }, 'Ссылки по одной в строке или целиком конфиг Clash, sing-box, Xray.'),
     ta, err,
     h('div', { class: 'row end mt' },
       h('button', { class: 'btn', onclick: () => dlg.close() }, 'Отмена'),
@@ -4175,6 +4175,7 @@ function buildCoreBox() {
   if (c.present && c.naive && !c.cronet) out.push(h('p', { class: 'err-text' }, 'Рядом с sing-box нет библиотеки libcronet — без неё Naive не заработает.'));
   if (d.active) out.push(h('p', { class: 'num' }, `Скачиваю… ${fmtBytes(d.done)}` + (d.total > 0 ? ` из ${fmtBytes(d.total)}` : '')));
   if (d.error) out.push(h('p', { class: 'err-text' }, 'Не удалось скачать: ' + d.error));
+  if (d.refused && !d.active) out.push(refusedNote(d.refused));
   const btn = h('button', {
     class: 'btn' + (c.present ? '' : ' primary'), disabled: d.active || ST.running || ST.starting,
     onclick: async () => { try { await api('/api/core/download', {}); refreshState(); } catch (e) { toast(e.message, true); } },
@@ -4948,7 +4949,7 @@ async function refreshAddons() {
     try { S.zapret = (await api('/api/settings')).zapret; } catch (_) { /* не важно */ }
   }
   const u = AD.updates;
-  const newer = (x = {}) => x.installed && x.latest && x.installed !== x.latest;
+  const newer = (x = {}) => x.installed && x.latest && x.installed !== x.latest && !refusedNow(x);
   const badge = $('#navBadge');
   if (badge) badge.hidden = !(newer(u.zapret) || newer(u.telegram) || newer(u.core) || newer(u.naive) || newer(u.mieru) || newer(u.xray) || (AD.zapret.degraded));
   if (view === 'bypass') renderBypass();
@@ -5127,13 +5128,13 @@ function componentBlock(key) {
   return '';
 }
 
-async function requestComponentUpdates(items) {
+async function requestComponentUpdates(items, force) {
   const available = items.filter(([key]) => !pendingComponents.has(key) && !componentBlock(key));
   available.forEach(([key]) => pendingComponents.add(key));
   renderVersions();
   try {
     for (const [, name, path] of available) {
-      try { await api(path, {}); } catch (e) { toast(name + ' — ' + e.message, true); }
+      try { await api(path, force ? { force } : {}); } catch (e) { toast(name + ' — ' + e.message, true); }
     }
     await refreshAddons();
   } finally {
@@ -5142,22 +5143,35 @@ async function requestComponentUpdates(items) {
   }
 }
 
+// Новая версия, которая не подошла серверам человека: прежняя осталась, вот почему.
+const refusedNow = st => !!(st && st.refused && st.refused.tag === st.latest && st.latest !== st.installed);
+
+function refusedNote(r) {
+  const names = (r.servers || []).map(n => n === 'Белые списки' ? n : `«${splitFlag(n).name}»`).join(', ');
+  return h('div', { class: 'refused' },
+    h('b', null, `${r.tag} не подошла — оставлена прежняя`),
+    names && h('p', { class: 'why' }, h('span', null, 'Перестали бы работать:'), ' ', h('span', null, names), r.more ? h('span', null, ` и ещё ${r.more}`) : null),
+    h('p', { class: 'why' + (/^[а-яё]/.test(r.why) ? ' cap' : '') }, r.why));
+}
+
 function versionsCard(u) {
   const newer = st => st.installed && st.latest && st.latest !== st.installed && !st.checkError;
   const updates = componentDownloads.filter(([key]) => {
     const st = u[key] || {};
-    return newer(st) && !st.busy && !pendingComponents.has(key) && !componentBlock(key);
+    return newer(st) && !refusedNow(st) && !st.busy && !pendingComponents.has(key) && !componentBlock(key);
   });
   const rows = componentDownloads.map(item => {
     const [key, name] = item, st = u[key] || {};
     const blocked = componentBlock(key);
     const busy = st.busy || pendingComponents.has(key);
-    const action = !st.installed || newer(st) || st.error;
+    const action = !st.installed || newer(st) || st.error, refused = refusedNow(st) && !busy;
     return h('tr', null, h('td', null, name), h('td', {class:'num'}, st.installed || '—'),
       h('td', {class:'num'}, st.checkError ? '—' : st.latest || '—'),
       h('td', null, busy ? busyLine({...st, busy:'download', done:st.done || 0})
         : action && h('button', {class:'btn small', disabled:!!blocked, onclick:()=>requestComponentUpdates([item])},
-          st.error ? 'Повторить' : st.installed ? 'Обновить' : 'Установить'),
+          st.error ? 'Повторить' : refused ? 'Проверить ещё раз' : st.installed ? 'Обновить' : 'Установить'),
+        refused && h('button', {class:'btn small link', disabled:!!blocked, onclick:()=>requestComponentUpdates([item], true)}, 'Всё равно обновить'),
+        refused && refusedNote(st.refused),
         blocked && action && h('p', {class:'hint'}, blocked),
         blocked && action && key === 'zapret' && !ST?.legacy && h('button',{class:'btn small',onclick:elevate},'Перезапустить с правами'),
         st.error && h('p', {class:'err-text'}, st.error),

@@ -25,7 +25,7 @@ const subscriptionInterval = 6 * time.Hour
 
 var errSubscriptionRedirect = errors.New("Сервис перенаправляет запрос на недопустимый адрес или делает слишком много перенаправлений")
 
-var errSubscriptionFormat = errors.New("Сервис не вернул список серверов. Поддерживаются списки ссылок, Base64, Mieru JSON и Xray JSON (VLESS, Trojan, Shadowsocks); HTML, Clash YAML и sing-box JSON пока не поддерживаются")
+var errSubscriptionFormat = errors.New("Сервис не вернул список серверов. Поддерживаются списки ссылок, Base64 и конфиги Clash, sing-box, Xray и Mieru")
 
 type subscriptionNetworkError struct{ message string }
 
@@ -136,20 +136,31 @@ func parseSubscription(body string) ([]Server, int, error) {
 	return parseSubscriptionNotes(body, nil)
 }
 
-func parseSubscriptionNotes(body string, notes *[]string) ([]Server, int, error) {
+// subscriptionText — ответ сервиса как текст: список или конфиг целиком бывает закодирован в Base64.
+func subscriptionText(body string) string {
 	text := strings.TrimSpace(strings.TrimPrefix(body, "\ufeff"))
-	if !strings.Contains(text, "://") {
-		compact := strings.Join(strings.Fields(text), "")
-		for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
-			if b, e := enc.DecodeString(compact); e == nil {
-				text = string(b)
-				break
-			}
+	if strings.Contains(text, "://") {
+		return text
+	}
+	compact := strings.Join(strings.Fields(text), "")
+	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
+		if b, e := enc.DecodeString(compact); e == nil {
+			return string(b)
 		}
 	}
+	return text
+}
+
+func parseSubscriptionNotes(body string, notes *[]string) ([]Server, int, error) {
+	text := subscriptionText(body)
 	var parsed []Server
 	skipped := 0
-	if strings.HasPrefix(strings.TrimSpace(text), "{") || strings.HasPrefix(strings.TrimSpace(text), "[") {
+	if foreign := foreignConfig(text); foreign != nil {
+		var err error
+		if parsed, skipped, err = foreign(text, notes); err != nil {
+			return nil, 0, err
+		}
+	} else if strings.HasPrefix(strings.TrimSpace(text), "{") || strings.HasPrefix(strings.TrimSpace(text), "[") {
 		var recognized bool
 		parsed, skipped, recognized = parseMieruJSON(text)
 		if !recognized {
@@ -198,6 +209,20 @@ func parseSubscriptionNotes(body string, notes *[]string) ([]Server, int, error)
 	}
 	return out, skipped, nil
 }
+
+// foreignConfig — чем читать подписку, если это конфиг Clash или sing-box; nil — это что-то другое.
+func foreignConfig(text string) func(string, *[]string) ([]Server, int, error) {
+	switch {
+	case looksClash(text):
+		return parseClash
+	case strings.HasPrefix(strings.TrimSpace(text), "{") || strings.HasPrefix(strings.TrimSpace(text), "["):
+		if looksSingbox(text) {
+			return parseSingbox
+		}
+	}
+	return nil
+}
+
 func subscriptionKey(s Server) string {
 	s.ID = ""
 	s.Name = ""
@@ -228,14 +253,30 @@ func fetchSubscription(ctx context.Context, hc *http.Client, raw string, options
 	if opt.client == "happ" {
 		agent = "Happ/3.23.0"
 	}
-	servers, skipped, e := requestSubscription(ctx, hc, u, agent, opt)
+	servers, skipped, foreign, e := requestSubscription(ctx, hc, u, agent, opt)
 	var status *subscriptionHTTPError
-	if opt.client != "happ" && (errors.Is(e, errSubscriptionFormat) || (errors.As(e, &status) && status.status == http.StatusForbidden)) && ctx.Err() == nil {
-		return requestSubscription(ctx, hc, u, "v2rayNG/1.10.11 (Naivka)", opt)
+	forbidden := errors.As(e, &status) && status.status == http.StatusForbidden
+	if opt.client == "happ" || ctx.Err() != nil || !(foreign || forbidden || errors.Is(e, errSubscriptionFormat)) {
+		return servers, skipped, e
 	}
-	return servers, skipped, e
+	// Конфиг Clash или sing-box — запасной вариант: если сервис отдаёт v2rayNG обычные ссылки, берём их.
+	// В них больше подробностей, и серверы остаются теми же, что приходили раньше.
+	var kept []string
+	if opt.notes != nil {
+		kept = append(kept, *opt.notes...)
+	}
+	links, linksSkipped, _, linksErr := requestSubscription(ctx, hc, u, "v2rayNG/1.10.11 (Naivka)", opt)
+	if linksErr != nil && e == nil {
+		if opt.notes != nil {
+			*opt.notes = kept
+		}
+		return servers, skipped, nil
+	}
+	return links, linksSkipped, linksErr
 }
-func requestSubscription(ctx context.Context, hc *http.Client, u, agent string, opt subscriptionFetchOptions) ([]Server, int, error) {
+
+// requestSubscription — один запрос. foreign — ответ был конфигом Clash или sing-box, а не ссылками.
+func requestSubscription(ctx context.Context, hc *http.Client, u, agent string, opt subscriptionFetchOptions) (servers []Server, skipped int, foreign bool, err error) {
 	client := *hc
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 5 {
@@ -256,7 +297,7 @@ func requestSubscription(ctx context.Context, hc *http.Client, u, agent string, 
 	}
 	req, e := http.NewRequestWithContext(ctx, "GET", u, nil)
 	if e != nil {
-		return nil, 0, errors.New("Не удалось создать запрос подписки")
+		return nil, 0, false, errors.New("Не удалось создать запрос подписки")
 	}
 	req.Header.Set("User-Agent", agent)
 	if opt.deviceID != "" {
@@ -266,26 +307,27 @@ func requestSubscription(ctx context.Context, hc *http.Client, u, agent string, 
 	req.Header.Set("Accept", "text/plain, application/octet-stream;q=0.9, */*;q=0.5")
 	resp, e := client.Do(req)
 	if e != nil {
-		return nil, 0, subscriptionNetworkFailure(e)
+		return nil, 0, false, subscriptionNetworkFailure(e)
 	}
 	defer resp.Body.Close()
 	if e := subscriptionProviderError(resp.Header); e != nil {
-		return nil, 0, e
+		return nil, 0, false, e
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, 0, &subscriptionHTTPError{resp.StatusCode}
+		return nil, 0, false, &subscriptionHTTPError{resp.StatusCode}
 	}
 	b, e := io.ReadAll(io.LimitReader(resp.Body, subscriptionLimit+1))
 	if e != nil {
-		return nil, 0, fmt.Errorf("HTTP %d, чтение ответа: %w", resp.StatusCode, subscriptionNetworkFailure(e))
+		return nil, 0, false, fmt.Errorf("HTTP %d, чтение ответа: %w", resp.StatusCode, subscriptionNetworkFailure(e))
 	}
 	if len(b) > subscriptionLimit {
-		return nil, 0, errors.New("Подписка больше 4 МБ; прежние серверы сохранены")
+		return nil, 0, false, errors.New("Подписка больше 4 МБ; прежние серверы сохранены")
 	}
 	if opt.notes != nil {
 		*opt.notes = (*opt.notes)[:0] // повторный запрос с другим User-Agent — заметки заново
 	}
-	return parseSubscriptionNotes(string(b), opt.notes)
+	servers, skipped, err = parseSubscriptionNotes(string(b), opt.notes)
+	return servers, skipped, foreignConfig(subscriptionText(string(b))) != nil, err
 }
 func fetchAvailableSubscription(ctx context.Context, clients []*http.Client, raw string, options ...subscriptionFetchOptions) ([]Server, int, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
@@ -306,11 +348,8 @@ func fetchAvailableSubscription(ctx context.Context, clients []*http.Client, raw
 	}
 	return nil, 0, last
 }
-func (a *App) fetchUserSubscription(ctx context.Context, raw, mode string) ([]Server, int, error) {
-	return a.fetchUserSubscriptionNotes(ctx, raw, mode, nil)
-}
 
-// fetchUserSubscriptionNotes — то же, и в notes — что пропущено и почему.
+// fetchUserSubscriptionNotes скачивает подписку пользователя; в notes — что пропущено и почему.
 func (a *App) fetchUserSubscriptionNotes(ctx context.Context, raw, mode string, notes *[]string) ([]Server, int, error) {
 	if !validSubscriptionClient(mode) {
 		return nil, 0, errors.New("Неизвестный режим подписки")

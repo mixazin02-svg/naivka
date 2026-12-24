@@ -230,9 +230,9 @@ func (a *App) routes() http.Handler {
 		}
 		return map[string]any{"ok": len(res), "delays": res}, nil
 	})
-	api("POST", "/api/naive/install", func(*http.Request) (any, error) { return nil, a.naive.Install() })
-	api("POST", "/api/mieru/install", func(*http.Request) (any, error) { return nil, a.mieru.Install() })
-	api("POST", "/api/xray/install", func(*http.Request) (any, error) { return nil, a.xray.Install() })
+	api("POST", "/api/naive/install", installRequest(a.naive.Install))
+	api("POST", "/api/mieru/install", installRequest(a.mieru.Install))
+	api("POST", "/api/xray/install", installRequest(a.xray.Install))
 	api("POST", "/api/speedtest", func(*http.Request) (any, error) { return nil, a.StartSpeedTest() })
 	api("GET", "/api/speedtest", func(*http.Request) (any, error) { return speedView(), nil })
 	api("GET", "/api/processes", func(*http.Request) (any, error) { return a.Processes(), nil })
@@ -448,7 +448,7 @@ func (a *App) routes() http.Handler {
 		}
 		return nil, openURL(u)
 	})
-	api("POST", "/api/core/download", func(*http.Request) (any, error) { return nil, a.core.StartDownload() })
+	api("POST", "/api/core/download", installRequest(a.core.StartDownload))
 	api("POST", "/api/elevate", func(r *http.Request) (any, error) {
 		// connect — подключиться после перезапуска, даже если сейчас не подключено (кнопка
 		// простого режима: права нужны, чтобы включить, а автоподключение могли выключить).
@@ -612,6 +612,19 @@ func decode(r *http.Request, v any) error {
 	return nil
 }
 
+// installRequest — установка компонента; force в запросе — человек согласился на версию, которая не подошла.
+func installRequest(install func(force bool) error) func(*http.Request) (any, error) {
+	return func(r *http.Request) (any, error) {
+		var req struct {
+			Force bool `json:"force"`
+		}
+		if err := decode(r, &req); err != nil {
+			return nil, err
+		}
+		return nil, install(req.Force)
+	}
+}
+
 func (a *App) apiSaveSettings(r *http.Request) (any, error) {
 	a.selectionMu.Lock()
 	defer a.selectionMu.Unlock()
@@ -752,6 +765,19 @@ func (a *App) applySelectionNowLocked() {
 	}
 }
 
+// parsePasted — вставленный текст: ссылки или целый конфиг Clash, sing-box, Xray, Mieru.
+func parsePasted(text string) (servers []Server, errs, notes []string) {
+	t := strings.TrimSpace(text)
+	if !strings.HasPrefix(t, "{") && !strings.HasPrefix(t, "[") && !looksClash(t) {
+		return parseShareLinksNotes(expandInvites(text))
+	}
+	servers, _, err := parseSubscriptionNotes(t, &notes)
+	if err != nil && len(notes) == 0 {
+		notes = []string{err.Error()}
+	}
+	return servers, notes, notes
+}
+
 func (a *App) apiImport(r *http.Request) (any, error) {
 	var req struct {
 		Text string `json:"text"`
@@ -759,7 +785,7 @@ func (a *App) apiImport(r *http.Request) (any, error) {
 	if err := decode(r, &req); err != nil {
 		return nil, err
 	}
-	servers, errs, notes := parseShareLinksNotes(expandInvites(req.Text))
+	servers, errs, notes := parsePasted(req.Text)
 	if len(servers) == 0 && len(errs) == 0 {
 		return nil, errors.New("Не найдено ни одной ссылки")
 	}

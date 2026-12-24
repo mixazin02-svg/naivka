@@ -335,6 +335,39 @@ func TestFragment(t *testing.T) {
 	}
 }
 
+// sing-box 1.15 не принимает оба переключателя маскировки сразу, а 1.14 не знает новой записи.
+func TestFragmentForCoreVersion(t *testing.T) {
+	for _, c := range []struct {
+		version, fragment, want string
+	}{
+		{"1.14.11", "full", `{"fragment":true,"record_fragment":true}`},
+		{"1.14.11", "record", `{"record_fragment":true}`},
+		{"1.15.0-beta.6", "full", `{"fragment":"segment"}`},
+		{"1.15.0", "record", `{"fragment":"record"}`},
+		{"2.0.1", "full", `{"fragment":"segment"}`},
+		{"", "full", `{"fragment":true}`},
+		{"", "record", `{"record_fragment":true}`},
+		{"1.15.0", "", `{}`},
+	} {
+		tls := withFragment(M{}, Server{Type: "trojan", Fragment: c.fragment})
+		fragmentForCore([]any{M{"type": "direct"}, M{"type": "trojan", "tls": tls}}, c.version)
+		if b, _ := json.Marshal(tls); string(b) != c.want {
+			t.Errorf("%s %q: %s, ожидалось %s", c.version, c.fragment, b, c.want)
+		}
+	}
+	// Версия доходит до готового конфига.
+	s := DefaultSettings()
+	s.Servers = []Server{{ID: "a", Type: "trojan", Host: "h.example", Port: 443, Password: "p", Fragment: "full"}}
+	s.normalize()
+	cfg, err := BuildConfig(s, ConfigEnv{CoreVersion: "1.15.2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := json.Marshal(cfg); !strings.Contains(string(b), `"fragment":"segment"`) || strings.Contains(string(b), "record_fragment") {
+		t.Fatal(string(b))
+	}
+}
+
 func TestClassifyResolvers(t *testing.T) {
 	entries := []bashwsEntry{
 		{IP: "5.6.7.8", CountryName: "Russia", ASN: "AS12389 Rostelecom", Type: "ip"},

@@ -37,7 +37,7 @@ type proxyChild struct {
 
 func newExternalProxy(a *App, kind, repo string) *ExternalProxy {
 	x := &ExternalProxy{a: a, kind: kind, repo: repo}
-	x.state.Installed = readVersion(x.dir())
+	x.state.Installed, x.state.Refused = readVersion(x.dir()), readRefusal(x.dir())
 	return x
 }
 func (x *ExternalProxy) dir() string { return x.a.addonDir(x.kind) }
@@ -72,7 +72,7 @@ func externalAsset(kind, tag, goos, arch string) (string, error) {
 	return "mieru_" + strings.TrimPrefix(tag, "v") + "_windows_" + arch + ".zip", nil
 }
 func (x *ExternalProxy) inUse() bool { x.op.Lock(); defer x.op.Unlock(); return len(x.children) != 0 }
-func (x *ExternalProxy) Install() error {
+func (x *ExternalProxy) Install(force bool) error {
 	if x.inUse() {
 		return errors.New("сначала отключите VPN, затем повторите обновление компонента")
 	}
@@ -83,17 +83,17 @@ func (x *ExternalProxy) Install() error {
 		return nil
 	}
 	go func() {
-		err := x.install()
+		err := x.install(force)
 		x.finish(err)
 		if err != nil {
-			x.a.mon.Event("error", x.kind+": "+err.Error(), false)
+			x.a.componentFailed(x.kind+": ", err)
 		} else {
 			x.a.mon.Event("ok", x.kind+" установлен — переподключитесь", false)
 		}
 	}()
 	return nil
 }
-func (x *ExternalProxy) install() error {
+func (x *ExternalProxy) install(force bool) error {
 	tag, err := latestTag(x.repo)
 	if err != nil {
 		return err
@@ -126,17 +126,28 @@ func (x *ExternalProxy) install() error {
 		return err
 	}
 	_ = os.Remove(archive)
+	return x.adopt(stage, tag, force)
+}
+
+// adopt ставит подготовленный в stage компонент, если он вообще запускается на этом компьютере.
+func (x *ExternalProxy) adopt(stage, tag string, force bool) error {
+	if !force && x.Present() {
+		ask := map[string]string{"naive": "--version", "mieru": "version"}[x.kind]
+		if _, err := engineAnswer(filepath.Join(stage, "current", x.exe()), ask); err != nil {
+			r := newRefusal(tag, engineBroken, nil)
+			saveRefusal(x.dir(), r)
+			return &refusedError{x.kind, x.snapshot().Installed, r}
+		}
+	}
 	x.op.Lock()
 	defer x.op.Unlock()
 	if len(x.children) != 0 {
 		return errors.New("сначала отключите VPN, затем повторите обновление компонента")
 	}
-	if err = commitComponent(stage, x.dir(), []string{"current", "version.txt"}, nil); err != nil {
+	if err := commitComponent(stage, x.dir(), []string{"current", "version.txt"}, nil); err != nil {
 		return err
 	}
-	x.mu.Lock()
-	x.state.Installed = tag
-	x.mu.Unlock()
+	x.adopted(x.dir(), tag)
 	return nil
 }
 

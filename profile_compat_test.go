@@ -182,12 +182,21 @@ func TestXraySubscriptionNewFields(t *testing.T) {
 
 // SINGBOX=/путь/sing-box XRAY=/путь/xray go test -run TestProfileCompatWithCores .
 // Каждый профиль проверяется настоящим ядром: sing-box check и xray run -test.
+// xrayBinaryVersion — версия настоящего Xray: в программе её хранит version.txt.
+func xrayBinaryVersion(exe string) string {
+	out, _ := exec.Command(exe, "version").Output()
+	if f := strings.Fields(string(out)); len(f) > 1 {
+		return "v" + f[1]
+	}
+	return ""
+}
+
 func TestProfileCompatWithCores(t *testing.T) {
 	sb, xr := os.Getenv("SINGBOX"), os.Getenv("XRAY")
 	if sb == "" || xr == "" {
 		t.Skip("нужны SINGBOX и XRAY")
 	}
-	dir := t.TempDir()
+	dir, version, sbVersion := t.TempDir(), xrayBinaryVersion(xr), singboxBinaryVersion(sb)
 	run := func(name string, cfg any, cmd ...string) {
 		b, _ := json.Marshal(cfg)
 		p := filepath.Join(dir, name+".json")
@@ -204,7 +213,7 @@ func TestProfileCompatWithCores(t *testing.T) {
 		if needsXray(sv) {
 			if sv.Type == "vless" && sv.Security == "none" && sv.Encryption == "" {
 				// Xray 26.11 не пускает VLESS без шифрования: тогда нужна понятная причина, а не сбой.
-				b, _ := json.Marshal(buildXrayConfig(map[string]Server{"t": sv}, map[string]int{"t": 30001}))
+				b, _ := json.Marshal(xrayConfigFor(version, map[string]Server{"t": sv}, map[string]int{"t": 30001}))
 				p := filepath.Join(dir, name+".json")
 				_ = os.WriteFile(p, b, 0o600)
 				if out, err := exec.Command(xr, "run", "-test", "-c", p).CombinedOutput(); err != nil && !strings.Contains(xrayRejectText(string(out)), "VLESS без шифрования") {
@@ -212,7 +221,7 @@ func TestProfileCompatWithCores(t *testing.T) {
 				}
 				continue
 			}
-			run(name, buildXrayConfig(map[string]Server{"t": sv}, map[string]int{"t": 30001}), xr, "run", "-test", "-c")
+			run(name, xrayConfigFor(version, map[string]Server{"t": sv}, map[string]int{"t": 30001}), xr, "run", "-test", "-c")
 			continue
 		}
 		var ob M
@@ -221,6 +230,7 @@ func TestProfileCompatWithCores(t *testing.T) {
 		} else {
 			ob = protoOutbound(sv, "t")
 		}
+		fragmentForCore([]any{ob}, sbVersion)
 		run(name, M{"outbounds": []any{ob}}, sb, "check", "-c")
 	}
 }
