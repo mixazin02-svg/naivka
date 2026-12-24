@@ -206,6 +206,16 @@
 .branches.shaping, .branches.shaping :is(.route-node, .br-leaf, .br-more) { cursor: grabbing !important; }
 .branches.shaping .br-leaf { transition: opacity .2s; }
 .branch-reset[hidden] { display: none !important; }
+/* Надпись изогнута вместе с ветвью: видна нарисованная (branch-look.js), а прямая остаётся для чтения вслух и размеров. */
+.br-chev { display: none; }
+.bent.bent { isolation: isolate; background: none !important; border-color: transparent !important; clip-path: none !important; }
+.bent :is(.h, .br-txt b, .br-txt small) { clip-path: inset(50%); }
+.bend { position: absolute; left: 50%; top: 50%; width: 1px !important; height: 1px !important; overflow: visible; pointer-events: none; z-index: -1; }
+.bend path { fill: none; stroke: none; }
+.bend .bend-back { fill: var(--surface); stroke: var(--line); stroke-width: 1; pointer-events: auto; transition: fill .15s, stroke .15s; }
+.bend text { fill: currentColor; stroke: none; }
+.br-leaf:is(:hover, :focus-visible) .bend-back { fill: var(--raised); stroke: var(--c); }
+.br-leaf:focus-visible:has(> .bent), .br-node.bent:focus-visible { outline: none; }
 [inert] .br-leaf-body { animation-play-state: paused; }
 
 /* Маршруты проходят через круглые узлы и сходятся в общий Интернет. */

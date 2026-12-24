@@ -1,15 +1,15 @@
 // Verify cached rendering against independent de Casteljau geometry, including
-// resize, Telegram, growth, traffic width, the disconnected droop state and branches moved by hand.
+// resize, Telegram, growth, traffic width, the disconnected droop state, branches moved by hand and labels bent along them.
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 let normalCalls=0;
 const math=Object.create(Math);math.hypot=(...v)=>{normalCalls++;return Math.hypot(...v);};
-const context={window:{},Math:math};vm.createContext(context);
+const context={window:{},Math:math,document:{documentElement:{dataset:{}}}};vm.createContext(context);
 const source=fs.readFileSync(require('node:path').join(__dirname,'../web/branches.js'),'utf8');
 const api='return { update, unmount, hoverAt, endHover, moveLeaf, clearLeaf, reset: () => reset() };';
 vm.runInContext(source.replace(api,`globalThis.probe={
  setup(w,h,tg,k,state,moved){W=w;H=h;br.tg={active:tg,target:tg?1:0};br[k]={...state};shapes=moved||{};shapeRev++;},
  all(w,h,s,half,keys,moved,hold){W=w;H=h;sun=s;for(const k in br)delete br[k];halves.clear();for(const k of keys){br[k]={grow:1,speed:0,droop:0,active:true,target:1};if(half)halves.set(k,half[k]);}shapes=moved;held=hold?{k:hold}:null;shapeRev++;},
- shape,geom,weave,rootPoint,netPoint,tick(){clock+=1/60;}
+ shape,geom,weave,rootPoint,netPoint,spine,where,middle,ribbon,footprint,tick(){clock+=1/60;}
 };${api}`),context);
 const probe=context.probe;assert(probe,'test hook missing');
 function point(points,t){let row=points.map(p=>[...p]);while(row.length>1)row=row.slice(1).map((p,i)=>p.map((v,j)=>row[i][j]*(1-t)+v*t));return row[0];}
@@ -73,5 +73,24 @@ for(const [w,h,sun,half] of views)for(const keys of [['proxy','direct'],['proxy'
  probe.all(w,h,sun,half,keys,{[k]:{node:[(free[k][0]-a[0])/(b[0]-a[0]),(free[k][1]-a[1])/h]}},null);
  for(const q of keys)assert(Math.hypot(probe.geom(q).node[0]-free[q][0],probe.geom(q).node[1]-free[q][1])<1.5,`${w}×${h}: отпустили ${k} — ${q} прыгнула: ${free[q]} → ${probe.geom(q).node}`);
 }
+// Надписи изгибаются вместе с ветвью: табличка — часть той же дуги (без излома у торцов, середина на месте),
+// а у метки каждая точка стоит на одном расстоянии от ветви и буквы не сжимаются и не расползаются.
+let bent=0,turned=0;const [vw,vh,vs,vf]=views[0],LEN=[-44,-22,0,22,44];
+for(const moved of [{},{proxy:{node:[.45,-.3]}},{proxy:{in:[0,-.12,0,-.12],out:[0,.1,0,.1]}},{zapret:{in:[0,.15,0,.15],out:[0,-3,0,-3]}},{tg:{node:[.5,-.42],in:[0,-2,0,-2]}}]){
+ const keys=['tg','proxy','direct','zapret'];probe.all(vw,vh,vs,vf,keys,moved,null);
+ for(const k of keys){
+  const c=probe.geom(k),a=c.across,flat=(p,q)=>Math.atan2(q[1]-p[1],q[0]-p[0]),pts=probe.spine(k).pts,far=(x,y)=>Math.min(...pts.slice(1).map((b,i)=>{const a=pts[i],l=(b[0]-a[0])**2+(b[1]-a[1])**2||1,u=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(y-a[1])*(b[1]-a[1]))/l));return Math.hypot(a[0]+(b[0]-a[0])*u-x,a[1]+(b[1]-a[1])*u-y);}));
+  assert(close(a[0],c[3])&&close(a[3],c[4]),`${k}: ветвь входит в торцы таблички`);assert(Math.hypot(point(a,.5)[0]-c.node[0],point(a,.5)[1]-c.node[1])<.6,`${k}: середина таблички на месте`);
+  assert(Math.abs(flat(c[2],c[3])-flat(a[0],a[1]))<.02&&(k==='tg'||Math.abs(flat(c[4],c[5])-flat(a[2],a[3]))<.02),`${k}: у торца таблички нет излома`);
+  const plate=probe.ribbon(k,probe.middle(k),0,vf[k]*2+18);for(const l of [-vf[k],-20,0,20,vf[k]]){const [x,y]=plate.at(l);assert(far(plate.mid[0]+x,plate.mid[1]+y)<1.2||k==='tg'&&l>0,`${k}: табличка лежит на ветви`);}
+  for(const t of [.2,.32,.68,.8])for(const d of [-36,36])if(probe.footprint(k,probe.where(k,t),d,110,30)){
+   const r=probe.ribbon(k,probe.where(k,t),d,110),at=LEN.map(l=>r.at(l)),real=at.map(([x,y])=>[r.mid[0]+x,r.mid[1]+y]);bent++;
+   if(k!=='tg')for(const [x,y] of real)assert(Math.abs(far(x,y)-36)<3.5,`${k}, ${t}, ${d}: надпись отошла от ветви на ${far(x,y)}`);
+   for(let i=1;i<5;i++){const step=Math.hypot(real[i][0]-real[i-1][0],real[i][1]-real[i-1][1]);assert(step>20&&step<22.6,`${k}, ${JSON.stringify(moved)}, ${t}, ${d}: буквы стоят ровно, а не ${step}`);}
+   turned=Math.max(turned,Math.abs(at[4][2]-at[0][2]));
+  }
+ }
+}
+assert(bent>100&&turned>.25,`надписи изогнуты: ${bent}, ${turned}`);
 const each=(Date.now()-started)/places;
-console.log(`${cases} branch geometry cases: max error ${maxError}; 120 warm frames: 0 normal recalculations, outline buffers reused; ${places} plate positions, ${each.toFixed(1)} ms each`);
+console.log(`${cases} branch geometry cases: max error ${maxError}; 120 warm frames: 0 normal recalculations, outline buffers reused; ${places} plate positions, ${each.toFixed(1)} ms each; ${bent} bent labels`);

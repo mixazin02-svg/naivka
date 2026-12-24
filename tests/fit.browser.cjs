@@ -86,7 +86,7 @@ function look() {
       // Прозрачный график лежит поверх своей подписи (он ловит указатель) — это не помеха.
       const key = e.closest('button')?.getBoundingClientRect(); if (key && (r.left < key.left - .5 || r.right > key.right + .5)) out.add(`шире своей кнопки: «${s}» ${name(e)}`);
       const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2, t = x > 0 && x < W && y > 0 && y < H && document.elementFromPoint(x, y);
-      if (t && !e.contains(t) && !t.contains(e) && !t.closest('label')?.contains(e) && !t.closest('.scene, .toast') && e.id !== 'chartMax') out.add(`закрыт: «${s}» ${name(e)} — сверху ${name(t)}`);
+      if (t && !e.contains(t) && !t.contains(e) && !t.closest('label')?.contains(e) && !t.closest('.bent')?.contains(e) && !t.closest('.scene, .toast') && e.id !== 'chartMax') out.add(`закрыт: «${s}» ${name(e)} — сверху ${name(t)}`);
       for (let a = e; a && a !== document.body; a = a.parentElement) { // ближайшая плашка с фоном или рамкой
         const c = getComputedStyle(a); if (c.position === 'fixed' || /auto|scroll/.test(c.overflowX + c.overflowY)) break;
         if (!solid(c) || c.display === 'inline') continue;
@@ -146,10 +146,12 @@ function roads() {
   };
   const nodes = [...document.querySelectorAll('.br-node.route-node')];
   for (const e of nodes) {
-    const r = rect(pano ? e : e.querySelector('.br-disc')), y = (r.t + r.b) / 2;
-    const from = reach(r.l - 2 * k, y, start); if (from) out.push(`${e.dataset.key} ↔ кнопка: ${from}`);
+    // Табличка на картине изогнута: её торцы — концы линии, по которой идёт надпись.
+    const r = rect(pano ? e : e.querySelector('.br-disc')), y = (r.t + r.b) / 2, line = e.querySelector('.bend > path:not(.bend-back)[d]'), m = line?.getScreenCTM();
+    const [a, b] = line ? [0, line.getTotalLength()].map(l => { const p = line.getPointAtLength(l).matrixTransform(m); return [(p.x - box.left) * k, (p.y - box.top) * k]; }) : [[r.l, y], [r.r, y]];
+    const from = reach(a[0] - 2 * k, a[1], start); if (from) out.push(`${e.dataset.key} ↔ кнопка: ${from}`);
     if (e.dataset.key === 'tg') continue;
-    const to = reach(r.r + 2 * k, y, end); if (to) out.push(`${e.dataset.key} ↔ Интернет: ${to}`);
+    const to = reach(b[0] + 2 * k, b[1], end); if (to) out.push(`${e.dataset.key} ↔ Интернет: ${to}`);
   }
   if (nodes.length < 3) out.push('на схеме мало дорог: ' + nodes.map(e => e.dataset.key));
   return out;
