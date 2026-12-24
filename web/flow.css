@@ -171,7 +171,7 @@
   padding: 4px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink);
   font: 500 11.5px/18px var(--font); transform: none; transition: border-color .15s, background .15s, opacity .25s; }
 .br-leaf .svc { display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; }
-.br-leaf svg { width: 16px; height: 16px; fill: none; stroke: var(--c); stroke-width: 1.7; flex: none; }
+.br-leaf svg { width: 16px; height: 16px; fill: none; stroke: var(--lit, var(--c)); stroke-width: 1.7; flex: none; }
 .br-leaf .h { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
 .br-leaf:hover .br-leaf-body, .br-leaf:focus-visible .br-leaf-body { border-color: var(--c); background: var(--raised); }
 .br-leaf:focus-visible { outline: 2px solid var(--c); outline-offset: 3px; }
@@ -200,6 +200,12 @@
 .br-more { position: absolute; z-index: 4; padding: 3px 7px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface);
   font: 500 11px/1.5 var(--font); cursor: pointer; }
 .br-more:hover { background: var(--raised); }
+/* Ветвь и её табличку можно взять и потянуть. */
+.branches.grabbable { cursor: grab; }
+.branches .route-node { touch-action: none; }
+.branches.shaping, .branches.shaping :is(.route-node, .br-leaf, .br-more) { cursor: grabbing !important; }
+.branches.shaping .br-leaf { transition: opacity .2s; }
+.branch-reset[hidden] { display: none !important; }
 [inert] .br-leaf-body { animation-play-state: paused; }
 
 /* Маршруты проходят через круглые узлы и сходятся в общий Интернет. */

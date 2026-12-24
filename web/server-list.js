@@ -68,11 +68,11 @@ window.ServerListUI=(()=>{
     const d=delayFor(sv.id),kind=d?.kind==='tcp'?'TCP':d?.kind==='tls'?'TLS':'через сервер';
     const geo=srvGeo[sv.id]?.info,place=geo?.country||nameCountry(sv.name)||'не определена';
     const choose=h('button',{class:'btn small',disabled:working||S.selected===sv.id,onclick:async()=>{if(working)return;working=true;draw();if(await selectServer(sv.id))dialog.close();else{working=false;draw('Не удалось выбрать сервер. Прежний выбор сохранён.');}}},S.selected===sv.id?'Выбран':'Выбрать');
-    return h('tr',null,h('td',null,sv.name),h('td',null,protoName(sv)),h('td',null,measured(d)?d.ms+' мс · '+kind:d?.pending?'проверяется':d?.error||'не проверен'),h('td',null,place),h('td',null,choose));
+    return h('tr',null,h('td',null,sv.name),h('td',null,protoName(sv)),h('td',null,measured(d)?d.ms+' мс · '+kind:d?.pending?'проверяется':d?.error||'не проверен'),h('td',null,place),h('td',null,hosterOf(sv.id)||'—'),h('td',null,choose));
    }));status.textContent=message||(servers.length<2?'Часть серверов удалена. Закройте окно и выберите новые для сравнения.':'');
   };
   const dialog=openDialog(h('h2',null,'Сравнение серверов'),h('p',{class:'hint'},'Сравнивайте замеры одинакового вида: TCP, TLS или запрос через сервер. Один пинг не определяет скорость и надёжность VPN. Выбор действует так же, как нажатие на сервер в списке.'),
-   h('div',{class:'server-comparison-scroll',tabindex:0,role:'region','aria-label':'Таблица сравнения серверов'},h('table',{class:'table server-comparison'},h('thead',null,h('tr',null,...['Сервер','Протокол','Пинг','Страна',''].map(x=>h('th',null,x)))),rows)),status,
+   h('div',{class:'server-comparison-scroll',tabindex:0,role:'region','aria-label':'Таблица сравнения серверов'},h('table',{class:'table server-comparison'},h('thead',null,h('tr',null,...['Сервер','Протокол','Пинг','Страна','Хостинг',''].map(x=>h('th',null,x)))),rows)),status,
    h('div',{class:'row end'},h('button',{class:'btn',title:'Показать последние уже выполненные замеры. Для новой проверки используйте «Проверить все».',onclick:()=>draw()},'Обновить данные'),h('button',{class:'btn primary',onclick:()=>dialog.close()},'Закрыть')));dialog.classList.add('server-comparison-dialog');draw();
  }
  function captureFocus(list){

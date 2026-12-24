@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"reflect"
 	"testing"
 )
@@ -8,7 +9,8 @@ import (
 func TestExperienceDoesNotRestartCore(t *testing.T) {
 	s := DefaultSettings()
 	original := s.fingerprint()
-	s.Experience = ExperienceSettings{Landscape: "lake", Weather: "snow", Economy: true, Home: "compact", Activity: "services", Expanded: true, Diagram: "tree", Effects: "off", Sound: "retro", Volume: 87, Atmosphere: "night", Density: "roomy", Scale: 90, PinnedPrograms: []string{"firefox.exe"}, Labels: "full"}
+	s.Experience = ExperienceSettings{Landscape: "lake", Weather: "snow", Economy: true, Home: "compact", Activity: "services", Expanded: true, Diagram: "tree", Effects: "off", Sound: "retro", Volume: 87, Atmosphere: "night", Density: "roomy", Scale: 90, PinnedPrograms: []string{"firefox.exe"}, Labels: "full",
+		Branches: map[string]BranchShape{"proxy": {Node: []float64{.6, -.2}, Out: []float64{0, .1, 0, .2}}}}
 	if s.fingerprint() != original {
 		t.Fatal("presentation settings restart core")
 	}
@@ -75,5 +77,31 @@ func TestDensityAndScale(t *testing.T) {
 		if got := clampScale(in); got != want {
 			t.Errorf("clampScale(%d) = %d, want %d", in, got, want)
 		}
+	}
+}
+
+// Подвинутые ветви: чужие имена и негодные числа отбрасываются, а копия настроек не делит с оригиналом карту.
+func TestBranchShapes(t *testing.T) {
+	s := DefaultSettings()
+	s.Experience.Branches = map[string]BranchShape{
+		"proxy":  {Node: []float64{.6, -.2}, In: []float64{1, 2, 3}, Out: []float64{0, .1, 0, 99}},
+		"direct": {In: []float64{0, math.NaN(), 0, 0}},
+		"tg":     {In: []float64{0, .1, 0, .2}},
+		"other":  {Node: []float64{.5, .5}},
+	}
+	s.normalize()
+	want := map[string]BranchShape{"proxy": {Node: []float64{.6, -.2}}, "tg": {In: []float64{0, .1, 0, .2}}}
+	if !reflect.DeepEqual(s.Experience.Branches, want) {
+		t.Fatal(s.Experience.Branches)
+	}
+	c := s.clone()
+	c.Experience.Branches["proxy"].Node[0] = 5
+	delete(c.Experience.Branches, "tg")
+	if !reflect.DeepEqual(s.Experience.Branches, want) {
+		t.Fatal("копия меняет исходные настройки")
+	}
+	s.Experience.Branches = nil
+	if s.normalize(); s.Experience.Branches != nil {
+		t.Fatal("ничего не двигали — и хранить нечего")
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"net/url"
 	"os"
@@ -189,12 +190,14 @@ type ExperienceSettings struct {
 	Activity       string   `json:"activity"`
 	Expanded       bool     `json:"expanded"`
 	Diagram        string   `json:"diagram"`
-	Effects        string   `json:"effects"`
-	KeepEffects    bool     `json:"keepEffects,omitempty"` // не снижать эффекты, даже если компьютер не успевает
-	Sound          string   `json:"sound"`
-	Volume         int      `json:"volume"`
-	Atmosphere     string   `json:"atmosphere"`
-	Labels         string   `json:"labels"`
+	// Branches — ветви на главной, которые подвинули мышью. Остальные стоят на обычных местах.
+	Branches    map[string]BranchShape `json:"branches,omitempty"`
+	Effects     string                 `json:"effects"`
+	KeepEffects bool                   `json:"keepEffects,omitempty"` // не снижать эффекты, даже если компьютер не успевает
+	Sound       string                 `json:"sound"`
+	Volume      int                    `json:"volume"`
+	Atmosphere  string                 `json:"atmosphere"`
+	Labels      string                 `json:"labels"`
 }
 
 // clampScale — допустимый «Размер интерфейса»: от 80 до 120 %, 0 — обычный.
@@ -210,7 +213,48 @@ func clampScale(percent int) int {
 	return percent
 }
 
+// BranchShape — положение ветви на схеме в долях её длины и высоты схемы: так оно подходит окну любого размера.
+type BranchShape struct {
+	Node []float64 `json:"node,omitempty"` // табличка: x, y
+	In   []float64 `json:"in,omitempty"`   // на сколько оттянута ветвь до таблички: две точки, x и y
+	Out  []float64 `json:"out,omitempty"`  // и после неё
+}
+
+// normalizeBranches оставляет только известные ветви и разумные числа.
+func normalizeBranches(in map[string]BranchShape) map[string]BranchShape {
+	clean := func(v []float64, n int) []float64 {
+		if len(v) != n {
+			return nil
+		}
+		out := make([]float64, n)
+		for i, x := range v {
+			if math.IsNaN(x) || math.Abs(x) > 8 {
+				return nil
+			}
+			out[i] = x
+		}
+		return out
+	}
+	var out map[string]BranchShape
+	for _, key := range []string{"proxy", "direct", "zapret", "tg"} {
+		b, ok := in[key]
+		if !ok {
+			continue
+		}
+		b = BranchShape{Node: clean(b.Node, 2), In: clean(b.In, 4), Out: clean(b.Out, 4)}
+		if b.Node == nil && b.In == nil && b.Out == nil {
+			continue
+		}
+		if out == nil {
+			out = map[string]BranchShape{}
+		}
+		out[key] = b
+	}
+	return out
+}
+
 func (e *ExperienceSettings) normalize() {
+	e.Branches = normalizeBranches(e.Branches)
 	switch e.Landscape {
 	case "lake", "plain":
 	default:
@@ -608,6 +652,10 @@ func (s *Settings) clone() *Settings {
 	c.Layout.Wide = cloneSlice(s.Layout.Wide)
 	c.Layout.Narrow = cloneSlice(s.Layout.Narrow)
 	c.Experience.PinnedPrograms = cloneSlice(s.Experience.PinnedPrograms)
+	c.Experience.Branches = cloneSettingsMap(s.Experience.Branches)
+	for k, b := range c.Experience.Branches {
+		c.Experience.Branches[k] = BranchShape{Node: cloneSlice(b.Node), In: cloneSlice(b.In), Out: cloneSlice(b.Out)}
+	}
 	c.Achv = cloneSettingsMap(s.Achv)
 	c.PetMemory.Events = cloneSettingsMap(s.PetMemory.Events)
 	c.PetMemory.Visits = cloneSettingsMap(s.PetMemory.Visits)

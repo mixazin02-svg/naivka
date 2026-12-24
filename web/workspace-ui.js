@@ -30,7 +30,8 @@ const WorkspaceUI=(()=>{
     head.append(h('div',{class:'home-actions'},button));
     const parameters=h('details',{class:'home-parameters'},h('summary',null,'Параметры подключения'),h('div',{class:'row'},[...controls.children].filter(e=>!e.classList.contains('stage-help'))));
     const help=controls.querySelector('.stage-help');if(help)help.textContent='Проверить соединение';
-    controls.replaceChildren(h('span',{class:'stage-time num',id:'stageTime'}),sys,parameters,help);
+    const back=h('button',{class:'btn link stage-help branch-reset',id:'branchReset',type:'button',hidden:true,onclick:()=>Branches.reset()},'Вернуть ветви на место');
+    controls.replaceChildren(h('span',{class:'stage-time num',id:'stageTime'}),sys,parameters,help,back);
     const summary=h('div',{id:'homePulse',class:'home-pulse'},
       h('button',{id:'homeMetrics',class:'btn',onclick:()=>openDiag('now'),'aria-label':'Скорость и сеанс: подробности'},
         h('span',{class:'metric-off'},'Скорость и сеанс'),
@@ -117,9 +118,15 @@ const WorkspaceUI=(()=>{
       h('button',{class:'btn small',onclick:()=>routing()},'Обновить итог UDP'));
     requestAnimationFrame(()=>{if(out.isConnected)routing();});return out;
   }
+  // Чей это сервер и где он стоит: полное название, номер сети, город.
+  function hostFacts(sv){
+    const g=geoOf(sv.id);if(!g)return null;
+    const place=[g.city,g.country].filter(Boolean).join(', ');
+    return [g.isp&&[h('dt',null,'Хостинг'),h('dd',null,[g.isp,g.asn].filter(Boolean).join(' · '))],place&&[h('dt',null,'Где стоит'),h('dd',null,place)]].flat().filter(Boolean);
+  }
   function server(sv){
     const own=(S.ownHosts||[]).find(o=>String(o.host).toLowerCase()===String(sv.host).toLowerCase());
-    const d=openDialog(h('h2',null,sv.name||sv.host),h('dl',{class:'server-facts'},h('dt',null,'Адрес'),h('dd',null,sv.host+':'+sv.port),h('dt',null,'Протокол'),h('dd',null,protoName(sv)),h('dt',null,'Сохранённый выбор'),h('dd',null,S.selected===sv.id?'Выбран': 'Не выбран')),
+    const d=openDialog(h('h2',null,sv.name||sv.host),h('dl',{class:'server-facts'},h('dt',null,'Адрес'),h('dd',null,sv.host+':'+sv.port),hostFacts(sv),h('dt',null,'Протокол'),h('dd',null,protoName(sv)),h('dt',null,'Сохранённый выбор'),h('dd',null,S.selected===sv.id?'Выбран': 'Не выбран')),
       window.Companion?.serverHistory(sv),
       h('p',{class:'hint'},sv.subscriptionId?'Сервер управляется подпиской. Обновить или удалить её можно в разделе «Серверы».':'Ключи и пароли доступны в редакторе. Выбор сервера выполняется отдельной кнопкой.'),
       h('div',{class:'row'},h('button',{class:'btn primary',onclick:async()=>{if(await selectServer(sv.id))d.close();}},'Выбрать сервер'),h('button',{class:'btn',onclick:async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Проверяю…';await testServers(sv.id);if(d.isConnected){const v=delayFor(sv.id);b.disabled=false;b.textContent=v?.ms?'Задержка: '+v.ms+' мс':'Проверить задержку';}}},'Проверить задержку'),h('button',{class:'btn',onclick:()=>{d.close();diagnoseServer(sv);}},'Почему не работает?'),h('button',{class:'btn',disabled:!!sv.subscriptionId,onclick:()=>{d.close();editServer(sv);}},'Изменить'),h('button',{class:'btn',onclick:()=>{d.close();qrDialog(sv);}},'QR-код'),h('button',{class:'btn',onclick:()=>{d.close();Invites.make({ids:[sv.id]},sv.name||sv.host);}},'Пригласить друга'),own&&ST?.install?h('button',{class:'btn',onclick:()=>{d.close();vpsDialog(own);}},'Мониторинг и аудит VPS'):null),h('div',{class:'row end mt'},h('button',{class:'btn',onclick:()=>d.close()},'Закрыть')));
