@@ -1,6 +1,6 @@
 // Живые ветви — главная схема: от компьютера к интернету растут ветки «через сервер», «напрямую»,
-// «zapret» и «Telegram». Ветка сплетена из жгутов: чем больше трафика, тем они шире и подвижнее, по ним
-// бегут капли в ту сторону, куда идут данные. На нитках у веток висят приложения и сайты; метку можно
+// «zapret» и «Telegram». Ветка — поток матовой плазмы (plasma.js): чем больше трафика, тем она шире и рванее,
+// а светлые сгустки бегут в ту сторону, куда идут данные. На нитках у веток висят приложения и сайты; метку можно
 // перенести на другой маршрут, а саму ветку или её табличку — потянуть и поставить, как удобно.
 // Рисуется на canvas (ветки, капли) с HTML поверх (узлы, метки): так работают перетаскивание,
 // подсказки и клавиатура. Анимация идёт только пока схема на экране.
@@ -551,7 +551,7 @@ const Branches = (() => {
     const placed = [], stems = [], over = { ...untracked }, low = H - (sun ? 34 : 4);
     const within = r => Array.isArray(r) ? r.every(([x, y, d]) => x - d >= 1 && y - d >= 1 && x + d <= W - 1 && y + d <= low + 3) : r.x >= 4 && r.y >= 4 && r.x + r.w <= W - 4 && r.y + r.h <= low;
     const free = r => within(r) && !blocked.some(b => meet(r, b)) && !placed.some(b => meet(r, b));
-    // room — просвет до чужой ветви: её жгутам есть где двигаться.
+    // room — просвет до чужой ветви: её плазме есть где двигаться.
     const crosses = (r, except, room = 0) => { for (const k in curves) if (k !== except && curves[k].some(([x, y]) => holds(r, x, y, room))) return true; return false; };
     // Места раздаём по очереди: сайт, программа, сайт… Иначе на тесной схеме одни вытеснили бы других.
     const list = [...leaves.values()].sort((a, b) => a.host.localeCompare(b.host)), turn = {}, order = new Map();
@@ -563,7 +563,7 @@ const Branches = (() => {
       let best = null, bestScore = Infinity;
       const ts = []; for (let t = 0.14; t <= 0.88; t += 0.02) ts.push(+t.toFixed(2));
       ts.sort((a, b) => Math.abs(a - lf.pref) - Math.abs(b - lf.pref));
-      // Метка стоит рядом со своей ветвью, а не на ней: жгутам есть где двигаться.
+      // Метка стоит рядом со своей ветвью, а не на ней: плазме есть где двигаться.
       outer: for (const t of ts) for (const side of [lf.side, -lf.side]) for (const off of sun ? [21, 28, 38, 50, 66] : [6, 14, 24, 38, 52]) {
         const score = Math.abs(t - lf.pref) * 10 + (off - (sun ? 21 : 6)) * .06; if (score >= bestScore) continue;
         const s = where(lf.b, t), room = footprint(lf.b, s, side * (off + h / 2), w, h);
@@ -922,16 +922,21 @@ const Branches = (() => {
         const t = p.terminal || i <= 40 ? i / 80 : i === 41 ? .500001 : .5 + (i - 41) / 78;
         points.push({ t, point: bez(p, t), normal: norm(p, t), droop: Math.sin(Math.PI * t * 2) ** 2 * 14 });
       }
-      let len = 0; points.forEach((q, i) => { if (i) len += Math.hypot(q.point[0] - points[i - 1].point[0], q.point[1] - points[i - 1].point[1]); });
-      // Размах жгутов: ноль у кнопки, таблички и «Интернета» — там ветвь выходит из элемента и входит в него.
+      let len = 0; points.forEach((q, i) => { if (i) len += Math.hypot(q.point[0] - points[i - 1].point[0], q.point[1] - points[i - 1].point[1]); q.s = len; q.env = 0; });
+      // Размах плазмы: ноль у кнопки, таблички и «Интернета» — там ветвь выходит из элемента и входит в него.
       const [cx, cy] = rootPoint(), [ex, ey] = netPoint(), [nx, ny] = p.node, off = (q, x, y, r) => Math.hypot(q.point[0] - x, q.point[1] - y) > r;
       const mid = p.terminal ? points.length - 1 : 40, a = Math.max(0, points.findIndex(q => off(q, cx, cy, sun ? sun.r : 40)) - 1);
       let b = mid, c = Math.min(mid + 1, points.length - 1), e = points.length - 1;
       if (!sun) { while (b > a + 2 && !off(points[b], nx, ny, 22)) b--; while (c < e - 2 && !off(points[c], nx, ny, 22)) c++; }
       while (e > c + 2 && !off(points[e], ex, ey, sun ? 14 : 22)) e--;
-      points.forEach((q, i) => { const u = i <= mid ? (i - a) / (b - a || 1) : (i - c) / (e - c || 1); q.env = u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u) ** .75; });
-      for (const q of points) q.env *= clamp(len / 620, .55, 1); // короткой ветви — размах поменьше
-      samples.set(k, { points, L: [], R: [], w0: 0, ropes: [0, 1, 2].map(() => ({ L: [], R: [], off: [] })) });
+      const small = clamp(len / 620, .55, 1), swell = u => u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u) ** .75 * small; // короткой ветви — размах поменьше
+      // Плазма лежит на отрезках между элементами, своей сеткой: шаги мельче, чем у самой линии.
+      const beds = (p.terminal ? [[a, b]] : [[a, b], [c, e]]).filter(([i, j]) => j > i).map(([i, j], half) => {
+        const px = (points[j].s - points[i].s), n = Math.max(4, Math.ceil(px / Plasma.STEP) + 1), t0 = points[i].t, t1 = points[j].t;
+        for (let v = i; v <= j; v++) { points[v].half = half; points[v].f = (v - i) / (j - i) * (n - 1); points[v].env = swell((v - i) / (j - i)); }
+        return Plasma.bed(Array.from({ length: n }, (_, v) => { const u = v / (n - 1), t = t0 + (t1 - t0) * u; return { t, point: bez(p, t), normal: norm(p, t), env: swell(u), droop: Math.sin(Math.PI * t * 2) ** 2 * 14 }; }));
+      });
+      samples.set(k, { points, beds, L: [], R: [], w0: 0, ropes: [0, 1, 2].map(() => ({ L: [], R: [], off: [] })) });
     }
     return samples.get(k);
   }
@@ -943,11 +948,12 @@ const Branches = (() => {
     const w0 = b.thin || !b.active ? 1.8 : 2.4 + 1.4 * live, w1 = Math.max(1.2, w0 * .7);
     const { L, R, points } = sampled;
     for (let i = 0; i <= until; i++) {
-      const { t, point: pt, normal: n, droop: wave } = points[i];
-      const droop = b.droop * wave, w = (w0 + (w1 - w0) * t) / 2;
+      const { t, point: pt, normal: n, droop: wave, env, s, f, half } = points[i];
+      const off = env && b.bloom ? Plasma.between(sampled.beds[half].mid, f) : 0, rag = env && b.bloom ? 1 + env * b.bloom * .75 * Plasma.noise(s / 23 - b.run * 9, clock * .8) : 1;
+      const droop = b.droop * wave, w = (w0 + (w1 - w0) * t) / 2 * rag, l = off + w, r = off - w;
       const left = L[i] || (L[i] = [0, 0]), right = R[i] || (R[i] = [0, 0]);
-      left[0] = pt[0] + n[0] * w; left[1] = pt[1] + n[1] * w + droop;
-      right[0] = pt[0] - n[0] * w; right[1] = pt[1] - n[1] * w + droop;
+      left[0] = pt[0] + n[0] * l; left[1] = pt[1] + n[1] * l + droop;
+      right[0] = pt[0] + n[0] * r; right[1] = pt[1] + n[1] * r + droop;
     }
     L.length = R.length = until + 1; sampled.w0 = w0;
     return sampled;
@@ -956,54 +962,72 @@ const Branches = (() => {
   const vigour = b => Math.min(1, Math.log2(Math.max(0, b.speed) / 1024 + 1) / 10);
   const still = () => reduce() || !(window.NaivkaExperience?.scale ?? 1);
   let clock = 0;
-  // Жгут j в точке пути t: [сдвиг от середины, половина толщины]. Каждый идёт своей волной, а по нему ползут
-  // утолщения — в ту сторону, куда сейчас течёт больше. Чем больше трафика, тем шире размах и крупнее сгустки.
-  function strand(b, k, j, t, env) {
-    const live = vigour(b), seed = k.length * 1.7 + k.charCodeAt(0) % 7, s = clock;
-    const wave = Math.sin(t * 9.1 + s * (1.3 + j * .37) + seed + j * 2.1) * .55 + Math.sin(t * 17.3 - s * (.9 + j * .23) + j * 4.3) * .3 + Math.sin(t * 4.1 - s * .5 + j) * .45;
-    const shake = b.shake ? Math.sin(t * 24 - s * 21 + j) * b.shake * 9 : 0;
-    const ph = t * 3.2 - b.run * (1 + j * .18) + j / 3, d = ((ph % 1) + 1) % 1 - .5, blob = Math.exp(-d * d * 26);
-    return [env * b.bloom * ((4.5 + 8.5 * live) * wave + shake), env * b.bloom * (.9 + .7 * live + (1.1 + 3.4 * live) * blob) * (1 + .22 * Math.sin(s * 2 + j + t * 11))];
+  const FLOW = 300, seedOf = k => k.length * 1.7 + k.charCodeAt(0) % 7;
+  // Плазма ветви на этот кадр. В «Пикселях» она меняется шагами — десять раз в секунду, ветви по очереди.
+  const beat = k => pixels() ? Math.floor(clock * 10 + LANES.indexOf(k) / 4) : clock;
+  function plasma(k) {
+    const b = br[k], q = curveSamples(k), now = beat(k);
+    if (q.stirred === now && q.bloom === b.bloom && q.droop === b.droop) return q;
+    q.stirred = now; q.bloom = b.bloom; q.droop = b.droop;
+    const list = parts[k] || [], m = { time: clock, flow: b.run * FLOW, life: vigour(b), bloom: b.bloom || 0, seed: seedOf(k), lean: b.lean || 0, shake: b.shake, droop: b.droop, clumps: [] };
+    // Под указателем плазма стягивается в линию — как к пальцу на стекле.
+    if (b.hush > .01) m.calm = t => 1 - b.hush * Math.exp(-(((t - b.hushAt) / .05) ** 2));
+    for (const bed of q.beds) {
+      m.clumps = []; for (const d of list) { const f = Plasma.column(bed, d.t); if (f >= 0) m.clumps.push([Plasma.between(bed.s, f), d.size]); }
+      Plasma.stir(bed, m);
+    }
+    return q;
+  }
+  // Место t на живой ветви — вместе с тем, куда её сейчас увело.
+  function core(k, t) { for (const bed of plasma(k).beds) { const f = Plasma.column(bed, t); if (f >= 0) return Plasma.spot(bed, f, Plasma.between(bed.mid, f)); } return null; }
+  // Жилка j в точке пути: [сдвиг от линии, половина толщины]. Тонкая, отходит от плазмы, гуляет сама по себе и местами рвётся.
+  function strand(b, k, j, { s, env }, mid) {
+    const live = vigour(b), seed = seedOf(k) + j * 17.3, run = b.run * FLOW, z = clock;
+    const off = mid + env * b.bloom * (7 + 9 * live) * (Plasma.noise((s - run * (.5 + j * .2)) / 66 + seed, z * .42 + j * 31) * 1.25 + Plasma.noise((s - run) / 24 + seed * 2, z * .9 + j * 13) * .3);
+    return [clamp(off, -17, 17) * (env ? 1 : 0), env ? Math.sqrt(env) * b.bloom * clamp(Plasma.noise((s - run) / 47 + seed * 3, z * .5 + j * 7) * 1.7 + .45, 0, 1.15) : 0];
   }
   function weave(k) {
-    const b = br[k], q = curveSamples(k);
-    if (q.woven === clock && q.bloom === b.bloom) return q.ropes;
-    q.woven = clock; q.bloom = b.bloom;
+    const b = br[k], q = plasma(k);
+    if (q.woven === clock && q.wovenBloom === b.bloom) return q.ropes;
+    q.woven = clock; q.wovenBloom = b.bloom;
     q.ropes.forEach((rope, j) => {
-      q.points.forEach(({ t, point: p, normal: n, env, droop }, i) => {
-        const [off, w] = strand(b, k, j, t, env), y = p[1] + b.droop * droop, l = rope.L[i] ||= [0, 0], r = rope.R[i] ||= [0, 0];
+      q.points.forEach((v, i) => {
+        const { point: p, normal: n, droop } = v, [off, w] = strand(b, k, j, v, v.env ? Plasma.between(q.beds[v.half].mid, v.f) : 0), y = p[1] + b.droop * droop, l = rope.L[i] ||= [0, 0], r = rope.R[i] ||= [0, 0];
         l[0] = p[0] + n[0] * (off + w); l[1] = y + n[1] * (off + w); r[0] = p[0] + n[0] * (off - w); r[1] = y + n[1] * (off - w); rope.off[i] = off;
       });
     });
     return q.ropes;
   }
+  // Плавная линия через точки: без граней там, где ветвь или волокно круто гуляет.
+  function run(list, from, to, dir) {
+    for (let i = from + dir; (to - i) * dir > 0; i += dir) { const [x, y] = list[i], next = list[i + dir]; ctx.quadraticCurveTo(x, y, (x + next[0]) / 2, (y + next[1]) / 2); }
+    ctx.lineTo(list[to][0], list[to][1]);
+  }
   // Под изогнутой табличкой ветвь не рисуем: прямая между её торцами выглянула бы наружу.
   function outline({ L, R }, gap) {
     ctx.beginPath();
     for (const [a, b] of gap && L.length > 41 ? [[0, 40], [41, L.length - 1]] : [[0, L.length - 1]]) {
-      ctx.moveTo(L[a][0], L[a][1]);
-      for (let i = a + 1; i <= b; i++) ctx.lineTo(L[i][0], L[i][1]);
-      for (let i = b; i >= a; i--) ctx.lineTo(R[i][0], R[i][1]);
-      ctx.closePath();
+      ctx.moveTo(L[a][0], L[a][1]); run(L, a, b, 1); ctx.lineTo(R[b][0], R[b][1]); run(R, b, a, -1); ctx.closePath();
     }
   }
   const pixels = () => !!sun && document.documentElement.dataset.skin === 'blocks';
   const CELL = 4;
-  // «Пиксели»: те же жгуты, но клетками, и двигаются шагами — десять раз в секунду, как в старых играх (ветви по очереди, чтобы не считать все в одном кадре).
+  // Срезы плазмы: от рваного края к середине. Чем сильнее поток, тем дальше они друг от друга — иначе середина слилась бы в пятно.
+  const TONES = ['deep', 'mid', 'main'], levels = b => [0, 2.2 + 1.8 * vigour(b), 4.6 + 4.6 * vigour(b)];
+  // «Пиксели»: та же плазма, но клетками, и двигается шагами, как в старых играх.
   function cells(k) {
-    const b = br[k], q = curveSamples(k), until = Math.max(2, Math.floor(320 * b.grow)), key = [Math.floor(clock * 10 + LANES.indexOf(k) / 4), until, Math.round(b.droop * 14), Math.round(b.bloom * 9)].join();
+    const b = br[k], q = curveSamples(k), until = Math.max(2, Math.floor(320 * b.grow)), key = [beat(k), until, Math.round(b.droop * 14), Math.round(b.bloom * 9), Math.round((b.hush || 0) * 6)].join();
     if (q.cells?.key === key) return q.cells;
-    const p = geom(k), seen = new Map(), id = (x, y) => (x + 512) * 8192 + y + 512, put = (x, y, shade) => { const cx = Math.round(x / CELL), cy = Math.round(y / CELL); seen.set(id(cx, cy), [cx, cy, shade]); };
-    for (let j = 0; j < 4; j++) for (let i = 0; i <= until; i++) {
-      const t = i / 320, a = bez(p, t), n = norm(p, t), y = a[1] + b.droop * 14 * Math.sin(Math.PI * t * 2) ** 2, near = q.points[Math.round(spotAt(k, t))];
-      if (j === 3) { put(a[0], y, 'main'); continue; }
-      const [off, w] = strand(b, k, j, t, near.env); if (w < .5) continue;
-      for (let o = off - w; o <= off + w; o += CELL * .6) put(a[0] + n[0] * o, y + n[1] * o, ['deep', 'mid', 'main'][j]);
+    const p = geom(k), seen = new Map(), id = (x, y) => (x + 512) * 8192 + y + 512, put = (x, y, rank) => { const cx = Math.round(x / CELL), cy = Math.round(y / CELL), key = id(cx, cy), was = seen.get(key); if (!was || was[2] < rank) seen.set(key, [cx, cy, rank]); };
+    const { beds } = plasma(k), cut = levels(b);
+    if (b.bloom > .01) for (const bed of beds) for (let f = 0; f <= bed.n - 1.001; f += .5) for (let o = -18; o <= 18; o += CELL * .6) {
+      const v = Plasma.at(bed, f, o); if (v > cut[0]) put(...Plasma.spot(bed, f, o), v > cut[2] ? 2 : v > cut[1] ? 1 : 0);
     }
+    for (let i = 0; i <= until; i++) { const t = i / 320, a = b.bloom > .01 && core(k, t) || bez(p, t); put(a[0], a[1] + (b.bloom > .01 ? 0 : b.droop * 14 * Math.sin(Math.PI * t * 2) ** 2), 2); }
     // Клетка-просвет между двумя закрашенными — рябь, а не рисунок.
-    for (const [x, y] of [...seen.values()]) for (const [dx, dy] of [[1, 0], [0, 1]]) if (!seen.has(id(x + dx, y + dy)) && seen.has(id(x + 2 * dx, y + 2 * dy))) seen.set(id(x + dx, y + dy), [x + dx, y + dy, 'deep']);
+    for (const [x, y] of [...seen.values()]) for (const [dx, dy] of [[1, 0], [0, 1]]) if (!seen.has(id(x + dx, y + dy)) && seen.has(id(x + 2 * dx, y + 2 * dy))) seen.set(id(x + dx, y + dy), [x + dx, y + dy, 0]);
     const out = q.cells = { key, deep: new Path2D(), mid: new Path2D(), main: new Path2D() };
-    for (const [x, y, shade] of seen.values()) { out[shade].rect(x * CELL - CELL / 2, y * CELL - CELL / 2, CELL, CELL); }
+    for (const [x, y, rank] of seen.values()) { out[TONES[rank]].rect(x * CELL - CELL / 2, y * CELL - CELL / 2, CELL, CELL); }
     return out;
   }
   const veil = (k, rest) => held ? 1 : focusRoute && focusRoute !== k || dragOver && dragOver !== k ? rest : 1;
@@ -1024,10 +1048,10 @@ const Branches = (() => {
     ctx.save(); ctx.globalAlpha = veil(k, .3) * (dead ? .55 : 1);
     for (const lf of leaves.values()) if (lf.b === k && lf.base && !lf.over && lf.pos && !lf.el.classList.contains('drag') && lf.el.getClientRects().length) {
       // Метка едет на новое место плавно — нитка тянется за ней.
-      const base = [lf.base[0], lf.base[1] + b.droop * Math.sin(Math.PI * lf.t * 2) ** 2 * 14], r = lf.el.getBoundingClientRect(), a = lf.rib?.mid[2] || 0, in_ = lf.side * (lf.h / 2 - 1);
+      const base = b.bloom > .01 && core(k, lf.t) || [lf.base[0], lf.base[1] + b.droop * Math.sin(Math.PI * lf.t * 2) ** 2 * 14], r = lf.el.getBoundingClientRect(), a = lf.rib?.mid[2] || 0, in_ = lf.side * (lf.h / 2 - 1);
       thread(base, [r.left - frameRect.left + r.width / 2 + Math.sin(a) * in_, r.top - frameRect.top + r.height / 2 - Math.cos(a) * in_], t.at(lf.t), !dead && lf.el.dataset.flow === 'true');
     }
-    const more = badges.get(k); if (more?.away) thread(more.base, [more.base[0] + more.dx + more.w / 2, more.base[1] + more.dy + more.h / 2], t.at(more.t));
+    const more = badges.get(k); if (more?.away) thread(b.bloom > .01 && core(k, more.t) || more.base, [more.base[0] + more.dx + more.w / 2, more.base[1] + more.dy + more.h / 2], t.at(more.t));
     ctx.restore();
   }
   function drawBranch(k, time) {
@@ -1039,34 +1063,46 @@ const Branches = (() => {
     ctx.globalAlpha = dead ? .55 : b.thin ? .45 : veil(k, .25);
     if (pixels()) { const c = cells(k); for (const shade of ['deep', 'mid', 'main']) { ctx.fillStyle = t[shade]; ctx.fill(c[shade]); } }
     else {
-      if (b.bloom > .01) weave(k).forEach((rope, j) => { outline(rope, gap); ctx.fillStyle = [t.deep, t.mid, t.main][j]; ctx.fill(); });
+      if (b.bloom > .01) {
+        const { beds } = plasma(k);
+        levels(b).forEach((level, i) => {
+          if (i === 2) { ctx.fillStyle = t.main; for (const rope of weave(k)) { outline(rope, gap); ctx.fill(); } } // волокна: внутри плазмы и рядом с ней
+          ctx.fillStyle = t[TONES[i]]; for (const bed of beds) { Plasma.trace(bed, level, ctx); ctx.fill('evenodd'); }
+        });
+      }
       outline(shape(k), gap); ctx.fillStyle = t.main; ctx.fill();
     }
     ctx.restore();
-    if (dead || still() || b.grow < .98) { parts[k] = []; return; }
-    drawDrops(k, t);
+    if (parts[k]?.length) drawDrops(k, t);
   }
-  // Капли бегут по жгутам: загрузка — к компьютеру (t уменьшается), отдача — к интернету. Размер и ход у каждой свои.
-  function drawDrops(k, t) {
-    const b = br[k], list = parts[k] || (parts[k] = []), { points } = curveSamples(k), ropes = weave(k);
-    ctx.save();
+  // Сгустки бегут по плазме: загрузка — к компьютеру (t уменьшается), отдача — к интернету. Размер и ход у каждого свои.
+  function feed(k) {
+    const b = br[k], list = parts[k] || (parts[k] = []);
+    if (data.offline || !b.active || b.wilt || still() || b.grow < .98) { list.length = 0; return; }
     for (const direction of [-1, 1]) {
       const speed = direction < 0 ? b.down : b.up;
-      const want = speed < 50 ? 0 : Math.ceil(Math.min(18, Math.ceil(Math.log2(speed / 1024 + 1) * 1.8)) * (window.NaivkaExperience?.scale ?? 1));
+      const want = speed < 50 ? 0 : Math.ceil(Math.min(14, Math.ceil(Math.log2(speed / 1024 + 1) * 1.4)) * (window.NaivkaExperience?.scale ?? 1));
       const stream = list.filter(q => q.direction === direction);
-      while (stream.length < want) { const q = { t: Math.random(), direction, j: Math.floor(Math.random() * 3), size: .75 + Math.random() * .5, pace: .8 + Math.random() * .4 }; list.push(q); stream.push(q); }
+      while (stream.length < want) { const q = { t: Math.random(), direction, j: Math.floor(Math.random() * 3), size: .7 + Math.random() * .7, pace: .75 + Math.random() * .5, seed: Math.random() * 200 }; list.push(q); stream.push(q); }
       for (const q of stream.slice(want)) list.splice(list.indexOf(q), 1);
       const pace = .1 + Math.min(.16, Math.log10(speed / 1024 + 1) * .035);
-      for (const q of stream.slice(0, want)) {
-        q.t = (q.t + direction * pace * q.pace * frameDt + 1) % 1;
-        const f = spotAt(k, q.t), i = Math.min(79, Math.floor(f)), m = f - i, a = points[i], c = points[i + 1], off = ropes[q.j].off;
-        const at = (e, o) => [e.point[0] + e.normal[0] * o, e.point[1] + e.normal[1] * o + b.droop * e.droop], from = at(a, off[i]), to = at(c, off[i + 1]);
-        const x = from[0] + (to[0] - from[0]) * m, y = from[1] + (to[1] - from[1]) * m;
-        ctx.globalAlpha = veil(k, .2) * Math.min(1, Math.sin(Math.PI * q.t) * 3); ctx.fillStyle = t.at(q.t).glow;
-        if (pixels()) { ctx.fillRect(Math.round(x / CELL) * CELL - CELL / 2, Math.round(y / CELL) * CELL - CELL / 2, CELL, CELL); continue; }
-        ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(to[1] - from[1], to[0] - from[0])); ctx.scale(q.size, q.size);
-        ctx.beginPath(); ctx.ellipse(0, 0, 4, 1.7, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-      }
+      for (const q of stream.slice(0, want)) q.t = (q.t + direction * pace * q.pace * frameDt + 1) % 1;
+    }
+  }
+  // Сгусток — светлая капля с рваным хвостом: хвост отстаёт, поэтому видно, куда она идёт.
+  const DROP = [[.9, 0], [.8, .6], [.45, 1], [0, .9], [-.7, .55], [-1.6, .3], [-2.8, .12], [-3.8, 0]];
+  function drawDrops(k, t) {
+    const b = br[k], { beds } = plasma(k), live = vigour(b);
+    ctx.save();
+    for (const q of parts[k]) for (const bed of beds) {
+      const f = Plasma.column(bed, q.t); if (f < 0) continue;
+      const step = bed.s[bed.n - 1] / (bed.n - 1), env = Plasma.between(bed.env, f), lane = (q.j - 1) * env * b.bloom * (.9 + 1.5 * live);
+      ctx.globalAlpha = veil(k, .2) * Math.min(1, Math.sin(Math.PI * q.t) * 3); ctx.fillStyle = t.at(q.t).glow;
+      if (pixels()) { const [x, y] = Plasma.spot(bed, f, Plasma.between(bed.mid, f) + lane); ctx.fillRect(Math.round(x / CELL) * CELL - CELL / 2, Math.round(y / CELL) * CELL - CELL / 2, CELL, CELL); continue; }
+      const edge = side => DROP.map(([along, wide], i) => { const at = clamp(f + q.direction * along * 4.2 * q.size / step, 0, bed.n - 1.001), r = wide * 1.55 * q.size * (1 + .6 * Plasma.noise(q.seed + i * .8 + side * 9, clock * 2.6)); return Plasma.spot(bed, at, Plasma.between(bed.mid, at) + lane * (Plasma.between(bed.env, at) / (env || 1)) + side * r); });
+      const ring = [...edge(1), ...edge(-1).reverse()]; ctx.beginPath();
+      ring.forEach((a, i) => { const c = ring[(i + 1) % ring.length], x = (a[0] + c[0]) / 2, y = (a[1] + c[1]) / 2; if (!i) { const z = ring[ring.length - 1]; ctx.moveTo((z[0] + a[0]) / 2, (z[1] + a[1]) / 2); } ctx.quadraticCurveTo(a[0], a[1], x, y); });
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -1141,11 +1177,15 @@ const Branches = (() => {
       b.speed += (b.want - b.speed) * ease;
       b.down += (b.wantDown - b.down) * ease; b.up += (b.wantUp - b.up) * ease;
       b.droop += ((data.offline || data.phase === 'revive' || data.phase === 'blocked' ? 1 : 0) - b.droop) * ease;
-      // Ветвь распускается на жгуты, когда выросла, и собирается в одну линию, когда по ней ничего не может идти.
+      // Ветвь распускается в плазму, когда выросла, и собирается в одну линию, когда по ней ничего не может идти.
       const alive = b.grow >= .98 && b.active && !b.wilt && !b.thin && !data.offline && data.phase === 'on';
       b.bloom += ((alive ? 1 : 0) - b.bloom) * (reduce() ? 1 : 1 - Math.exp(-frameDt * 4)); if (b.bloom < .004) b.bloom = 0;
       b.run += (b.up > b.down ? 1 : -1) * (.1 + .55 * vigour(b)) * (still() ? 0 : frameDt);
+      b.lean = (b.lean || 0) + ((b.up > b.down ? 1 : -1) - (b.lean || 0)) * ease;
       b.shake = reduce() ? 0 : b.shake * Math.exp(-frameDt * 3.4); if (b.shake < .01) b.shake = 0;
+      const touch = grip?.k === k; if (touch) b.hushAt = !held || held.k !== k ? grip.t : held.part === 'node' ? .5 : geom(k).terminal ? held.u : held.part === 'in' ? held.u / 2 : .5 + held.u / 2;
+      b.hush = (b.hush || 0) + ((touch ? 1 : 0) - (b.hush || 0)) * (reduce() ? 1 : 1 - Math.exp(-frameDt * 12)); if (b.hush < .01) b.hush = 0;
+      feed(k);
     }
     const key = Object.keys(br).map(k => k + (br[k].grow > ready() ? 1 : 0)).join('');
     if (key !== growKey) { growKey = key; layout(); }

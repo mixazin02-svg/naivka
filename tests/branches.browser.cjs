@@ -24,22 +24,21 @@ const root = path.resolve(__dirname, '..');
       const raf = requestAnimationFrame; window.requestAnimationFrame = cb => raf(t => { window.drawFrame++; cb(t); });
       window.branchPolygons = [];
       const proto = CanvasRenderingContext2D.prototype;
-      const begin = proto.beginPath, move = proto.moveTo, line = proto.lineTo, fill = proto.fill;
-      proto.beginPath = function (...args) { this.testPoints = []; return begin.apply(this, args); };
+      const begin = proto.beginPath, move = proto.moveTo, line = proto.lineTo, curve = proto.quadraticCurveTo, fill = proto.fill;
+      proto.beginPath = function (...args) { this.testPoints = []; this.testCurves = this.testLines = 0; return begin.apply(this, args); };
       proto.moveTo = function (x, y) { this.testPoints?.push([x,y]); return move.call(this,x,y); };
-      proto.lineTo = function (x, y) { this.testPoints?.push([x,y]); return line.call(this,x,y); };
+      proto.lineTo = function (x, y) { this.testPoints?.push([x,y]); this.testLines++; return line.call(this,x,y); };
+      proto.quadraticCurveTo = function (a, b, x, y) { this.testPoints?.push([x,y]); this.testCurves++; return curve.call(this,a,b,x,y); };
       proto.fill = function (...args) {
         if (this.testPoints?.length > 100) { window.branchPolygons.push({ points:this.testPoints.slice(), color:this.fillStyle }); if(window.branchPolygons.length>90)window.branchPolygons.shift(); }
+        // Сгусток, бегущий по плазме: одна замкнутая кривая из шестнадцати дуг.
+        if (!args.length && this.testCurves === 16 && !this.testLines) { const a = window.particleFrames.get(window.drawFrame) || []; a.push(this.testPoints.reduce((n, p) => n + p[0], 0) / this.testPoints.length); window.particleFrames.set(window.drawFrame, a); }
         return fill.apply(this,args);
-      };
-      const ellipse = CanvasRenderingContext2D.prototype.ellipse;
-      CanvasRenderingContext2D.prototype.ellipse = function (...args) {
-        if (args[2] === 4) { const a = window.particleFrames.get(window.drawFrame) || []; a.push(this.getTransform().e); window.particleFrames.set(window.drawFrame, a); }
-        return ellipse.apply(this, args);
       };
       Math.random = () => .5; // distinguish the two streams from consecutive frames
     });
     await page.addScriptTag({ path: path.join(root, 'web/branch-look.js') });
+    await page.addScriptTag({ path: path.join(root, 'web/plasma.js') });
     await page.addScriptTag({ path: path.join(root, 'web/branches.js') });
     await page.evaluate(() => {
       window.dropCalls = 0; window.acceptDrop = true;

@@ -4,12 +4,13 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 let normalCalls=0;
 const math=Object.create(Math);math.hypot=(...v)=>{normalCalls++;return Math.hypot(...v);};
 const context={window:{},Math:math,document:{documentElement:{dataset:{}}}};vm.createContext(context);
+vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../web/plasma.js'),'utf8'),context);const Plasma=context.Plasma=context.window.Plasma;
 const source=fs.readFileSync(require('node:path').join(__dirname,'../web/branches.js'),'utf8');
 const api='return { update, unmount, hoverAt, endHover, moveLeaf, clearLeaf, reset: () => reset() };';
 vm.runInContext(source.replace(api,`globalThis.probe={
  setup(w,h,tg,k,state,moved){W=w;H=h;br.tg={active:tg,target:tg?1:0};br[k]={...state};shapes=moved||{};shapeRev++;},
  all(w,h,s,half,keys,moved,hold){W=w;H=h;sun=s;for(const k in br)delete br[k];halves.clear();for(const k of keys){br[k]={grow:1,speed:0,droop:0,active:true,target:1};if(half)halves.set(k,half[k]);}shapes=moved;held=hold?{k:hold}:null;shapeRev++;},
- shape,geom,weave,rootPoint,netPoint,spine,where,middle,ribbon,footprint,tick(){clock+=1/60;}
+ shape,geom,weave,plasma,rootPoint,netPoint,spine,where,middle,ribbon,footprint,tick(){clock+=1/60;}
 };${api}`),context);
 const probe=context.probe;assert(probe,'test hook missing');
 function point(points,t){let row=points.map(p=>[...p]);while(row.length>1)row=row.slice(1).map((p,i)=>p.map((v,j)=>row[i][j]*(1-t)+v*t));return row[0];}
@@ -92,5 +93,24 @@ for(const moved of [{},{proxy:{node:[.45,-.3]}},{proxy:{in:[0,-.12,0,-.12],out:[
  }
 }
 assert(bent>100&&turned>.25,`надписи изогнуты: ${bent}, ${turned}`);
+// Плазма: рваная и живая, но не дотягивается до надписей (они начинаются в 21 px от оси) и собрана на концах отрезков.
+let frames=0,contours=0;const spread={};
+for(const speed of [0,2e4,1.2e6]){const seen=[];
+ for(let n=0;n<40;n++){for(let i=0;i<9;i++)probe.tick();
+  probe.setup(1100,480,false,'proxy',{grow:1,speed,droop:0,active:true,target:1,bloom:1,run:n*.06,lean:n%2?1:-1,shake:0});const {beds}=probe.plasma('proxy');assert.equal(beds.length,2);
+  for(const bed of beds){let up=0,down=0,rows=0;
+   for(let f=0;f<=bed.n-1.001;f+=.5){let a=0,b=0;for(let o=-20.8;o<=20.8;o+=.8)if(Plasma.at(bed,f,o)>0){a=Math.min(a,o);b=Math.max(b,o);}
+    assert(Math.max(-a,b)<19.5,`плазма дотянулась до надписи: ${a}, ${b}`);seen.push(b-a);up+=Math.abs(a);down+=b;if(Math.abs(a+b)>1)rows++;}
+   assert(Math.abs(bed.mid[0])+Math.abs(bed.mid[bed.n-1])<1e-6,'плазма начинается и кончается в элементе');
+   for(const f of [0,bed.n-1.001])for(let o=-18;o<=18;o+=3)assert(Plasma.at(bed,f,o)<=0,'у торца плазма собрана');
+   if(speed>1e6)assert(rows>bed.n*.4,'края не зеркальные');frames++;
+   // Контур и поле говорят об одном: внутри контура — плазма, снаружи её нет.
+   for(const level of [0,4]){const loops=[];let loop;Plasma.trace(bed,level,{beginPath(){},moveTo(){loop=[];loops.push(loop);},quadraticCurveTo(x,y){assert(Number.isFinite(x)&&Number.isFinite(y));loop.push([x,y]);},closePath(){}});contours+=loops.length;
+    const inside=(x,y)=>{let odd=false;for(const l of loops)for(let i=0,j=l.length-1;i<l.length;j=i++){const [ax,ay]=l[i],[bx,by]=l[j];if(ay>y!==by>y&&x<(bx-ax)*(y-ay)/(by-ay)+ax)odd=!odd;}return odd;};
+    if(n%8===0)for(let i=1;i<bed.n-1;i++)for(let r=1;r<Plasma.SIDE*2;r++){const o=(r-Plasma.SIDE)*Plasma.ROW,v=Plasma.at(bed,i,o);if(Math.abs(v-level)<.05)continue;const [x,y]=Plasma.spot(bed,i,o);assert.equal(inside(x,y),v>level,`контур разошёлся с полем: ${i}, ${o}, ${v}`);}}
+  }}
+ spread[speed]=seen.reduce((a,b)=>a+b,0)/seen.length;const mean=spread[speed];if(speed>1e6)assert(Math.sqrt(seen.reduce((a,b)=>a+(b-mean)**2,0)/seen.length)>mean*.25,'толщина плазмы неровная');
+}
+assert(spread[0]<spread[2e4]&&spread[2e4]<spread[1.2e6],`чем больше трафика, тем больше плазмы: ${JSON.stringify(spread)}`);
 const each=(Date.now()-started)/places;
-console.log(`${cases} branch geometry cases: max error ${maxError}; 120 warm frames: 0 normal recalculations, outline buffers reused; ${places} plate positions, ${each.toFixed(1)} ms each; ${bent} bent labels`);
+console.log(`${cases} branch geometry cases: max error ${maxError}; 120 warm frames: 0 normal recalculations, outline buffers reused; ${places} plate positions, ${each.toFixed(1)} ms each; ${bent} bent labels; ${frames} plasma frames, ${contours} contours`);
