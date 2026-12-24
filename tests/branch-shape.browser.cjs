@@ -86,6 +86,9 @@ async function check(browser, theme) {
   const grown = await p.evaluate(([x, y]) => { const cv = document.querySelector('.br-canvas'), k = cv.width / cv.getBoundingClientRect().width, d = cv.getContext('2d').getImageData((x - 9) * k, (y - 9) * k, 18 * k, 18 * k).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 40; return n; }, [at[0] - 30, at[1] + 70]);
   assert(grown > 20, `${theme}: ветвь под мышью (${before} → ${s.ink.bottom})`);
   await p.mouse.up(); await p.waitForTimeout(400); s = await tidy('ветвь'); assert.equal(s.shape.zapret?.in?.length, 4, 'изгиб сохранён');
+  // Как бы сильно ни тянули, изгиб остаётся умеренным: не дальше четверти длины этой половины ветви.
+  const calm = async at => { const b = await p.evaluate(() => { const o = [], w = document.querySelector('#lanesBox').offsetWidth, h = document.querySelector('#lanesBox').offsetHeight; for (const v of Object.values(S.experience.branches || {})) for (const q of [v.in, v.out]) if (q) for (const i of [0, 2]) o.push(Math.hypot(q[i] * w, q[i + 1] * h)); return o; }); assert(b.every(v => v < 190), `${theme}, ${at}: изгиб слишком сильный: ${b}`); };
+  await calm('ветвь');
   // Далеко за край ветвь не уходит; отмена возвращает всё, как было до нажатия.
   await drag([at[0] - 30, at[1] + 70], [0, 900], 12); await p.waitForTimeout(80); await tidy('ветвь за край'); const kept = JSON.stringify((await see()).shape);
   await p.evaluate(() => document.querySelector('#lanesBox').dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1, bubbles: true }))); await p.mouse.up(); await p.waitForTimeout(300); assert.equal(JSON.stringify((await see()).shape), kept, 'отменённое не сохраняется');
@@ -94,6 +97,10 @@ async function check(browser, theme) {
   assert.equal(JSON.stringify((await see()).shape), kept, 'размер окна не меняет сохранённое');
   // Двойной щелчок по ветви.
   await p.mouse.dblclick(...to(at[0] - 30, at[1] + 70)); await p.waitForTimeout(800); assert.deepEqual((await see()).shape, {}, 'двойной щелчок вернул ветвь');
+  for (const by of [[120, 900], [-300, -900]]) {
+    await p.mouse.move(5, 5); await drag(at, by, 12); await p.mouse.up(); await p.waitForTimeout(350); s = await tidy('сильный рывок ' + by); assert(s.shape.zapret?.in, 'ветвь выгнулась до предела'); await calm('сильный рывок');
+    await p.locator('#branchReset').click(); await p.waitForFunction(() => !document.querySelector('.branches.shaping')); await p.waitForTimeout(200);
+  }
   // Клавиатура.
   await p.locator('.br-node[data-key="direct"]').focus(); for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400); s = await tidy('стрелки');
   assert(s.nodes.direct.x - home.nodes.direct.x > 30, 'стрелка двигает табличку'); await p.keyboard.press('Home'); await p.waitForTimeout(800); assert.deepEqual((await see()).shape, {});

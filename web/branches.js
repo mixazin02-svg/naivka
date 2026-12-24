@@ -74,60 +74,124 @@ const Branches = (() => {
   }
   // Где стоят таблички. Подвинутая — там, куда её поставили, но в рамке и не на заголовке, кнопке или соседке;
   // остальные — на своих обычных местах и уступают, только если место уже занято.
-  let spots = new Map();
+  let spots = new Map(), routes = new Map();
   function settle(c, end) {
     spots = new Map();
     if (!moved()) { for (const k in br) spots.set(k, plain(k, c)); return; }
-    const taken = [], rank = k => held?.k === k ? 2 : shapes[k]?.node ? 0 : 1;
+    // Таблички не ложатся друг на друга и на чужие ветви, своя ветвь не проходит под чужой табличкой и не перекрещивается с соседней.
+    const taken = [], on = (r, dots) => dots.some(([x, y]) => x > r.x + 4 && x < r.x + r.w - 4 && y > r.y + 4 && y < r.y + r.h - 4);
+    const crossed = (k, q) => { const mine = plate(k, q), dots = trace(k, q, c, end).dots; return taken.some(o => o.active && (on(mine, o.dots) || br[k].active && (on(o.plate, dots) || tangled(dots, o.dots, c, end) || tangled(o.dots, dots, c, end)))); };
+    const rank = k => held?.k === k ? 2 : shapes[k]?.node ? 0 : 1;
     for (const k of LANES.filter(k => br[k]).sort((a, b) => rank(a) - rank(b))) {
       const n = shapes[k]?.node, size = plate(k, [0, 0]);
       let at = n ? [c[0] + n[0] * (end[0] - c[0]), c[1] + n[1] * H] : plain(k, c);
-      const near = q => taken.some(r => hit(plate(k, q), r));
-      if (n || near(at)) {
-        const lo = [c[0] + (sun ? sun.r + 6 : 48) - size.x, 4 - size.y], hi = [end[0] - 26 - size.w - size.x, H - (sun ? 30 : 4) - size.h - size.y];
-        const free = q => q[0] >= Math.min(lo[0], hi[0]) && q[0] <= Math.max(lo[0], hi[0]) && q[1] >= lo[1] && q[1] <= hi[1] && !near(q) && !marks.some(r => hit(plate(k, q), r));
-        at = nearest([clamp(at[0], lo[0], hi[0]), clamp(at[1], lo[1], hi[1])], free);
+      const near = q => taken.some(o => hit(plate(k, q), o.plate));
+      if (n || near(at) || crossed(k, at)) {
+        const gap = Math.min(40, W * .04), lo = [c[0] + (sun ? sun.r + gap : 48) - size.x, 4 - size.y], hi = [end[0] - 26 - gap - size.w - size.x, H - (sun ? 30 : 4) - size.h - size.y];
+        // Чем ближе табличка к кнопке или к «Интернету», тем ближе она и к прямой между ними: иначе ветвь встала бы дыбом.
+        const half = sun ? halves.get(k) || 0 : 0, home = plain(k, c), slope = q => Math.max(Math.abs(q[1] - c[1]) / Math.max(1, q[0] - half - c[0]), k === 'tg' ? 0 : Math.abs(q[1] - end[1]) / Math.max(1, end[0] - q[0] - half)), top = Math.max(.72, slope(home) * 1.05);
+        const gentle = q => { if (slope(q) <= top) return q; let a = 0, b = 1; const on = u => [home[0] + (q[0] - home[0]) * u, home[1] + (q[1] - home[1]) * u]; for (let i = 0; i < 12; i++) { const u = (a + b) / 2; if (slope(on(u)) <= top) a = u; else b = u; } return on(a); };
+        const free = q => q[0] >= Math.min(lo[0], hi[0]) && q[0] <= Math.max(lo[0], hi[0]) && q[1] >= lo[1] && q[1] <= hi[1] && slope(q) <= top + .001 && !near(q) && !marks.some(r => hit(plate(k, q), r));
+        at = nearest(gentle([clamp(at[0], lo[0], hi[0]), clamp(at[1], lo[1], hi[1])]), free, q => !crossed(k, q));
       }
-      spots.set(k, at); taken.push(plate(k, at));
+      spots.set(k, at); taken.push({ plate: plate(k, at), dots: trace(k, at, c, end).dots, active: br[k].active });
     }
   }
-  function nearest([x, y], free) {
-    for (let r = 0; r < Math.max(W, H); r += 6) for (let i = 0, n = r ? 24 : 1; i < n; i++) {
+  // Ближайшее свободное место; если такого, чтобы и ветви не мешали, нет совсем, — хотя бы просто свободное.
+  function nearest([x, y], free, clear) {
+    let spare = null;
+    for (let r = 0; r < Math.max(W, H); r += r < 120 ? 6 : 14) for (let i = 0, n = r ? 24 : 1; i < n; i++) {
       const a = i / n * Math.PI * 2, q = [x + Math.cos(a) * r, y + Math.sin(a) * r];
-      if (free(q)) return q;
+      if (free(q)) { if (clear(q)) return q; spare ||= q; }
     }
-    return [x, y];
+    return spare || [x, y];
   }
-  // Оттянутая ветвь остаётся внутри картины и не ложится на заголовок: тянется, сколько есть места.
-  function stretch(half, bend, c, end) {
-    half.k = 1;
-    if (!bend) return half;
-    const sx = end[0] - c[0], ok = q => {
-      for (let t = .1; t < .95; t += .1) { const [x, y] = cubic(q, t); if (x < 16 || x > W - 16 || y < 20 || y > H - (sun ? 44 : 14) || marks.some(r => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h)) return false; }
-      return true;
-    };
-    for (let k = 1; k > .02; k -= .04) {
-      const q = [half[0], [half[1][0] + bend[0] * sx * k, half[1][1] + bend[1] * H * k], [half[2][0] + bend[2] * sx * k, half[2][1] + bend[3] * H * k], half[3]];
-      if (ok(q)) { q.k = k; return q; }
-    }
-    half.k = 0; return half;
+  // Обычный путь ветви до того, как её изогнули: две половины, от кнопки до таблички и от неё до «Интернета».
+  function route(key, c, end) {
+    if (!routes.has(key)) routes.set(key, trace(key, spots.get(key) || plain(key, c), c, end));
+    return routes.get(key);
   }
-  function geom(key) {
-    const telegram = !!(br.tg?.active && br.tg.target > 0);
-    const three = !!br.zapret?.active, half = sun ? halves.get(key) || 0 : 0;
-    const signature = [W, H, telegram, shapeRev, [...halves].join(), Object.keys(br).join(), sun && [Math.round(sun.x), Math.round(sun.y), Math.round(sun.node), Math.round(Math.min(sun.lift, 9999)), three]].join('|');
-    const c = rootPoint(), end = netPoint();
-    if (signature !== geometryKey) { geometryKey = signature; geometries.clear(); samples.clear(); settle(c, end); }
-    if (geometries.has(key)) return geometries.get(key);
+  function trace(key, [x, y], c, end) {
     // Одинаковые X узлов и управляющих точек сохраняют порядок маршрутов на всём пути.
-    const [x, y] = spots.get(key) || plain(key, c), inX = x - half, outX = x + half;
+    const half = sun ? halves.get(key) || 0 : 0, inX = x - half, outX = x + half;
     const reach = Math.min(W * .16, (inX - c[0]) * .55), back = Math.min(W * .16, (end[0] - outX) * .5);
     // Наклон у концов: чем дальше табличка от прямой «кнопка — Интернет», тем круче, но не больше 45°.
     const lean = (dy, far, k) => Math.sign(dy) * Math.min(Math.abs(dy) * k, far);
-    const a = stretch([c, [c[0] + reach, c[1] + lean(y - c[1], reach, key === 'tg' ? .8 : .5)], [inX - reach, y], [inX, y]], shapes[key]?.in, c, end);
-    const b = stretch([[outX, y], [outX + back, y], [end[0] - back * .7, end[1] + lean(y - end[1], back * .7, .85)], end], shapes[key]?.out, c, end);
+    const r = { node: [x, y], in: [c, [c[0] + reach, c[1] + lean(y - c[1], reach, key === 'tg' ? .8 : .5)], [inX - reach, y], [inX, y]],
+      out: [[outX, y], [outX + back, y], [end[0] - back * .7, end[1] + lean(y - end[1], back * .7, .85)], end] };
+    r.line = [...r.in, ...(key === 'tg' ? [] : r.out)]; r.dots = [];
+    for (let h = 0; h < r.line.length; h += 4) for (let i = h ? 1 : 0; i <= 14; i++) r.dots.push(cubic(r.line.slice(h, h + 4), i / 14));
+    return r;
+  }
+  // Под кнопкой и у самого «Интернета» ветви сходятся в одну точку — там порядок не важен.
+  const apart = ([x, y], c, end, by = 0) => Math.hypot(x - c[0], y - c[1]) > (sun ? sun.r + 4 : 30) + by && Math.hypot(x - end[0], y - end[1]) > 30 + by;
+  function tangled(a, b, c, end) {
+    let side = 0;
+    for (const p of a) { const y = apart(p, c, end) ? heightAt(b, p[0]) : null, gap = y === null ? 0 : p[1] - y; if (y !== null && Math.abs(gap) < 8 && apart(p, c, end, 60)) return true; if (Math.abs(gap) > 2) { if (side * gap < 0) return true; side = gap; } }
+    return false;
+  }
+  // Высота ветви над точкой x; null — ветви там нет.
+  function heightAt(dots, x) {
+    for (let i = 1; i < dots.length; i++) { const [a, b] = [dots[i - 1], dots[i]]; if (x >= a[0] && x <= b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / ((b[0] - a[0]) || 1); }
+    return null;
+  }
+  // Насколько ветвь можно изогнуть: каждая половина остаётся одной плавной дугой. Она идёт вперёд, не слишком круто,
+  // без петель и узких поворотов, отходит от обычного пути не дальше четверти своей длины, не выходит за картину,
+  // не ложится на заголовок и чужие таблички и не перехлёстывает соседние ветви. Тянут дальше — ветвь стоит на пределе.
+  const BEND = { away: .24, angle: .96, plate: .6, radius: .32 }, PARTS = 16;
+  function stretch(key, part, bend, c, end) {
+    const base = route(key, c, end)[part], done = (q, k) => { const r = [...q]; r.k = k; return r; };
+    if (!bend) return done(base, 1);
+    const sx = end[0] - c[0], span = Math.hypot(base[3][0] - base[0][0], base[3][1] - base[0][1]), at = i => i / PARTS;
+    const angle = (q, t) => { const [x, y] = cubicTan(q, t); return Math.atan2(Math.abs(y), x); };
+    const radius = (q, t) => {
+      const [x, y] = cubicTan(q, t), u = 1 - t, [ax, ay] = [0, 1].map(n => 6 * u * (q[2][n] - 2 * q[1][n] + q[0][n]) + 6 * t * (q[3][n] - 2 * q[2][n] + q[1][n]));
+      return Math.hypot(x, y) ** 3 / (Math.abs(x * ay - y * ax) || 1e-6);
+    };
+    const plates = [...marks, ...LANES.filter(k => k !== key && br[k]).map(k => plate(k, route(k, c, end).node))];
+    const inside = (r, [x, y]) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h;
+    // Что обычный путь уже делает сам (в тесном окне он бывает и круче), изогнутому тоже можно — но не больше.
+    const rows = [], box = [16, W - 16, 20, H - (sun ? 44 : 14)], path = Array.from({ length: PARTS + 1 }, (_, i) => cubic(base, at(i)));
+    for (const [x, y] of path) { box[0] = Math.min(box[0], x); box[1] = Math.max(box[1], x); box[2] = Math.min(box[2], y); box[3] = Math.max(box[3], y); }
+    const walls = plates.filter(r => !path.some(q => inside(r, q)));
+    let tight = span * BEND.radius;
+    path.forEach((p, i) => {
+      const t = at(i), far = part === 'in' ? 1 - t : t;
+      tight = Math.min(tight, radius(base, t) * .6);
+      const seen = i > 0 && i < PARTS && apart(p, c, end);
+      rows.push({ t, p, seen, angle: Math.max(angle(base, t), BEND.plate + (BEND.angle - BEND.plate) * Math.min(1, far * 3)) });
+    });
+    const near = [];
+    for (const k of LANES) if (k !== key && br[k]?.active) {
+      const dots = route(k, c, end).dots, gaps = rows.map(r => { const y = r.seen ? heightAt(dots, r.p[0]) : null; return y === null ? null : r.p[1] - y; }), side = Math.sign(gaps.find(v => v) || 0);
+      if (side && gaps.every(v => v === null || v * side > 0)) near.push({ dots, gaps, side });
+    }
+    const ok = k => {
+      const q = [base[0], [base[1][0] + bend[0] * sx * k, base[1][1] + bend[1] * H * k], [base[2][0] + bend[2] * sx * k, base[2][1] + bend[3] * H * k], base[3]];
+      for (let i = 0; i <= PARTS; i++) {
+        const r = rows[i], p = cubic(q, r.t);
+        if (Math.hypot(p[0] - r.p[0], p[1] - r.p[1]) > span * BEND.away || angle(q, r.t) > r.angle + 1e-6 || radius(q, r.t) < tight - 1e-6) return null;
+        if (p[0] < box[0] || p[0] > box[1] || p[1] < box[2] || p[1] > box[3] || walls.some(w => inside(w, p))) return null;
+        for (const n of near) if (n.gaps[i] !== null) { const y = heightAt(n.dots, p[0]); if (y !== null && (p[1] - y) * n.side < Math.min(12, Math.abs(n.gaps[i]) * .5)) return null; }
+      }
+      return q;
+    };
+    // Идём от обычного пути к тому, куда тянут, до первого препятствия, и уточняем место остановки.
+    let lo = 0, hi = 1, best = base; const big = Math.max(...bend.map((v, i) => Math.abs(v) * (i % 2 ? H : sx))), step = Math.min(1, 14 / (big || 1));
+    while (lo < 1) { const k = Math.min(1, lo + step), q = ok(k); if (!q) { hi = k; break; } lo = k; best = q; }
+    if (lo < 1) for (let i = 0; i < 7; i++) { const k = (lo + hi) / 2, q = ok(k); if (q) { lo = k; best = q; } else hi = k; }
+    return done(best, lo);
+  }
+  function geom(key) {
+    const telegram = !!(br.tg?.active && br.tg.target > 0);
+    const three = !!br.zapret?.active;
+    const signature = [W, H, telegram, shapeRev, [...halves].join(), Object.keys(br).join(), sun && [Math.round(sun.x), Math.round(sun.y), Math.round(sun.node), Math.round(Math.min(sun.lift, 9999)), three]].join('|');
+    const c = rootPoint(), end = netPoint();
+    if (signature !== geometryKey) { geometryKey = signature; geometries.clear(); samples.clear(); routes.clear(); settle(c, end); }
+    if (geometries.has(key)) return geometries.get(key);
+    const a = stretch(key, 'in', shapes[key]?.in, c, end), b = stretch(key, 'out', shapes[key]?.out, c, end);
     const curve = [...a, ...b];
-    curve.terminal = key === 'tg'; curve.node = [x, y]; curve.kept = [a.k, b.k];
+    curve.terminal = key === 'tg'; curve.node = route(key, c, end).node; curve.kept = [a.k, b.k];
     geometries.set(key, curve); return curve;
   }
   const cubic = (p, t) => { const u = 1 - t; return [0, 1].map(i => u*u*u*p[0][i] + 3*u*u*t*p[1][i] + 3*u*t*t*p[2][i] + t*t*t*p[3][i]); };
@@ -556,7 +620,7 @@ const Branches = (() => {
       const node = e.target.closest('.route-node'), at = local(e), line = node ? null : own(e) && lineAt(...at), k = node ? node.dataset.key : line?.k;
       if (!k || !br[k]) return;
       const p = geom(k), u = !line ? 0 : p.terminal ? line.t : line.t < .5 ? line.t * 2 : line.t * 2 - 1, part = node ? 'node' : p.terminal || line.t < .5 ? 'in' : 'out';
-      held = { k, id: e.pointerId, part, from: at, was: copy(shapes), node: [...p.node], at: node ? p.node : line.at, u: Math.max(.16, Math.min(.84, u)), bend: (shapes[k]?.[part] || [0, 0, 0, 0]).map((v, i) => part === 'node' ? 0 : v * p.kept[part === 'in' ? 0 : 1]), moved: false };
+      held = { k, id: e.pointerId, part, from: at, was: copy(shapes), node: [...p.node], at: node ? p.node : line.at, at0: line?.at, u, bend: (shapes[k]?.[part] || [0, 0, 0, 0]).map((v, i) => part === 'node' ? 0 : v * p.kept[part === 'in' ? 0 : 1]), line: part === 'node' ? null : p.slice(part === 'in' ? 0 : 4, part === 'in' ? 4 : 8), moved: false };
       if (line) { grip = line; root.setPointerCapture(e.pointerId); }
     });
     const drop = e => {
@@ -592,11 +656,14 @@ const Branches = (() => {
       h.moved = true; box.classList.add('shaping'); try { box.setPointerCapture(h.id); } catch (_) { /* указатель уже отпущен */ }
     }
     if (h.part === 'node') { setNode(h.k, h.node[0] + dx, h.node[1] + dy); changed(h.k); h.at = geom(h.k).node; return; }
-    // Точка ветви, за которую взялись, идёт ровно за указателем; ближняя к ней опорная точка — сильнее.
-    const { u } = h, a = 3 * (1 - u) ** 2 * u, b = 3 * (1 - u) * u * u, n = a * a + b * b, c = rootPoint(), end = netPoint(), sx = end[0] - c[0];
-    (shapes[h.k] ||= {})[h.part] = h.bend.map((v, i) => v + (i % 2 ? dy / H : dx / sx) * (i < 2 ? a : b) / n);
+    // Ветвь поднимается и опускается за указателем, и вся половина выгибается одной дугой: едут обе опорные точки,
+    // ближняя к указателю — чуть сильнее. Движение вдоль ветви её не растягивает.
+    const q = h.line, under = x => { let lo = .16, hi = .84; for (let i = 0; i < 12; i++) { const u = (lo + hi) / 2; if (cubic(q, u)[0] < x) lo = u; else hi = u; } return (lo + hi) / 2; };
+    const u = h.u = under(h.at0[0] + dx), wa = 3 * (1 - u) ** 2 * u, wb = 3 * (1 - u) * u * u, a = wa + .5, b = wb + .5;
+    const by = (dy + cubic(q, under(h.at0[0]))[1] - cubic(q, u)[1]) / (wa * a + wb * b) / H;
+    (shapes[h.k] ||= {})[h.part] = h.bend.map((v, i) => i % 2 ? v + by * (i < 2 ? a : b) : v);
     changed(h.k);
-    const p = geom(h.k); h.at = cubic(p.slice(h.part === 'in' ? 0 : 4, h.part === 'in' ? 4 : 8), u);
+    const p = geom(h.k); h.at = cubic(p.slice(h.part === 'in' ? 0 : 4, h.part === 'in' ? 4 : 8), h.u);
   }
   // Возврат на место — как отпущенная резинка: чуть дальше цели и обратно.
   function reset(only) {
