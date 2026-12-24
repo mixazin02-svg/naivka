@@ -38,8 +38,9 @@
 :root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-disc { width: 24px; height: 24px; }
 :root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-disc svg { width: 14px; height: 14px; }
 :root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-txt b { font-size: 13px; }
-:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama :is(.br-leaf-body, .br-leaf .svc) { width: 27px; height: 27px; }
-:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf .svc svg { width: 15px; height: 15px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf-body { height: 26px; padding: 0 10px 0 3px; font-size: 12px; gap: 6px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf .svc { width: 20px; height: 20px; }
+:root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf .svc svg { width: 12px; height: 12px; }
 :root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama #homeMetrics .metric-download > span:last-child { font-size: clamp(30px, 4.4vh, 40px) !important; }
 :root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama #homeMetrics .metric-upload > span:last-child { font-size: 13.5px; }
 :root[data-density="compact"][data-scene][data-scene][data-scene] .stage-inner.panorama .live-row .svc { width: 26px; height: 26px; }

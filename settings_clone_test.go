@@ -36,7 +36,9 @@ func TestSettingsSnapshotIsIndependent(t *testing.T) {
 			populate(v.Index(0))
 		case reflect.Map:
 			v.Set(reflect.MakeMap(v.Type()))
-			v.SetMapIndex(reflect.ValueOf("test"), reflect.ValueOf(1).Convert(v.Type().Elem()))
+			item := reflect.New(v.Type().Elem()).Elem()
+			populate(item)
+			v.SetMapIndex(reflect.ValueOf("test"), item)
 		case reflect.Ptr:
 			v.Set(reflect.New(v.Type().Elem()))
 			populate(v.Elem())
@@ -73,6 +75,10 @@ func TestSettingsSnapshotIsIndependent(t *testing.T) {
 			}
 		case reflect.Slice:
 			check(a.Index(0), b.Index(0))
+		case reflect.Map:
+			for _, k := range a.MapKeys() {
+				check(a.MapIndex(k), b.MapIndex(k))
+			}
 		case reflect.Ptr:
 			check(a.Elem(), b.Elem())
 		}

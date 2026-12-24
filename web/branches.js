@@ -1,7 +1,8 @@
 // Живые ветви — главная схема: от компьютера к интернету растут ветки «через сервер», «напрямую»,
-// «zapret» и «Telegram». Толщина ветки — скорость, по ней летят «семена» трафика. На ветках висят
-// приложения и сайты в компактных метках; метку можно перенести на другой маршрут.
-// Рисуется на canvas (ветки, частицы) с HTML поверх (узлы, метки): так работают перетаскивание,
+// «zapret» и «Telegram». Ветка сплетена из жгутов: чем больше трафика, тем они шире и подвижнее, по ним
+// бегут капли в ту сторону, куда идут данные. На нитках у веток висят приложения и сайты; метку можно
+// перенести на другой маршрут, а саму ветку или её табличку — потянуть и поставить, как удобно.
+// Рисуется на canvas (ветки, капли) с HTML поверх (узлы, метки): так работают перетаскивание,
 // подсказки и клавиатура. Анимация идёт только пока схема на экране.
 
 const Branches = (() => {
@@ -21,7 +22,7 @@ const Branches = (() => {
   const LEAF_TTL = 45000;      // лист без трафика живёт 45 с
   const MAX_LEAVES = 12;
   // На картине меткам есть где разойтись: по обе стороны от таблички маршрута.
-  const SPREAD = [.27, .73, .19, .81, .35, .65, .12, .88]; // бусины на дороге: по очереди слева и справа от таблички
+  const SPREAD = [.27, .73, .19, .81, .35, .65, .12, .88]; // метки по очереди слева и справа от таблички
   const place = b => { const busy = [...leaves.values()].filter(l => l.b === b).map(l => l.pref); return SPREAD.find(t => !busy.some(p => Math.abs(p - t) < .04)) ?? .5; };
   let untracked = {};
   const reduce = () => typeof REDUCE !== 'undefined' && REDUCE.matches;
@@ -42,35 +43,91 @@ const Branches = (() => {
   let sun = null;
   function findSun() {
     const b = box.closest('.panorama') && document.getElementById('homeConnect');
-    if (!b) { sun = null; return; }
+    if (!b) { sun = null; marks = []; return; }
     // Кнопка может ещё ехать на место — берём место без её сдвига.
     const r = b.getBoundingClientRect(), s = box.getBoundingClientRect(), m = new DOMMatrixReadOnly(getComputedStyle(b).transform);
     sun = { x: r.left + r.width / 2 - m.e - s.left, y: r.top + r.height / 2 - m.f - s.top, r: b.offsetWidth / 2, node: W * .5 };
     // Таблички маршрутов стоят посередине, а в маленьком окне — правее, чтобы не наехать на плашки под заголовком.
-    const marks = [...box.closest('.panorama').querySelectorAll('.stage-controls > *')].map(e => e.getBoundingClientRect()).filter(q => q.width);
-    const bar = marks.length ? { width: 1, right: Math.max(...marks.map(q => q.right)), bottom: Math.max(...marks.map(q => q.bottom)) } : null;
+    const rects = q => [...box.closest('.panorama').querySelectorAll(q)].map(e => e.getBoundingClientRect()).filter(q => q.width);
+    const row = rects('.stage-controls > *'), bar = row.length ? { width: 1, right: Math.max(...row.map(q => q.right)), bottom: Math.max(...row.map(q => q.bottom)) } : null;
+    marks = [...row, ...rects('.stage-status')].map(q => ({ x: q.left - s.left - 4, y: q.top - s.top - 4, w: q.width + 8, h: q.height + 8 }));
     if (bar?.width && sun.y - H * .27 - 27 < bar.bottom - s.top) sun.node = Math.max(sun.node, Math.min(bar.right - s.left + 110, W - 300));
     // Места правее не хватило — верхние дороги прижимаются к солнцу, чтобы табличка прошла под плашками.
     sun.lift = bar?.width && sun.node - 96 < bar.right - s.left ? Math.max(0, sun.y - (bar.bottom - s.top + 30)) : Infinity;
   }
+  // Ветви можно двигать: node — где стоит табличка (доля пути до «Интернета» и доля высоты от кнопки),
+  // in и out — на сколько оттянута ветвь до таблички и после неё (сдвиги двух опорных точек в тех же долях).
+  const LANES = ['tg', 'proxy', 'direct', 'zapret'];
+  let shapes = {}, shapeRev = 0, held = null, grip = null, tween = null, marks = [];
+  const copy = v => JSON.parse(JSON.stringify(v || {}));
+  const moved = () => LANES.some(k => shapes[k]?.node);
+  // Место, которое занимает табличка вместе с просветом вокруг.
+  const plate = (key, [x, y]) => sun ? { x: x - (halves.get(key) || 0) - 17, y: y - 28, w: (halves.get(key) || 0) * 2 + 34, h: 56 } : { x: x - 80, y: y - 28, w: 160, h: H < 390 ? 60 : 78 };
+  const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const clamp = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v));
+  function plain(key, c = rootPoint()) {
+    const telegram = !!(br.tg?.active && br.tg.target > 0), three = !!br.zapret?.active;
+    const up = v => -Math.min(H * v, sun.lift * v / (telegram ? .38 : .27));
+    const y = sun ? c[1] + { proxy: up(telegram ? .17 : .27), direct: H * (three ? .03 : .2), zapret: H * .27, tg: up(.38) }[key]
+      : { proxy: H * (telegram ? .32 : .24), direct: H * .54, zapret: H * .83, tg: H * .1 }[key];
+    return [sun ? sun.node : W * .5, y];
+  }
+  // Где стоят таблички. Подвинутая — там, куда её поставили, но в рамке и не на заголовке, кнопке или соседке;
+  // остальные — на своих обычных местах и уступают, только если место уже занято.
+  let spots = new Map();
+  function settle(c, end) {
+    spots = new Map();
+    if (!moved()) { for (const k in br) spots.set(k, plain(k, c)); return; }
+    const taken = [], rank = k => held?.k === k ? 2 : shapes[k]?.node ? 0 : 1;
+    for (const k of LANES.filter(k => br[k]).sort((a, b) => rank(a) - rank(b))) {
+      const n = shapes[k]?.node, size = plate(k, [0, 0]);
+      let at = n ? [c[0] + n[0] * (end[0] - c[0]), c[1] + n[1] * H] : plain(k, c);
+      const near = q => taken.some(r => hit(plate(k, q), r));
+      if (n || near(at)) {
+        const lo = [c[0] + (sun ? sun.r + 6 : 48) - size.x, 4 - size.y], hi = [end[0] - 26 - size.w - size.x, H - (sun ? 30 : 4) - size.h - size.y];
+        const free = q => q[0] >= Math.min(lo[0], hi[0]) && q[0] <= Math.max(lo[0], hi[0]) && q[1] >= lo[1] && q[1] <= hi[1] && !near(q) && !marks.some(r => hit(plate(k, q), r));
+        at = nearest([clamp(at[0], lo[0], hi[0]), clamp(at[1], lo[1], hi[1])], free);
+      }
+      spots.set(k, at); taken.push(plate(k, at));
+    }
+  }
+  function nearest([x, y], free) {
+    for (let r = 0; r < Math.max(W, H); r += 6) for (let i = 0, n = r ? 24 : 1; i < n; i++) {
+      const a = i / n * Math.PI * 2, q = [x + Math.cos(a) * r, y + Math.sin(a) * r];
+      if (free(q)) return q;
+    }
+    return [x, y];
+  }
+  // Оттянутая ветвь остаётся внутри картины и не ложится на заголовок: тянется, сколько есть места.
+  function stretch(half, bend, c, end) {
+    half.k = 1;
+    if (!bend) return half;
+    const sx = end[0] - c[0], ok = q => {
+      for (let t = .1; t < .95; t += .1) { const [x, y] = cubic(q, t); if (x < 16 || x > W - 16 || y < 20 || y > H - (sun ? 44 : 14) || marks.some(r => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h)) return false; }
+      return true;
+    };
+    for (let k = 1; k > .02; k -= .04) {
+      const q = [half[0], [half[1][0] + bend[0] * sx * k, half[1][1] + bend[1] * H * k], [half[2][0] + bend[2] * sx * k, half[2][1] + bend[3] * H * k], half[3]];
+      if (ok(q)) { q.k = k; return q; }
+    }
+    half.k = 0; return half;
+  }
   function geom(key) {
     const telegram = !!(br.tg?.active && br.tg.target > 0);
     const three = !!br.zapret?.active, half = sun ? halves.get(key) || 0 : 0;
-    const signature = [W, H, telegram, [...halves].join(), sun && [Math.round(sun.x), Math.round(sun.y), Math.round(sun.node), Math.round(Math.min(sun.lift, 9999)), three]].join('|');
-    if (signature !== geometryKey) { geometryKey = signature; geometries.clear(); samples.clear(); }
-    if (geometries.has(key)) return geometries.get(key);
+    const signature = [W, H, telegram, shapeRev, [...halves].join(), Object.keys(br).join(), sun && [Math.round(sun.x), Math.round(sun.y), Math.round(sun.node), Math.round(Math.min(sun.lift, 9999)), three]].join('|');
     const c = rootPoint(), end = netPoint();
-    const up = v => -Math.min(H * v, sun.lift * v / (telegram ? .38 : .27));
-    const y = sun ? sun.y + { proxy: up(telegram ? .17 : .27), direct: H * (three ? .03 : .2), zapret: H * .27, tg: up(.38) }[key]
-      : { proxy: H * (telegram ? .32 : .24), direct: H * .54, zapret: H * .83, tg: H * .1 }[key];
+    if (signature !== geometryKey) { geometryKey = signature; geometries.clear(); samples.clear(); settle(c, end); }
+    if (geometries.has(key)) return geometries.get(key);
     // Одинаковые X узлов и управляющих точек сохраняют порядок маршрутов на всём пути.
-    const x = sun ? sun.node : W * .5, inX = x - half, outX = x + half;
+    const [x, y] = spots.get(key) || plain(key, c), inX = x - half, outX = x + half;
     const reach = Math.min(W * .16, (inX - c[0]) * .55), back = Math.min(W * .16, (end[0] - outX) * .5);
     // Наклон у концов: чем дальше табличка от прямой «кнопка — Интернет», тем круче, но не больше 45°.
     const lean = (dy, far, k) => Math.sign(dy) * Math.min(Math.abs(dy) * k, far);
-    const curve = [c, [c[0] + reach, c[1] + lean(y - c[1], reach, key === 'tg' ? .8 : .5)], [inX - reach, y], [inX, y],
-      [outX, y], [outX + back, y], [end[0] - back * .7, end[1] + lean(y - end[1], back * .7, .85)], end];
-    curve.terminal = key === 'tg'; curve.node = [x, y];
+    const a = stretch([c, [c[0] + reach, c[1] + lean(y - c[1], reach, key === 'tg' ? .8 : .5)], [inX - reach, y], [inX, y]], shapes[key]?.in, c, end);
+    const b = stretch([[outX, y], [outX + back, y], [end[0] - back * .7, end[1] + lean(y - end[1], back * .7, .85)], end], shapes[key]?.out, c, end);
+    const curve = [...a, ...b];
+    curve.terminal = key === 'tg'; curve.node = [x, y]; curve.kept = [a.k, b.k];
     geometries.set(key, curve); return curve;
   }
   const cubic = (p, t) => { const u = 1 - t; return [0, 1].map(i => u*u*u*p[0][i] + 3*u*u*t*p[1][i] + 3*u*t*t*p[2][i] + t*t*t*p[3][i]); };
@@ -90,6 +147,7 @@ const Branches = (() => {
     nodesEl = document.createElement('div'); nodesEl.className = 'br-nodes';
     leavesEl = document.createElement('div'); leavesEl.className = 'br-leaves';
     box.prepend(cv); box.append(nodesEl, leavesEl);
+    bindShape(box);
     // Экран собран заново (ушли в другой раздел и вернулись) — всё рисуем с нуля:
     // иначе узлы считались бы уже нарисованными и пропадали.
     leaves.clear(); nodesSig = ''; growKey = ''; data = null; lastPhase = ''; lastFrame = 0; pulses.length = 0;
@@ -107,6 +165,7 @@ const Branches = (() => {
     box.querySelectorAll('.br-more').forEach(el => el.remove());
     box.classList.remove('branches');
     delete box.dataset.highlight;box = null; leaves.clear(); dragging = false; dragOver = null;focusRoute=null;
+    held = grip = tween = null; shapes = {}; shapeRev++; bound?.abort(); bound = null;
     geometries.clear(); samples.clear(); halves.clear(); badges.clear(); geometryKey = '';
     for (const k in parts) delete parts[k];
   }
@@ -153,6 +212,7 @@ const Branches = (() => {
       const extra = l.node?.cc && d.flag ? d.flag(l.node.cc) : null;
       const el = mk(l.key, 'route-node', ICONS[l.node?.icon] || ICONS.route || ICONS.globe, l.node?.title || title, l.node?.sub || '', extra, () => d.onNode(l.key));
       el.title = l.node ? [l.node.title, l.node.sub].filter(Boolean).join(' · ') : title;
+      el.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown ArrowLeft ArrowRight Home');
       if (!l.active) el.dataset.off = '';
       out.push(el);
     }
@@ -199,6 +259,7 @@ const Branches = (() => {
       else if (k === 'net') p = netPoint();
       else p = geom(k).node;
       el.style.left = p[0] + 'px'; el.style.top = p[1] + 'px';
+      if (br[k] && data) el.style.setProperty('--on-c', tone(br[k].color, performance.now()).on);
     }
     measureHoles();
   }
@@ -269,7 +330,7 @@ const Branches = (() => {
           let old = null; for (const x of leaves.values()) if (!old || x.seen < old.seen) old = x;
           if (old && now - old.seen > 4000) { old.el.remove(); leaves.delete(old.host); } else { untracked[b] = (untracked[b] || 0) + 1; continue; }
         }
-        lf = { host, label: t.label || host, icon: t.icon, kind: t.kind || 'site', exe: t.exe, b, pref: sun ? place(b) : .6 + Math.random() * .2, side: Math.random() < .5 ? -1 : 1, seen: now, fresh: true };
+        lf = { host, label: t.label || host, icon: t.icon, kind: t.kind || 'site', exe: t.exe, b, pref: sun ? place(b) : .6 + Math.random() * .2, side: sun ? (leaves.size % 2 ? 1 : -1) : Math.random() < .5 ? -1 : 1, seen: now, fresh: true };
         makeLeaf(lf); leaves.set(host, lf);
       }
       if (t.speed > 0 || t.speed === undefined) lf.seen = now;
@@ -295,12 +356,12 @@ const Branches = (() => {
     el.dataset.hidden = 'true'; // пока нет места на схеме — не показываем
     el.querySelector('.h').textContent = lf.label;
     lf.el = el; leavesEl.append(el); bindDrag(lf);
-    // На картине темы метка — бусина со значком прямо на дороге; название — в подсказке.
-    const name = document.createElement('b'); name.textContent = lf.label; el.querySelector('.why').before(name); name.className = 'br-name';
   }
   const BRANCH_NAME = { proxy: 'через сервер', direct: 'напрямую', zapret: 'через zapret', tg: 'Telegram' };
   function paintLeaf(lf) {
     lf.el.style.setProperty('--c', br[lf.b] ? br[lf.b].color : 'var(--faint)');
+    const t = tone(br[lf.b] ? br[lf.b].color : 'var(--faint)', performance.now());
+    lf.el.style.setProperty('--on-c', t.on); lf.el.style.setProperty('--lit', t.main);
     const why = lf.saving ? 'Сохраняю правило…' : lf.pending ? `Ваше новое правило: ${BRANCH_NAME[lf.pending.b]}. Правило сохранено.` : data.why(lf.host, lf.b, { kind: lf.kind, exe: lf.exe });
     const w = lf.el.querySelector('.why');
     const parts = [...[why].flat(), 'Перетащите на другую ветку, чтобы изменить.'], sig = parts.join('|');
@@ -315,7 +376,6 @@ const Branches = (() => {
 
   // Раскладка: каждый лист — в ближайшее свободное место у своей ветки, без наложений
   // на соседей, узлы и чужие ветки. Совсем некуда — прячется в счётчик «ещё N».
-  const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   function layout() {
     if (!box || !data) return;
     if (sun) { findSun(); placeNodes(); redraw(); } else measureHoles(); // плашки под заголовком могли стать шире — таблички подвинутся
@@ -349,23 +409,24 @@ const Branches = (() => {
       let best = null, bestScore = Infinity;
       const ts = []; for (let t = 0.14; t <= 0.88; t += 0.02) ts.push(+t.toFixed(2));
       ts.sort((a, b) => Math.abs(a - lf.pref) - Math.abs(b - lf.pref));
-      outer: for (const t of ts) for (const side of sun ? [1] : [lf.side, -lf.side]) for (const off of sun ? [-h / 2] : [6, 14, 24, 38, 52]) {
+      // Метка стоит рядом со своей ветвью, а не на ней: жгутам есть где двигаться.
+      outer: for (const t of ts) for (const side of [lf.side, -lf.side]) for (const off of sun ? [21, 28, 38, 50, 66] : [6, 14, 24, 38, 52]) {
         const base = bez(p, t), n = norm(p, t);
         const cx = base[0] + n[0] * side * (off + h / 2), cy = base[1] + n[1] * side * (off + h / 2);
         const r = { x: cx - w / 2 - 3, y: cy - h / 2 - 3, w: w + 6, h: h + 6 };
-        const score = Math.abs(t - lf.pref) * 10 + (sun ? 0 : (off - 6) * .06);
-        if (score >= bestScore || !free(r) || crosses(r, sun && lf.b)) continue;
+        const score = Math.abs(t - lf.pref) * 10 + (off - (sun ? 21 : 6)) * .06;
+        if (score >= bestScore || !free(r) || crosses(sun ? { x: r.x - 6, y: r.y - 10, w: r.w + 12, h: r.h + 20 } : r)) continue;
         // Keep the stem on its own side of adjacent routes.
         const stem = { x: Math.min(base[0], cx) - 5, y: Math.min(base[1], cy),
           w: Math.abs(base[0] - cx) + 10, h: Math.abs(base[1] - cy) };
         // Нитка не проходит сквозь чужую метку, и метка не ложится на чужую нитку.
-        if (crosses(stem, lf.b) || !sun && (placed.some(b => hit(stem, b)) || stems.some(b => hit(r, b)))) continue;
+        if (crosses(stem, lf.b) || placed.some(b => hit(stem, b)) || stems.some(b => hit(r, b))) continue;
         bestScore = score; best = { t, side, cx, cy, r, base, stem };
         if (score < 1.2) break outer;
       }
       lf.over = !best;
       if (best) {
-        placed.push(best.r); if (!sun) stems.push(best.stem);
+        placed.push(best.r); stems.push(best.stem);
         Object.assign(lf, { t: best.t, side: best.side, pos: [best.cx, best.cy], base: best.base });
       }
       delete lf.drop;
@@ -408,15 +469,15 @@ const Branches = (() => {
         const last = [...leaves.values()].filter(l => l.b === k && !l.over && l.pos && !l.el.classList.contains('drag')).sort((a, b) => b.t - a.t)[0];
         if (!last) return;
         last.over = true; last.el.dataset.hidden = 'true'; badge.textContent = '+' + ++over[k];
-        spot = { x: last.pos[0] - w / 2, y: last.pos[1] - h / 2, w, h, base: last.base };
+        spot = { x: last.pos[0] - w / 2, y: last.pos[1] - h / 2, w, h, t: last.t, away: true };
       };
       const onRoad = [.72, .62, .38, .82, .28, .18, .88, .56, .44, .67, .77, .33, .23];
       search: for (const distance of [0, 21, -21, 37, -37, 55, -55]) {
-        // В панораме счётчик не висит в стороне: на тесной дороге он занимает место последнего сервиса.
+        // На тесной ветви счётчик занимает место последнего сервиса.
         if (sun && distance === 21) { takeLast(); if (spot) break search; }
         for (const t of distance || !sun ? onRoad : onRoad.concat(onRoad.map(v => v + .02), onRoad.map(v => v - .02))) {
           const [x, y] = bez(path, t), [nx, ny] = norm(path, t);
-          const r = { x: x + nx * distance - w / 2, y: y + ny * distance - h / 2, w, h, base: distance && [x, y] };
+          const r = { x: x + nx * distance - w / 2, y: y + ny * distance - h / 2, w, h, t, away: !!distance };
           const lead = distance && !sun && { x: Math.min(x, x + nx * distance) - 3, y: Math.min(y, y + ny * distance), w: Math.abs(nx * distance) + 6, h: Math.abs(ny * distance) };
           if (!free(r) || !distance && crosses(r, k) || stems.some(b => hit(r, b)) || lead && placed.some(b => hit(lead, b))) continue;
           fallback ||= r;
@@ -429,18 +490,133 @@ const Branches = (() => {
         // A very small viewport can leave no room beside the curve.
         for (let y = 4; y <= H - h - 4 && !spot; y += 8) {
           for (let x = 4; x <= W - w - 4; x += 8) {
-            if (free({ x, y, w, h })) { spot = { x, y, w, h, base: bez(path, .5) }; break; }
+            if (free({ x, y, w, h })) { spot = { x, y, w, h, t: .5, away: true }; break; }
           }
         }
       }
       if (!spot) { badge.remove(); continue; }
       placed.push(spot);
       // Рядом с дорогой счётчик держится за неё такой же ниткой, как метки.
-      const cy = spot.y + h / 2; badges.set(k, !sun && spot.base ? { base: spot.base, tip: [spot.x + w / 2, cy + Math.sign(spot.base[1] - cy) * (h / 2 - 3)] } : null);
+      const base = bez(path, spot.t);
+      badges.set(k, { el: badge, t: spot.t, away: spot.away, base, dx: spot.x + 3 - base[0], dy: spot.y + 3 - base[1] });
       badge.style.left = spot.x + 3 + 'px'; badge.style.top = spot.y + 3 + 'px';
     }
   }
   let overflow = {};
+  // Ветвь тянут — метки и счётчик едут вместе с ней, а по местам расходятся, когда её отпустят.
+  function follow() {
+    for (const lf of leaves.values()) {
+      if (!lf.pos || !lf.base || lf.over || !br[lf.b] || lf.el.classList.contains('drag')) continue;
+      const base = bez(geom(lf.b), lf.t), w = lf.el.offsetWidth / 2 + 4, h = lf.el.offsetHeight / 2 + 4;
+      lf.pos = [clamp(base[0] + lf.pos[0] - lf.base[0], w, W - w), clamp(base[1] + lf.pos[1] - lf.base[1], h, H - h)]; lf.base = base;
+      lf.el.style.transform = `translate(${lf.pos[0] - w + 4}px, ${lf.pos[1] - h + 4}px)`;
+    }
+    for (const [k, m] of badges) if (m && br[k]) {
+      m.base = bez(geom(k), m.t);
+      m.el.style.left = clamp(m.base[0] + m.dx, 4, W - m.el.offsetWidth - 4) + 'px'; m.el.style.top = clamp(m.base[1] + m.dy, 4, H - m.el.offsetHeight - 4) + 'px';
+    }
+  }
+
+  // ---------- ветви можно двигать ----------
+  let drawnRev = 0, bound = null, keyTimer = 0;
+  const round = v => Math.round(v * 1e4) / 1e4;
+  const changed = k => { shapeRev++; if (k && br[k]) br[k].shake = Math.min(1, br[k].shake + .12); redraw(); };
+  // В настройки уходит то, что видно на экране: рамка могла не пустить ветвь дальше.
+  // Остальные ветви не трогаем: в маленьком окне они могли потесниться, а в большом вернутся на свои места.
+  function keep(k) {
+    const v = shapes[k], p = geom(k), c = rootPoint(), end = netPoint();
+    if (v?.node) v.node = [round((p.node[0] - c[0]) / (end[0] - c[0])), round((p.node[1] - c[1]) / H)];
+    for (const [part, scale] of [['in', p.kept[0]], ['out', p.kept[1]]]) if (v?.[part]) { v[part] = v[part].map(q => round(q * scale)); if (v[part].every(q => Math.abs(q) < .004)) delete v[part]; }
+    if (v && !Object.keys(v).length) delete shapes[k];
+    shapeRev++;
+    data.onShape?.(copy(shapes));
+  }
+  function lineAt(x, y) {
+    if (!data || dragging) return null;
+    let best = null, bd = 17;
+    for (const k of LANES) {
+      const b = br[k]; if (!b || !b.active || b.grow < .98) continue;
+      for (const q of curveSamples(k).points) { const d = Math.hypot(q.point[0] - x, q.point[1] - y); if (d < bd && q.t > .03 && q.t < .97) { bd = d; best = { k, t: q.t, at: q.point }; } }
+    }
+    return best;
+  }
+  function bindShape(root) {
+    bound = new AbortController();
+    const on = (type, fn, opts) => root.addEventListener(type, fn, { signal: bound.signal, ...opts });
+    const local = e => { const r = root.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const own = e => !e.target.closest('button, a, summary, .br-leaf, .power');
+    const hover = v => { if (!!v !== !!grip || v && (v.k !== grip.k || v.t !== grip.t)) { grip = v; root.classList.toggle('grabbable', !!v); redraw(); } };
+    on('pointermove', e => {
+      if (held) { if (e.pointerId === held.id) pull(e, local(e)); return; }
+      hover(e.buttons || !own(e) ? null : lineAt(...local(e)));
+    });
+    on('pointerleave', () => { if (!held) hover(null); });
+    on('pointerdown', e => {
+      if (e.button !== 0 || held || tween || !data) return;
+      const node = e.target.closest('.route-node'), at = local(e), line = node ? null : own(e) && lineAt(...at), k = node ? node.dataset.key : line?.k;
+      if (!k || !br[k]) return;
+      const p = geom(k), u = !line ? 0 : p.terminal ? line.t : line.t < .5 ? line.t * 2 : line.t * 2 - 1, part = node ? 'node' : p.terminal || line.t < .5 ? 'in' : 'out';
+      held = { k, id: e.pointerId, part, from: at, was: copy(shapes), node: [...p.node], at: node ? p.node : line.at, u: Math.max(.16, Math.min(.84, u)), bend: (shapes[k]?.[part] || [0, 0, 0, 0]).map((v, i) => part === 'node' ? 0 : v * p.kept[part === 'in' ? 0 : 1]), moved: false };
+      if (line) { grip = line; root.setPointerCapture(e.pointerId); }
+    });
+    const drop = e => {
+      if (!held || e.pointerId !== held.id) return;
+      const h = held; held = null; root.classList.remove('shaping'); hover(null);
+      if (!h.moved) return;
+      if (e.type === 'pointerup') { mute(); keep(h.k); } else { shapes = h.was; shapeRev++; }
+      placeNodes(); layout(); redraw();
+    };
+    on('pointerup', drop); on('pointercancel', drop); on('lostpointercapture', drop);
+    // Двойной щелчок по ветви возвращает её на обычное место.
+    on('dblclick', e => { const line = own(e) && lineAt(...local(e)); if (line && shapes[line.k]) reset(line.k); });
+    // С клавиатуры: стрелки двигают табличку, на которой стоит фокус, Home возвращает на место.
+    on('keydown', e => {
+      const node = e.target.closest?.('.route-node'), k = node?.dataset.key, step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (!k || !br[k] || tween || held || e.altKey || e.ctrlKey || e.metaKey || !step && e.key !== 'Home') return;
+      e.preventDefault();
+      if (!step) { if (shapes[k]) reset(k); return; }
+      const [x, y] = geom(k).node, by = e.shiftKey ? 40 : 12; setNode(k, x + step[0] * by, y + step[1] * by); changed(k); keep(k);
+      clearTimeout(keyTimer); keyTimer = setTimeout(layout, 250);
+    });
+  }
+  // Табличку сервера нажимают, чтобы выбрать сервер: после перетаскивания это нажатие не нужно.
+  function mute() {
+    const stop = e => { e.stopPropagation(); e.preventDefault(); };
+    window.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => window.removeEventListener('click', stop, true), 60);
+  }
+  function setNode(k, x, y) { const c = rootPoint(), end = netPoint(); (shapes[k] ||= {}).node = [(x - c[0]) / (end[0] - c[0]), (y - c[1]) / H]; }
+  function pull(e, [x, y]) {
+    const h = held, dx = x - h.from[0], dy = y - h.from[1];
+    if (!h.moved) {
+      if (Math.hypot(dx, dy) < 5) return;
+      h.moved = true; box.classList.add('shaping'); try { box.setPointerCapture(h.id); } catch (_) { /* указатель уже отпущен */ }
+    }
+    if (h.part === 'node') { setNode(h.k, h.node[0] + dx, h.node[1] + dy); changed(h.k); h.at = geom(h.k).node; return; }
+    // Точка ветви, за которую взялись, идёт ровно за указателем; ближняя к ней опорная точка — сильнее.
+    const { u } = h, a = 3 * (1 - u) ** 2 * u, b = 3 * (1 - u) * u * u, n = a * a + b * b, c = rootPoint(), end = netPoint(), sx = end[0] - c[0];
+    (shapes[h.k] ||= {})[h.part] = h.bend.map((v, i) => v + (i % 2 ? dy / H : dx / sx) * (i < 2 ? a : b) / n);
+    changed(h.k);
+    const p = geom(h.k); h.at = cubic(p.slice(h.part === 'in' ? 0 : 4, h.part === 'in' ? 4 : 8), u);
+  }
+  // Возврат на место — как отпущенная резинка: чуть дальше цели и обратно.
+  function reset(only) {
+    if (!box || !data || held || tween) return;
+    const keys = Object.keys(shapes).filter(k => !only || k === only); if (!keys.length) return;
+    tween = { at: performance.now(), from: copy(shapes), keys }; const rest = copy(shapes); for (const k of keys) delete rest[k];
+    data.onShape?.(rest); box.classList.add('shaping'); if (reduce()) tween.at = -1e4; redraw();
+  }
+  function settleBack() {
+    const u = Math.min(1, (performance.now() - tween.at) / 480), left = u >= 1 ? 0 : (1 - u) ** 2 * (1 - 2.2 * u), c = rootPoint(), end = netPoint();
+    for (const k of tween.keys) {
+      if (!left || !br[k]) { if (u >= 1) delete shapes[k]; continue; }
+      const from = tween.from[k], home = plain(k, c), at = [(home[0] - c[0]) / (end[0] - c[0]), (home[1] - c[1]) / H], next = {};
+      if (from.node) next.node = from.node.map((v, i) => at[i] + (v - at[i]) * left);
+      for (const part of ['in', 'out']) if (from[part]) next[part] = from[part].map(v => v * left);
+      shapes[k] = next;
+    }
+    shapeRev++;
+    if (u >= 1) { tween = null; box.classList.remove('shaping'); placeNodes(); layout(); }
+  }
 
   // ---------- перетаскивание ----------
   function nearestBranch(x, y) {
@@ -517,26 +693,68 @@ const Branches = (() => {
     const name = v.startsWith('var(') ? v.slice(4, -1) : v;
     return cssCache[name] ??= getComputedStyle(box).getPropertyValue(name).trim() || '#888';
   }
+  // Цвет ветви берётся из темы, а тему можно собрать любую: тёмно-красный на чёрном почти не виден.
+  // Поэтому оттенки подбираются по контрасту с окантовкой, а не берутся как есть.
+  const parsed = new Map();
+  let probe = null;
+  function rgb(v) {
+    if (parsed.has(v)) return parsed.get(v);
+    probe ||= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    probe.clearRect(0, 0, 1, 1); probe.fillStyle = '#888'; probe.fillStyle = v; probe.fillRect(0, 0, 1, 1);
+    const c = [...probe.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    if (parsed.size > 200) parsed.clear();
+    parsed.set(v, c); return c;
+  }
+  const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  const light = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+  const contrast = (a, b) => { const x = light(a), y = light(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  // Сначала цвет становится ярче (или темнее) сам по себе — красный остаётся красным, — и только потом разбавляется.
+  function lift(c, from, ink, ratio) {
+    const up = light(ink) > light(from), top = Math.max(1, ...c); let q = c;
+    for (let i = 1; i <= 20 && contrast(q, from) < ratio; i++) q = c.map(v => up ? v * (1 + (Math.min(255, Math.max(top, 235)) / top - 1) * i / 20) : v * (1 - i / 26));
+    const pure = q; for (let i = 1; i <= 10 && contrast(q, from) < ratio; i++) q = mix(pure, ink, i / 10);
+    return q;
+  }
+  const tones = new Map();
+  function tone(color, time) {
+    const col = css(color, time), rim = css(sun ? 'var(--casing)' : 'var(--bg)', time), top = css(sun ? 'var(--chip-ink)' : 'var(--ink)', time), other = sun ? css('var(--chip)', time) : top, id = [col, rim, top, other].join();
+    if (tones.has(id)) return tones.get(id);
+    if (tones.size > 60) tones.clear();
+    const c = rgb(col), back = rgb(rim), ink = contrast(rgb(top), back) > contrast(rgb(other), back) ? rgb(top) : rgb(other), main = lift(c, back, ink, 2.6);
+    const t = { rim, main: hex(main), mid: hex(mix(main, back, .28)), deep: hex(mix(main, back, .52)), glow: hex(lift(main, back, ink, light(back) < .2 ? 11 : 9)), on: contrast(rgb(col), [255, 255, 255]) > contrast(rgb(col), [16, 18, 20]) ? '#ffffff' : '#101214' };
+    tones.set(id, t); return t;
+  }
   // Centreline, normals and droop wave depend only on size/route geometry.
   // Keep the same 81 samples and reuse outline buffers between animation frames.
   function curveSamples(k) {
     const p = geom(k);
     if (!samples.has(k)) {
       const points = [];
+      // Табличка разрывает ветвь: сорок первая точка — её правый торец, а не середина между торцами.
       for (let i = 0; i <= 80; i++) {
-        const t = i / 80;
+        const t = p.terminal || i <= 40 ? i / 80 : i === 41 ? .500001 : .5 + (i - 41) / 78;
         points.push({ t, point: bez(p, t), normal: norm(p, t), droop: Math.sin(Math.PI * t * 2) ** 2 * 14 });
       }
-      // Длина пути до каждой точки: по ней штрихи потока идут ровно, на одном расстоянии друг от друга.
-      let len = 0; points.forEach((q, i) => { if (i) len += Math.hypot(q.point[0] - points[i - 1].point[0], q.point[1] - points[i - 1].point[1]); q.len = len; });
-      samples.set(k, { points, L: [], R: [], w0: 0, len });
+      let len = 0; points.forEach((q, i) => { if (i) len += Math.hypot(q.point[0] - points[i - 1].point[0], q.point[1] - points[i - 1].point[1]); });
+      // Размах жгутов: ноль у кнопки, таблички и «Интернета» — там ветвь выходит из элемента и входит в него.
+      const [cx, cy] = rootPoint(), [ex, ey] = netPoint(), [nx, ny] = p.node, off = (q, x, y, r) => Math.hypot(q.point[0] - x, q.point[1] - y) > r;
+      const mid = p.terminal ? points.length - 1 : 40, a = Math.max(0, points.findIndex(q => off(q, cx, cy, sun ? sun.r : 40)) - 1);
+      let b = mid, c = Math.min(mid + 1, points.length - 1), e = points.length - 1;
+      if (!sun) { while (b > a + 2 && !off(points[b], nx, ny, 22)) b--; while (c < e - 2 && !off(points[c], nx, ny, 22)) c++; }
+      while (e > c + 2 && !off(points[e], ex, ey, sun ? 14 : 22)) e--;
+      points.forEach((q, i) => { const u = i <= mid ? (i - a) / (b - a || 1) : (i - c) / (e - c || 1); q.env = u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u) ** .75; });
+      for (const q of points) q.env *= clamp(len / 620, .55, 1); // короткой ветви — размах поменьше
+      samples.set(k, { points, L: [], R: [], w0: 0, ropes: [0, 1, 2].map(() => ({ L: [], R: [], off: [] })) });
     }
     return samples.get(k);
   }
-  function shape(k, time) {
+  // Номер точки ветви (с долями) для места t на ней — обратное к разбивке в curveSamples.
+  const spotAt = (k, t) => k === 'tg' || t <= .5 ? t * 80 : Math.min(80, 41 + (t - .5) * 78);
+  function shape(k) {
     const b = br[k], sampled = curveSamples(k), steps = 80, until = Math.max(2, Math.floor(steps * b.grow));
-    const kb = Math.max(0, b.speed) / 1024;
-    const w0 = sun ? (b.thin || !b.active ? 2.4 : 3.6 + Math.min(2.6, Math.log2(kb + 1) * .28)) : b.thin ? 1.5 : b.active ? 2 + Math.min(1.6, Math.log2(kb + 1) * .2) : 1.5, w1 = Math.max(1, w0 * (sun ? .7 : .5));
+    const live = vigour(b);
+    const w0 = b.thin || !b.active ? 1.8 : 2.4 + 1.4 * live, w1 = Math.max(1.2, w0 * .7);
     const { L, R, points } = sampled;
     for (let i = 0; i <= until; i++) {
       const { t, point: pt, normal: n, droop: wave } = points[i];
@@ -548,166 +766,146 @@ const Branches = (() => {
     L.length = R.length = until + 1; sampled.w0 = w0;
     return sampled;
   }
-  // Панорама: дорога поверх картины — как на картах: тёмная окантовка (--casing), внутри цвет маршрута. Читается на любом фоне.
+  // Сколько жизни в ветви: 0 — тишина, 1 — около мегабайта в секунду.
+  const vigour = b => Math.min(1, Math.log2(Math.max(0, b.speed) / 1024 + 1) / 10);
+  const still = () => reduce() || !(window.NaivkaExperience?.scale ?? 1);
+  let clock = 0;
+  // Жгут j в точке пути t: [сдвиг от середины, половина толщины]. Каждый идёт своей волной, а по нему ползут
+  // утолщения — в ту сторону, куда сейчас течёт больше. Чем больше трафика, тем шире размах и крупнее сгустки.
+  function strand(b, k, j, t, env) {
+    const live = vigour(b), seed = k.length * 1.7 + k.charCodeAt(0) % 7, s = clock;
+    const wave = Math.sin(t * 9.1 + s * (1.3 + j * .37) + seed + j * 2.1) * .55 + Math.sin(t * 17.3 - s * (.9 + j * .23) + j * 4.3) * .3 + Math.sin(t * 4.1 - s * .5 + j) * .45;
+    const shake = b.shake ? Math.sin(t * 24 - s * 21 + j) * b.shake * 9 : 0;
+    const ph = t * 3.2 - b.run * (1 + j * .18) + j / 3, d = ((ph % 1) + 1) % 1 - .5, blob = Math.exp(-d * d * 26);
+    return [env * b.bloom * ((4.5 + 8.5 * live) * wave + shake), env * b.bloom * (.9 + .7 * live + (1.1 + 3.4 * live) * blob) * (1 + .22 * Math.sin(s * 2 + j + t * 11))];
+  }
+  function weave(k) {
+    const b = br[k], q = curveSamples(k);
+    if (q.woven === clock && q.bloom === b.bloom) return q.ropes;
+    q.woven = clock; q.bloom = b.bloom;
+    q.ropes.forEach((rope, j) => {
+      q.points.forEach(({ t, point: p, normal: n, env, droop }, i) => {
+        const [off, w] = strand(b, k, j, t, env), y = p[1] + b.droop * droop, l = rope.L[i] ||= [0, 0], r = rope.R[i] ||= [0, 0];
+        l[0] = p[0] + n[0] * (off + w); l[1] = y + n[1] * (off + w); r[0] = p[0] + n[0] * (off - w); r[1] = y + n[1] * (off - w); rope.off[i] = off;
+      });
+    });
+    return q.ropes;
+  }
+  function outline({ L, R }) {
+    ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]);
+    for (let i = 1; i < L.length; i++) ctx.lineTo(L[i][0], L[i][1]);
+    for (let i = R.length - 1; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]);
+    ctx.closePath();
+  }
+  // Ветвь лежит поверх картины — как дорога на карте: тёмная окантовка (--casing), внутри цвет маршрута. Читается на любом фоне.
   const pixels = () => !!sun && document.documentElement.dataset.skin === 'blocks';
   const CELL = 4;
-  // «Пиксели»: та же линия, но клетками. Клетки пересчитываются, только пока линия растёт или меняет место.
+  // «Пиксели»: те же жгуты, но клетками, и двигаются шагами — десять раз в секунду, как в старых играх (ветви по очереди, чтобы не считать все в одном кадре).
   function cells(k) {
-    const b = br[k], s = curveSamples(k), until = Math.max(2, Math.floor(240 * b.grow)), droop = Math.round(b.droop * 14);
-    if (s.cells && s.until === until && s.sag === droop) return s;
-    const p = geom(k), seen = new Set(); s.cells = new Path2D(); s.rim = new Path2D(); s.until = until; s.sag = droop;
-    for (let i = 0; i <= until; i++) {
-      const t = i / 240, q = bez(p, t), x = Math.round(q[0] / CELL), y = Math.round((q[1] + droop * Math.sin(Math.PI * t * 2) ** 2) / CELL), id = x + ',' + y;
-      if (seen.has(id)) continue;
-      seen.add(id); s.cells.rect(x * CELL - CELL / 2, y * CELL - CELL / 2, CELL, CELL); s.rim.rect((x - 1.5) * CELL, (y - 1.5) * CELL, CELL * 3, CELL * 3);
+    const b = br[k], q = curveSamples(k), until = Math.max(2, Math.floor(320 * b.grow)), key = [Math.floor(clock * 10 + LANES.indexOf(k) / 4), until, Math.round(b.droop * 14), Math.round(b.bloom * 9)].join();
+    if (q.cells?.key === key) return q.cells;
+    const p = geom(k), seen = new Map(), id = (x, y) => (x + 512) * 8192 + y + 512, put = (x, y, shade) => { const cx = Math.round(x / CELL), cy = Math.round(y / CELL); seen.set(id(cx, cy), [cx, cy, shade]); };
+    for (let j = 0; j < 4; j++) for (let i = 0; i <= until; i++) {
+      const t = i / 320, a = bez(p, t), n = norm(p, t), y = a[1] + b.droop * 14 * Math.sin(Math.PI * t * 2) ** 2, near = q.points[Math.round(spotAt(k, t))];
+      if (j === 3) { put(a[0], y, 'main'); continue; }
+      const [off, w] = strand(b, k, j, t, near.env); if (w < .5) continue;
+      for (let o = off - w; o <= off + w; o += CELL * .6) put(a[0] + n[0] * o, y + n[1] * o, ['deep', 'mid', 'main'][j]);
     }
-    return s;
+    // Клетка-просвет между двумя закрашенными — рябь, а не рисунок.
+    for (const [x, y] of [...seen.values()]) for (const [dx, dy] of [[1, 0], [0, 1]]) if (!seen.has(id(x + dx, y + dy)) && seen.has(id(x + 2 * dx, y + 2 * dy))) seen.set(id(x + dx, y + dy), [x + dx, y + dy, 'deep']);
+    const out = q.cells = { key, rim: new Path2D(), deep: new Path2D(), mid: new Path2D(), main: new Path2D() };
+    for (const [x, y, shade] of seen.values()) { out[shade].rect(x * CELL - CELL / 2, y * CELL - CELL / 2, CELL, CELL); out.rim.rect((x - 1.5) * CELL, (y - 1.5) * CELL, CELL * 3, CELL * 3); }
+    return out;
   }
+  const veil = (k, rest) => held ? 1 : focusRoute && focusRoute !== k || dragOver && dragOver !== k ? rest : 1;
   function drawCasing(k, time) {
     const b = br[k];
     if (!b || b.grow < 0.01) return;
     ctx.save();
-    ctx.fillStyle = ctx.strokeStyle = css('var(--casing)', time);
-    ctx.globalAlpha = focusRoute && focusRoute !== k || dragOver && dragOver !== k ? .35 : 1;
+    ctx.fillStyle = ctx.strokeStyle = tone(b.color, time).rim;
+    ctx.globalAlpha = veil(k, .35);
     if (pixels()) ctx.fill(cells(k).rim);
     else {
-      const { points } = curveSamples(k), { w0 } = shape(k, time), until = Math.max(2, Math.floor(80 * b.grow));
+      const { points } = curveSamples(k), { w0 } = shape(k), until = Math.max(2, Math.floor(80 * b.grow));
       ctx.beginPath();
       for (let i = 0; i <= until; i++) { const q = points[i]; ctx.lineTo(q.point[0], q.point[1] + b.droop * q.droop); }
       ctx.lineWidth = w0 + 6; ctx.lineJoin = 'round'; ctx.stroke();
+      if (b.bloom > .01) { ctx.lineWidth = 5; for (const rope of weave(k)) { outline(rope); ctx.fill(); ctx.stroke(); } }
     }
     ctx.restore();
   }
-  function thread(from, to, color) {
-    ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.quadraticCurveTo((from[0] + to[0]) / 2, from[1], to[0], to[1]);
-    ctx.strokeStyle = color; ctx.globalAlpha = .5; ctx.lineWidth = 1.3; ctx.stroke(); ctx.globalAlpha = 1;
+  // Нитка от метки к своей ветви: выходит из ветви, входит в край метки. По ней бежит капля, пока сервис что-то качает.
+  function thread(from, to, t, flow) {
+    const mid = [(from[0] + to[0]) / 2, from[1]], line = () => { ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.quadraticCurveTo(mid[0], mid[1], to[0], to[1]); ctx.stroke(); };
+    ctx.strokeStyle = t.rim; ctx.lineWidth = 5; line();
+    ctx.strokeStyle = t.main; ctx.lineWidth = 1.8; line();
+    if (!flow || still()) return;
+    const u = 1 - (clock * .9 + from[0] * .013) % 1, v = 1 - u, x = v * v * from[0] + 2 * v * u * mid[0] + u * u * to[0], y = v * v * from[1] + 2 * v * u * mid[1] + u * u * to[1];
+    ctx.fillStyle = t.glow; if (pixels()) ctx.fillRect(x - 2, y - 2, 4, 4); else { ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill(); }
+  }
+  // Ближайшая к ветви точка на краю метки: нитка входит туда, а не под метку.
+  const edge = (r, [x, y]) => { const pad = Math.min(12, r.width / 2), l = r.left - frameRect.left, t = r.top - frameRect.top; return [clamp(x, l + pad, l + r.width - pad), clamp(y, t, t + r.height)]; };
+  function drawThreads(k, time) {
+    const b = br[k];
+    // Hidden labels have no screen position. Do not draw stems towards the
+    // zero rectangle returned by getBoundingClientRect() in compact mode.
+    if (!b || b.grow <= ready() || !leavesVisible) return;
+    const dead = data.offline || !b.active || b.wilt, t = tone(dead ? 'var(--faint)' : b.color, time);
+    ctx.save(); ctx.globalAlpha = veil(k, .3) * (dead ? .55 : 1);
+    for (const lf of leaves.values()) if (lf.b === k && lf.base && !lf.over && lf.pos && !lf.el.classList.contains('drag') && lf.el.getClientRects().length) {
+      const base = [lf.base[0], lf.base[1] + b.droop * Math.sin(Math.PI * lf.t * 2) ** 2 * 14];
+      thread(base, edge(lf.el.getBoundingClientRect(), base), t, !dead && lf.el.dataset.flow === 'true');
+    }
+    const more = badges.get(k); if (more?.away) thread(more.base, edge(more.el.getBoundingClientRect(), more.base), t);
+    ctx.restore();
   }
   function drawBranch(k, time) {
     const b = br[k];
     if (!b || b.grow < 0.01) return;
-    const dead = data.offline || !b.active || b.wilt, col = css(dead ? 'var(--faint)' : b.color, time);
-    const { L, R, w0 } = shape(k, time);
+    const dead = data.offline || !b.active || b.wilt, t = tone(dead ? 'var(--faint)' : b.color, time);
     ctx.save();
-    ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]);
-    for (const q of L) ctx.lineTo(q[0], q[1]);
-    for (let i = R.length - 1; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]);
-    ctx.closePath(); ctx.fillStyle = col;
-    if (!dead) { ctx.shadowColor = col; ctx.shadowBlur = 0; }
     // «Всё через сервер»: прямая ветка остаётся целой, но тонкой и бледной — по ней идёт только локальная сеть и ваши правила.
-    ctx.globalAlpha = dead ? .55 : b.thin ? .35 : (dragOver && dragOver !== k ? .4 : focusRoute && focusRoute!==k ? .22 : 1);
-    if (pixels()) ctx.fill(cells(k).cells); else ctx.fill();
+    ctx.globalAlpha = dead ? .55 : b.thin ? .45 : veil(k, .25);
+    if (pixels()) { const c = cells(k); for (const shade of ['deep', 'mid', 'main']) { ctx.fillStyle = t[shade]; ctx.fill(c[shade]); } }
+    else {
+      if (b.bloom > .01) weave(k).forEach((rope, j) => { outline(rope); ctx.fillStyle = [t.deep, t.mid, t.main][j]; ctx.fill(); });
+      outline(shape(k)); ctx.fillStyle = t.main; ctx.fill();
+    }
     ctx.restore();
-    if (!dead && w0 > 4 && !sun) {
-      ctx.beginPath();
-      for (let i = 0; i < L.length; i++) { const x = (L[i][0] + R[i][0]) / 2, y = (L[i][1] + R[i][1]) / 2 - 1; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-      ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1.1; ctx.stroke();
-    }
-    // Hidden labels have no screen position. Do not draw stems towards the
-    // zero rectangle returned by getBoundingClientRect() in compact mode.
-    if (!sun && b.grow > ready() && leavesVisible) for (const lf of leaves.values()) if (lf.b === k && lf.base && !lf.over && lf.pos && !lf.el.classList.contains('drag') && lf.el.getClientRects().length) {
-      // Короткая связь следует за меткой, включая CSS-переход при переносе.
-      const rect = lf.el.getBoundingClientRect();
-      const tip = [rect.left - frameRect.left + rect.width / 2, rect.top - frameRect.top + (lf.side > 0 ? 0 : rect.height)];
-      thread([lf.base[0], lf.base[1] + b.droop * Math.sin(Math.PI * lf.t * 2) ** 2 * 14], tip, col);
-    }
-    const more = badges.get(k); if (more && leavesVisible) thread(more.base, more.tip, col);
-    if (dead || reduce() || b.grow < .98) { parts[k] = []; return; }
-    if (sun) { drawFlow(k); return; }
-    // Загрузка течёт к компьютеру (t уменьшается), отдача — к интернету.
-    const list = parts[k] || (parts[k] = []), p = geom(k);
+    if (dead || still() || b.grow < .98) { parts[k] = []; return; }
+    drawDrops(k, t);
+  }
+  // Капли бегут по жгутам: загрузка — к компьютеру (t уменьшается), отдача — к интернету. Размер и ход у каждой свои.
+  function drawDrops(k, t) {
+    const b = br[k], list = parts[k] || (parts[k] = []), { points } = curveSamples(k), ropes = weave(k);
+    ctx.save(); ctx.fillStyle = t.glow;
     for (const direction of [-1, 1]) {
       const speed = direction < 0 ? b.down : b.up;
-      const want = speed < 50 ? 0 : Math.ceil(Math.min(16, Math.ceil(Math.log2(speed / 1024 + 1) * 1.7)) * (window.NaivkaExperience?.scale ?? 1));
-      let stream = list.filter(q => q.direction === direction);
-      while (stream.length < want) { const q = { t: Math.random(), direction }; list.push(q); stream.push(q); }
+      const want = speed < 50 ? 0 : Math.ceil(Math.min(18, Math.ceil(Math.log2(speed / 1024 + 1) * 1.8)) * (window.NaivkaExperience?.scale ?? 1));
+      const stream = list.filter(q => q.direction === direction);
+      while (stream.length < want) { const q = { t: Math.random(), direction, j: Math.floor(Math.random() * 3), size: .75 + Math.random() * .5, pace: .8 + Math.random() * .4 }; list.push(q); stream.push(q); }
       for (const q of stream.slice(want)) list.splice(list.indexOf(q), 1);
-      const pace = .12 + Math.min(.18, Math.log10(speed / 1024 + 1) * .04);
+      const pace = .1 + Math.min(.16, Math.log10(speed / 1024 + 1) * .035);
       for (const q of stream.slice(0, want)) {
-        q.t = (q.t + direction * pace * frameDt + 1) % 1;
-        const pt = bez(p, q.t), tangent = tan(p, q.t);
-        ctx.save(); ctx.translate(pt[0], pt[1]);
-        ctx.rotate(Math.atan2(tangent[1], tangent[0]) + (direction < 0 ? Math.PI : 0));
-        ctx.fillStyle = col; ctx.globalAlpha = Math.sin(Math.PI * q.t) * .9;
-        ctx.beginPath(); ctx.ellipse(0, 0, 4, 1.7, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.globalAlpha *= .7; ctx.beginPath(); ctx.arc(2, 0, 1, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        q.t = (q.t + direction * pace * q.pace * frameDt + 1) % 1;
+        const f = spotAt(k, q.t), i = Math.min(79, Math.floor(f)), m = f - i, a = points[i], c = points[i + 1], off = ropes[q.j].off;
+        const at = (e, o) => [e.point[0] + e.normal[0] * o, e.point[1] + e.normal[1] * o + b.droop * e.droop], from = at(a, off[i]), to = at(c, off[i + 1]);
+        const x = from[0] + (to[0] - from[0]) * m, y = from[1] + (to[1] - from[1]) * m;
+        ctx.globalAlpha = veil(k, .2) * Math.min(1, Math.sin(Math.PI * q.t) * 3);
+        if (pixels()) { ctx.fillRect(Math.round(x / CELL) * CELL - CELL / 2, Math.round(y / CELL) * CELL - CELL / 2, CELL, CELL); continue; }
+        ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(to[1] - from[1], to[0] - from[0])); ctx.scale(q.size, q.size);
+        ctx.beginPath(); ctx.ellipse(0, 0, 4, 1.7, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       }
-    }
-  }
-  // Поток на картине: ровные штрихи внутри самой дороги, в ту сторону, куда сейчас идёт больше.
-  // Число штрихов зависит только от длины дороги, скорость меняет их ход, поэтому они не прыгают.
-  const DASH = 46;
-  function drawFlow(k) {
-    const b = br[k], { points, len } = curveSamples(k), n = Math.max(1, Math.round(len / DASH)), scale = window.NaivkaExperience?.scale ?? 1;
-    const speed = Math.max(b.down, b.up), dir = b.up > b.down ? 1 : -1;
-    if (speed < 50 || !scale) return;
-    b.run = ((b.run || 0) + dir * frameDt * (46 + 22 * Math.min(5, Math.log10(speed / 1024 + 1))) / len + 1) % 1;
-    ctx.save(); ctx.fillStyle = pixels() ? '#fff6e2' : '#fff'; ctx.globalAlpha = pixels() ? 1 : Math.min(.85, .3 + .12 * Math.log2(speed / 1024 + 1));
-    for (let i = 0, j = 0; i < n; i++) {
-      const at = ((i + b.run * n) % n) / n * len;
-      if (!i || at < points[j].len) j = 0;
-      while (j < points.length - 2 && points[j + 1].len < at) j++;
-      const a = points[j], c = points[j + 1], m = (at - a.len) / (c.len - a.len || 1), x = a.point[0] + (c.point[0] - a.point[0]) * m, y = a.point[1] + (c.point[1] - a.point[1]) * m;
-      if (pixels()) { ctx.fillRect(Math.round(x / CELL) * CELL - CELL / 2, Math.round(y / CELL) * CELL - CELL / 2, CELL, CELL); continue; }
-      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(c.point[1] - a.point[1], c.point[0] - a.point[0]));
-      ctx.beginPath(); ctx.ellipse(0, 0, 5.5, 1.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
     ctx.restore();
   }
-  // «Рельсы»: по бокам живой ветки — две тонкие линии, которые чуть покачиваются (концы у узлов
-  // неподвижны), а по ветке бегут короткие поперечные штрихи — как поезд на схеме. Без свечения:
-  // чёткие линии того же цвета. Только при подключении и включённых эффектах.
-  function drawPlasma(k, time) {
-    const b = br[k], scale = window.NaivkaExperience?.scale ?? 1;
-    if (!b || b.grow < .98 || data.offline || !b.active || b.wilt || b.thin || data.phase !== 'on' || reduce() || !scale) return;
-    if (document.documentElement.dataset.skin === 'blocks') return;
-    if (focusRoute && focusRoute !== k) return;
-    const col = css(b.color, time), { points } = curveSamples(k), s = time / 1000;
-    const kb = Math.max(0, b.speed) / 1024, gauge = 5 + Math.min(2.5, Math.log2(kb + 1) * .25);
-    const centre = (i) => { const q = points[i]; return [q.point[0], q.point[1] + b.droop * q.droop]; };
-    // Живая плазма без свечения: несколько жгутов переплетаются вокруг линии,
-    // по каждому бегут утолщения-сгустки, тонкие нити то отходят, то возвращаются.
-    // Обычное наложение, без размытия и теней — только плотный цвет с прозрачностью.
-    const pace = .05 + Math.min(.16, Math.log10(kb + 1) * .04), energy = .55 + scale * .45;
-    const n = points.length, seed = k.length * 1.7 + (k.charCodeAt(0) % 7);
-    const wob = (t, j, f) => Math.sin(t * 9.1 * f + s * (1.3 + j * .37) + seed + j * 2.1) * .55
-      + Math.sin(t * 17.3 * f - s * (.9 + j * .23) + j * 4.3) * .3
-      + Math.sin(t * 4.1 - s * .5 + j) * .45;
-    ctx.save();
-    ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const strands = 3;
-    for (let j = 0; j < strands; j++) {
-      const L = new Array(n), R = new Array(n);
-      for (let i = 0; i < n; i++) {
-        const q = points[i], env = Math.sin(Math.PI * q.t) ** .9, c = centre(i);
-        const off = env * gauge * 1.9 * wob(q.t, j, 1);
-        // сгусток: гладкий горб, который ползёт по жгуту к интернету
-        const ph = (q.t * 3.2 - s * pace * 3.2 * (1 + j * .18) + j / strands) % 1;
-        const d = ((ph + 1) % 1) - .5, blob = Math.exp(-d * d * 26);
-        const w = env * (.8 + 4.2 * blob * energy) * (1 + .25 * Math.sin(s * 2 + j + q.t * 11));
-        L[i] = [c[0] + q.normal[0] * (off + w), c[1] + q.normal[1] * (off + w)];
-        R[i] = [c[0] + q.normal[0] * (off - w), c[1] + q.normal[1] * (off - w)];
-      }
-      ctx.beginPath();
-      ctx.moveTo(L[0][0], L[0][1]);
-      for (let i = 1; i < n; i++) ctx.lineTo(L[i][0], L[i][1]);
-      for (let i = n - 1; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]);
-      ctx.closePath();
-      ctx.globalAlpha = (.3 + j * .08) * energy; ctx.fill();
-    }
-    // Нити: тонкие, с большим размахом, расходятся и снова сходятся с линией.
-    ctx.lineWidth = 1;
-    for (let j = 0; j < 2; j++) {
-      ctx.beginPath();
-      for (let i = 0; i < n; i++) {
-        const q = points[i], env = Math.sin(Math.PI * q.t) ** 1.2, c = centre(i);
-        const open = Math.max(0, Math.sin(q.t * Math.PI * 2 + s * (.7 + j * .4) + seed * j));
-        const off = env * (gauge * 2.6) * open * (j ? -1 : 1) * (.6 + .4 * wob(q.t, j + 3, .6));
-        const x = c[0] + q.normal[0] * off, y = c[1] + q.normal[1] * off;
-        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-      }
-      ctx.globalAlpha = .45 * energy; ctx.stroke();
-    }
-    ctx.restore();
+  // Ручка под указателем: за это место ветвь можно потянуть.
+  function drawGrip(time) {
+    if (!grip || !br[grip.k]) return;
+    const [x, y] = held ? held.at : grip.at, t = tone(br[grip.k].color, time), r = held ? 9 : 7;
+    ctx.save(); ctx.fillStyle = t.rim; ctx.strokeStyle = t.glow; ctx.lineWidth = 2.4;
+    ctx.beginPath(); if (pixels()) ctx.rect(x - r, y - r, r * 2, r * 2); else ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke(); ctx.restore();
   }
   const pulses = [];
   function pulse(k, t = 0) {
@@ -756,6 +954,9 @@ const Branches = (() => {
     if (!box || !box.isConnected || document.hidden || box.closest('[inert]') || !data) { lastFrame = 0; return; }
     if (!reduce()) raf = requestAnimationFrame(frame);
     frameDt = lastFrame ? Math.min(.05, (time - lastFrame) / 1000) : 1 / 60; lastFrame = time;
+    if (!still()) clock += frameDt;
+    if (tween) settleBack();
+    if (drawnRev !== shapeRev) { drawnRev = shapeRev; placeNodes(); follow(); }
     leavesVisible = leavesEl.getClientRects().length > 0;
     if (leavesVisible) frameRect = box.getBoundingClientRect();
     ctx.clearRect(0, 0, W, H);
@@ -769,15 +970,22 @@ const Branches = (() => {
       b.speed += (b.want - b.speed) * ease;
       b.down += (b.wantDown - b.down) * ease; b.up += (b.wantUp - b.up) * ease;
       b.droop += ((data.offline || data.phase === 'revive' || data.phase === 'blocked' ? 1 : 0) - b.droop) * ease;
+      // Ветвь распускается на жгуты, когда выросла, и собирается в одну линию, когда по ней ничего не может идти.
+      const alive = b.grow >= .98 && b.active && !b.wilt && !b.thin && !data.offline && data.phase === 'on';
+      b.bloom += ((alive ? 1 : 0) - b.bloom) * (reduce() ? 1 : 1 - Math.exp(-frameDt * 4)); if (b.bloom < .004) b.bloom = 0;
+      b.run += (b.up > b.down ? 1 : -1) * (.1 + .55 * vigour(b)) * (still() ? 0 : frameDt);
+      b.shake = reduce() ? 0 : b.shake * Math.exp(-frameDt * 3.4); if (b.shake < .01) b.shake = 0;
     }
     const key = Object.keys(br).map(k => k + (br[k].grow > ready() ? 1 : 0)).join('');
     if (key !== growKey) { growKey = key; layout(); }
     if (dragging) drawBands(time);
-    // На картине ничего не выходит за края дороги, поэтому «рельсы» остаются только на полной схеме.
-    for (const k of ['tg', 'zapret', 'proxy', 'direct']) sun ? drawCasing(k, time) : drawPlasma(k, time);
-    for (const k of ['tg', 'zapret', 'proxy', 'direct']) drawBranch(k, time);
+    const order = ['tg', 'zapret', 'proxy', 'direct'];
+    for (const k of order) drawThreads(k, time);
+    for (const k of order) drawCasing(k, time);
+    for (const k of order) drawBranch(k, time);
     drawPulses(time);
     cutHoles();
+    drawGrip(time);
   }
 
   // ---------- вход из app.js раз в секунду ----------
@@ -788,13 +996,14 @@ const Branches = (() => {
     box.dataset.phase = d.phase;
     lastPhase = d.phase;
     data = d;
+    if (!held && !tween && JSON.stringify(d.shape || {}) !== JSON.stringify(shapes)) { shapes = copy(d.shape); shapeRev++; }
     // Размер схемы сверяем каждую секунду, а не только по ResizeObserver: после сворачивания в трей
     // и разворачивания WebView не всегда сообщает о новом размере — ветки и узлы съезжали.
     const r = box.getBoundingClientRect();
     if (r.width > 0 && r.height > 0 && (Math.abs(r.width - W) > 1 || Math.abs(r.height - H) > 1 || !!sun !== !!box.closest('.panorama'))) resize();
     const keys = new Set(d.lanes.map(l => l.key));
     for (const l of d.lanes) {
-      const b = br[l.key] || (br[l.key] = { grow: 0, speed: 0, down: 0, up: 0, droop: 0 });
+      const b = br[l.key] || (br[l.key] = { grow: 0, speed: 0, down: 0, up: 0, droop: 0, bloom: 0, run: 0, shake: 0 });
       Object.assign(b, { color: l.color, active: l.active, want: l.active ? l.speed : 0, wilt: l.wilt,
         wantDown: l.active ? Math.max(0, l.down ?? l.speed) : 0, wantUp: l.active ? Math.max(0, l.up || 0) : 0,
         thin: !!l.thin, target: l.active ? 1 : 0 });
@@ -803,7 +1012,7 @@ const Branches = (() => {
     try { renderNodes(); } catch (e) { nodesSig = ''; console.error('branches: nodes', e); }
     placeNodes();
     syncLeaves();
-    layout();
+    if (!held && !tween) layout(); // пока ветвь тянут, метки едут с ней (follow), а не ищут новые места
     if (!raf && !document.hidden) raf = requestAnimationFrame(frame);
     return overflow;
   }
@@ -829,5 +1038,5 @@ const Branches = (() => {
   function clearLeaf(host) {
     const lf = leaves.get(host); if (lf) lf.pending = null;
   }
-  return { update, unmount, hoverAt, endHover, moveLeaf, clearLeaf };
+  return { update, unmount, hoverAt, endHover, moveLeaf, clearLeaf, reset: () => reset() };
 })();

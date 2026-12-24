@@ -29,7 +29,7 @@ const root = path.resolve(__dirname, '..');
       proto.moveTo = function (x, y) { this.testPoints?.push([x,y]); return move.call(this,x,y); };
       proto.lineTo = function (x, y) { this.testPoints?.push([x,y]); return line.call(this,x,y); };
       proto.fill = function (...args) {
-        if (this.testPoints?.length > 100) { window.branchPolygons.push({ points:this.testPoints.slice(), color:this.fillStyle }); if(window.branchPolygons.length>8)window.branchPolygons.shift(); }
+        if (this.testPoints?.length > 100) { window.branchPolygons.push({ points:this.testPoints.slice(), color:this.fillStyle }); if(window.branchPolygons.length>90)window.branchPolygons.shift(); }
         return fill.apply(this,args);
       };
       const ellipse = CanvasRenderingContext2D.prototype.ellipse;

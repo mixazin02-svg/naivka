@@ -102,10 +102,11 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await page.waitForFunction(()=>[...document.querySelectorAll('.br-leaf[data-kind="site"]')].some(e=>e.dataset.hidden==='false'&&e.getBoundingClientRect().width>0));
   await page.evaluate(()=>{document.querySelector('.br-leaves').style.display='none';stemCalls=0;});await page.waitForTimeout(150);assert.equal(await page.evaluate(()=>stemCalls),0,'hidden labels must not leave canvas stems');
   await page.evaluate(()=>{document.querySelector('.br-leaves').style.removeProperty('display');renderLanes();});await page.waitForFunction(()=>stemCalls>0);
-  // На панораме значки лежат на самой дороге, без ножек: сервисы или программы — как выбрано в списке справа.
+  // На панораме метки подписаны и держатся за ветвь ниткой: сервисы или программы — как выбрано в списке справа.
   await page.setViewportSize({width:1920,height:1080});await page.waitForSelector('.panorama');
   const beads=kind=>page.waitForFunction(kind=>{const on=[...document.querySelectorAll('.br-leaf[data-hidden="false"]')].filter(e=>e.getBoundingClientRect().width>0);return on.length>0&&on.every(e=>e.dataset.kind===kind);},kind);
-  await beads('site');await page.evaluate(()=>{stemCalls=0;});await page.waitForTimeout(150);assert.equal(await page.evaluate(()=>stemCalls),0,'beads on the road have no stems');
+  await beads('site');await page.evaluate(()=>{stemCalls=0;});await page.waitForFunction(()=>stemCalls>0);
+  assert(await page.evaluate(()=>[...document.querySelectorAll('.panorama .br-leaf[data-hidden="false"] .h')].every(e=>e.textContent&&e.offsetWidth>0)),'services on the branches are named');
   await page.getByRole('button',{name:'Программы',exact:true}).click();await beads('process');
   await page.getByRole('button',{name:'Сервисы',exact:true}).click();await beads('site');
   // На панораме схема и так во всё окно, а её начало — большая кнопка; узел «Компьютер» и «Развернуть» — у раскладки узкого окна.

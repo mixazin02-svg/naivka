@@ -281,7 +281,6 @@ button.br-node:hover .br-disc { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c
 .server-pop .sm-list button[aria-current="true"]::after { margin-left: 0; }
 .server-pop .sm-all { justify-content: center; margin-top: 4px; color: var(--tunnel); font-weight: 600; }
 .stage-time { display: none; }
-.br-name { display: none; }
 .br-leaf .why span + span::before { content: " "; }
 .br-leaf.up .why { top: auto; bottom: calc(100% + 8px); }
 .br-leaf:hover:not(.drag) .why, .br-leaf:focus-visible .why { display: block; }
@@ -970,7 +969,7 @@ body.zapret-only .lanes-box.branches .pw-ring { stroke: var(--warn); }
 
 /* ---------- 2.4: значки сервисов на листьях ---------- */
 .br-leaf .svc { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--c) 18%, transparent); }
-.br-leaf .svc svg { width: 13px; height: 13px; fill: none; stroke: var(--c); stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.br-leaf .svc svg { width: 13px; height: 13px; fill: none; stroke: var(--lit, var(--c)); stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- 2.4: меню выбора пути и полка программ ---------- */
 @keyframes routePopIn { from { opacity: 0; transform: translateY(-6px) scale(.96); } }
@@ -1388,7 +1387,7 @@ body[data-state="wait"] .wall.react .wall-tint::after, body[data-state="revive"]
 
 /* Значки разделов в меню. */
 .nav-ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
-.nav-item[aria-current="page"] .nav-ic { color: var(--tunnel); opacity: 1; }
+.nav-item[aria-current="page"] .nav-ic { color: var(--tunnel-lit, var(--tunnel)); opacity: 1; }
 :root[data-nav="wheel"] .nav-ic { display: none; }
 :root[data-skin="gold"]:not([data-nav="wheel"]) .nav-item[aria-current="page"] .nav-ic { color: inherit; }
 .diag-log { display: inline-flex; align-items: center; gap: 6px; }

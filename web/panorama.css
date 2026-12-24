@@ -53,18 +53,17 @@
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="proxy"] .br-txt small { display: block; max-width: 132px; font-size: 12px; color: inherit; opacity: .66; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-disc { width: 30px; height: 30px; border: 0; background: var(--c); }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="net"] .br-disc { background: var(--chip-ink); }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-disc svg { width: 17px; height: 17px; stroke: var(--chip); stroke-width: 2; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-disc svg { width: 17px; height: 17px; stroke: var(--on-c, var(--chip)); stroke-width: 2; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="net"] .br-disc svg { stroke: var(--chip); }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-node .br-disc .flag { width: 100%; height: 100%; border-radius: 0; object-fit: cover; }
 /* Метки — бусины на самой дороге: значок сервиса, название — при наведении. */
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf-body { width: 32px; height: 32px; max-width: none; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--chip); color: var(--chip-ink); animation: none; box-shadow: none; transition: scale .3s var(--glide); }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf-body > .h { display: none; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf .svc { width: 32px; height: 32px; background: none; border-radius: 50%; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf .svc svg { width: 17px; height: 17px; stroke-width: 1.9; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf:is(:hover, :focus-visible, .lit, .drag) .br-leaf-body { scale: 1.24; background: var(--c); }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf:is(:hover, :focus-visible, .lit, .drag) .svc svg { stroke: var(--chip); }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-name { display: none; position: absolute; left: 50%; bottom: calc(100% + 11px); transform: translateX(-50%); padding: 5px 10px; border-radius: 8px; background: var(--chip); color: var(--chip-ink); font: 600 12.5px/1.3 var(--font); white-space: nowrap; pointer-events: none; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf:is(:hover, :focus-visible, .lit, .drag) .br-name { display: block; }
-:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf.up .br-name { bottom: auto; top: calc(100% + 11px); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf-body { display: inline-flex; align-items: center; gap: 7px; width: auto; height: 30px; max-width: 168px; padding: 0 12px 0 4px; border: 0; border-radius: 999px; background: var(--chip); color: var(--chip-ink); font: 600 12.5px/1 var(--font); animation: none; box-shadow: none; transition: scale .3s var(--glide), opacity .3s; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf-body > .h { line-height: 1.3; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf .svc { width: 22px; height: 22px; background: var(--c); border-radius: 50%; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf .svc svg { width: 13px; height: 13px; stroke: var(--on-c, var(--chip)); stroke-width: 2.2; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-leaf:is(:hover, :focus-visible, .lit, .drag) .br-leaf-body { scale: 1.07; background: var(--chip); }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .branches.small .br-leaf-body { gap: 0; padding: 0 4px; }
+:root[data-scene][data-scene][data-scene] .stage-inner.panorama .branches.small .br-leaf-body > .h { display: none; }
 :root[data-scene][data-scene][data-scene] .stage-inner.panorama .br-more { border: 0; border-radius: 999px; background: var(--chip); color: var(--chip-ink) !important; padding: 6px 9px; }
 
 /* Земля: главная цифра экрана — скорость, под ней её волна; рядом — кто её занимает. Рамок нет: всё лежит прямо на земле. */
@@ -148,13 +147,9 @@
 :root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama :is(.br-node.route-node, .br-node[data-key="net"], .br-leaf-body, .home-parameters > summary, .stage-help) { border-radius: 0; clip-path: var(--px-r); }
 :root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama :is(.br-disc, .br-leaf .svc) { border-radius: 0; }
 :root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama :is(.home-pulse, .live-col) { --tunnel: #f08a6c; --chart-tunnel: #f08a6c; --direct: #8cc3b8; --chart-direct: #8cc3b8; --ink: var(--on-ground); --muted: var(--on-ground-soft); }
-:root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .br-leaf-body { background: var(--c); }
-:root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .br-leaf .svc svg { stroke: var(--chip-ink); }
 :root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .live-row .svc { border-radius: 0; clip-path: var(--px-r); background: var(--chip); }
 :root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .live-row .svc svg { stroke: var(--chip-ink); }
 :root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .live-row::after { border-radius: 0; height: 4px; }
-:root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .br-node .br-disc svg { stroke: var(--chip-ink); }
-:root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="net"] .br-disc svg { stroke: var(--chip); }
 /* «Никогда не проси об этом»: свет бьёт от кнопки, верх уходит в тень — там подписи. */
 .scene[data-art="gold"][data-pano][data-mood="on"]:not(.away):not(.simple-on)::after { background: linear-gradient(180deg, rgba(11, 11, 11, .95) 30px, rgba(11, 11, 11, .74) 130px, transparent 250px); }
 :root[data-scene="gold"][data-scene][data-scene] .stage-inner.panorama :is(.br-node.route-node, .br-node[data-key="net"], .sysline, .home-parameters > summary) { border-radius: 0; clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }

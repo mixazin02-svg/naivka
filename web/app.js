@@ -224,9 +224,9 @@ function applyTheme() {
   root.dataset.theme = 'dark';
   root.dataset.nav = S && S.nav === 'wheel' ? 'wheel' : 'list';
   if (gold || blocks) root.dataset.skin = gold ? 'gold' : 'blocks'; else delete root.dataset.skin;
-  applyAccent(S?.theme === 'pereval' ? S.perevalAccent : S?.accent);
   const custom = !!S && S.theme === 'custom';
   applyCustom(custom ? S.custom : null);
+  applyAccent(S?.theme === 'pereval' ? S.perevalAccent : S?.accent); // после фона: оттенок значков подбирается под него
   if (S && S.oled && S.theme !== 'atlas' && S.theme !== 'pereval' && !root.dataset.skin && !custom) root.dataset.oled = ''; else delete root.dataset.oled;
   // Окно целиком занимает сцена (scene.js), поэтому полупрозрачный Mica под ним не нужен.
   root.toggleAttribute('data-solid', !!S);
@@ -241,7 +241,7 @@ const PEREVAL_DEFAULT = '#FFAD74';
 const ACCENT_DEFAULT = '#B6E35A';
 // Готовые цвета проверены accentNotes: ни один не путается с «напрямую», ошибкой и ожиданием.
 const ACCENT_PRESETS = [['#B6E35A', 'Лайм'], ['#4FD08A', 'Изумруд'], ['#F2E05A', 'Лимон'], ['#FF9A6E', 'Коралл'], ['#F58FC0', 'Роза']];
-const ACCENT_VARS = ['--tunnel', '--tunnel-soft', '--chart-tunnel', '--on-accent', '--logo', '--logo-ink'];
+const ACCENT_VARS = ['--tunnel', '--tunnel-lit', '--tunnel-soft', '--chart-tunnel', '--on-accent', '--logo', '--logo-ink'];
 
 function parseHex(v) {
   let x = String(v || '').trim().replace(/^#/, '');
@@ -283,15 +283,18 @@ function deltaE(h1, h2, mat) {
 }
 
 // accentVars — все цвета, которые выводятся из акцента.
-function accentVars(hex) {
+function accentVars(hex, bg = '#16181B') {
   const [L, a, b] = hexLab(hex), C = Math.hypot(a, b), hue = Math.atan2(b, a);
+  // Мелкие значки: тот же цвет, но не темнее (на светлом фоне — не светлее), чем нужно, чтобы их было видно.
+  let lit = hex; const step = lum(bg) < .2 ? .03 : -.03;
+  for (let l = L; contrast(lit, bg) < 3 && l > .05 && l < .97; l += step) lit = lchHex(l, C, hue);
   const [r, g, bl] = hexRgb(hex).map(v => Math.round(v * 255));
   // Графики: светлота в полосе 0.52–0.64 и насыщенность не меньше 0.1 — так линия видна на тёмном фоне
   // и не сливается с соседними сериями.
   const chart = lchHex(Math.min(0.64, Math.max(0.52, L)), C < 0.03 ? C : Math.max(C, 0.1), hue);
   const dark = lchHex(0.2, Math.min(C, 0.05), hue);
   const ink = contrast(hex, dark) >= contrast(hex, '#FFFFFF') ? dark : '#FFFFFF';
-  return { '--tunnel': hex, '--tunnel-soft': `rgba(${r}, ${g}, ${bl}, .14)`, '--chart-tunnel': chart, '--on-accent': ink, '--logo': hex, '--logo-ink': ink };
+  return { '--tunnel': hex, '--tunnel-lit': lit, '--tunnel-soft': `rgba(${r}, ${g}, ${bl}, .14)`, '--chart-tunnel': chart, '--on-accent': ink, '--logo': hex, '--logo-ink': ink };
 }
 
 function applyAccent(v) {
@@ -299,7 +302,7 @@ function applyAccent(v) {
   const fallback = root.hasAttribute('data-pereval') ? PEREVAL_DEFAULT : ACCENT_DEFAULT;
   const hex = parseHex(v) || fallback;
   if (root.hasAttribute('data-atlas') || root.dataset.skin || hex === fallback) ACCENT_VARS.forEach(k => root.style.removeProperty(k));
-  else for (const [k, val] of Object.entries(accentVars(hex))) root.style.setProperty(k, val);
+  else for (const [k, val] of Object.entries(accentVars(hex, parseHex(getComputedStyle(root).getPropertyValue('--bg')) || undefined))) root.style.setProperty(k, val);
   syncLogo();
 }
 
@@ -1731,6 +1734,10 @@ function siteGroups() {
   return [...groups.values()];
 }
 function serverTagForDiagram(id){return 's-'+id;}
+// Кнопка «Вернуть ветви на место» нужна, только когда их подвинули.
+function branchReset() {
+  const b = $('#branchReset'); if (b) b.hidden = phase() !== 'on' || (S.experience.diagram || 'branches') !== 'branches' || !Object.keys(S.experience.branches || {}).length;
+}
 function renderBranches(lanes) {
   const lb = $('#lanesBox');
   if (!lb) return {};
@@ -1763,7 +1770,9 @@ function renderBranches(lanes) {
     down: l.speed > 0 ? directions[l.key][0] : 0, up: l.speed > 0 ? directions[l.key][1] : 0,
     thin: l.key === 'direct' && p === 'on' && S.routing === 'global',
     wilt: l.key === 'zapret' && AD && AD.zapret && AD.zapret.degraded }));
+  branchReset();
   return RouteDiagrams.update(lb, {
+    shape: S.experience.branches, onShape: v => { S.experience.branches = v; branchReset(); save(); },
     phase: p, offline: !!(STATS && STATS.health === 'offline' && p === 'on'), lanes: sp, top, only,
     servers:S.servers.map(sv=>({id:sv.id,name:sv.name||sv.host,active:serverTagForDiagram(sv.id)===(PX?.selected==='auto'?PX?.autoNow:PX?.selected)})),
     onServer: id=>selectServer(id),
@@ -2190,7 +2199,7 @@ function globePick(flow, rect) {
 const groupRoute = g => Object.entries(g.routes||{}).sort((a, b) => b[1] - a[1])[0]?.[0]||'';
 function liveRow({ key, label, icon, route, rule, sub, pick, drop }) {
   const say = rule ? ROUTE_SAY[rule.action] || 'блокируется' : route ? ROUTE_SAY[route] : 'как решит Naivka';
-  const el = h('button', { class: 'live-row', type: 'button', 'data-key': key, style: `--c:${ROUTE_COLOR[rule ? rule.action : route] || 'var(--faint)'}`,
+  const el = h('button', { class: 'live-row', type: 'button', 'data-key': key, style: `--c:${(ROUTE_COLOR[rule ? rule.action : route] || 'var(--faint)').replace('var(--tunnel)', 'var(--tunnel-lit, var(--tunnel))')}`,
     title:[say,rule?'задано правилом':'автоматический маршрут',sub].filter(Boolean).join(' · '),
     'aria-label': `${label}: ${say}. Нажмите, чтобы выбрать путь` },
     h('span', { class: 'svc' }, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: icon }))),

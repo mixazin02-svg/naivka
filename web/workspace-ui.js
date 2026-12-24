@@ -30,7 +30,8 @@ const WorkspaceUI=(()=>{
     head.append(h('div',{class:'home-actions'},button));
     const parameters=h('details',{class:'home-parameters'},h('summary',null,'Параметры подключения'),h('div',{class:'row'},[...controls.children].filter(e=>!e.classList.contains('stage-help'))));
     const help=controls.querySelector('.stage-help');if(help)help.textContent='Проверить соединение';
-    controls.replaceChildren(h('span',{class:'stage-time num',id:'stageTime'}),sys,parameters,help);
+    const back=h('button',{class:'btn link stage-help branch-reset',id:'branchReset',type:'button',hidden:true,onclick:()=>Branches.reset()},'Вернуть ветви на место');
+    controls.replaceChildren(h('span',{class:'stage-time num',id:'stageTime'}),sys,parameters,help,back);
     const summary=h('div',{id:'homePulse',class:'home-pulse'},
       h('button',{id:'homeMetrics',class:'btn',onclick:()=>openDiag('now'),'aria-label':'Скорость и сеанс: подробности'},
         h('span',{class:'metric-off'},'Скорость и сеанс'),
