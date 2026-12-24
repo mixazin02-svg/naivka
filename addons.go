@@ -173,6 +173,8 @@ type AddonState struct {
 	Error      string `json:"error"`
 	InUse      bool   `json:"inUse,omitempty"`
 	CheckError string `json:"checkError,omitempty"`
+	// Refused — новая версия, которая не подошла: осталась прежняя.
+	Refused *Refusal `json:"refused,omitempty"`
 }
 
 type addonBase struct {
@@ -194,9 +196,20 @@ func (b *addonBase) finish(err error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.state.Busy = ""
-	if err != nil {
+	var refused *refusedError
+	if errors.As(err, &refused) {
+		b.state.Refused = refused.refusal
+	} else if err != nil {
 		b.state.Error = err.Error()
 	}
+}
+
+// adopted — версия tag установлена: прежний отказ больше ни о чём не говорит.
+func (b *addonBase) adopted(dir, tag string) {
+	saveRefusal(dir, nil)
+	b.mu.Lock()
+	b.state.Installed, b.state.Refused = tag, nil
+	b.mu.Unlock()
 }
 
 func (b *addonBase) progress(done, total int64) {
@@ -265,18 +278,21 @@ func (a *App) checkUpdates(notify bool) {
 		name, repo string
 		installed  func() string
 		set        func(string)
+		refused    func() *Refusal
 	}
+	addon := func(b *addonBase) func() *Refusal { return func() *Refusal { return b.snapshot().Refused } }
 	items := []item{
 		{"Ядро sing-box", "SagerNet/sing-box", func() string { return "v" + a.core.Status().Info.Version },
-			func(t string) { coreLatestMu.Lock(); coreLatest = t; coreLatestMu.Unlock() }},
-		{"zapret", zapretRepo, func() string { return a.zapret.snapshot().Installed }, a.zapret.setLatest},
-		{"tg-ws-proxy", tgwsRepo, func() string { return a.tgws.snapshot().Installed }, a.tgws.setLatest},
-		{"Xray", xrayRepo, func() string { return a.xray.snapshot().Installed }, a.xray.setLatest},
+			func(t string) { coreLatestMu.Lock(); coreLatest = t; coreLatestMu.Unlock() },
+			func() *Refusal { return a.core.Status().Download.Refused }},
+		{"zapret", zapretRepo, func() string { return a.zapret.snapshot().Installed }, a.zapret.setLatest, addon(&a.zapret.addonBase)},
+		{"tg-ws-proxy", tgwsRepo, func() string { return a.tgws.snapshot().Installed }, a.tgws.setLatest, addon(&a.tgws.addonBase)},
+		{"Xray", xrayRepo, func() string { return a.xray.snapshot().Installed }, a.xray.setLatest, addon(&a.xray.addonBase)},
 	}
 	for _, x := range []*ExternalProxy{a.naive, a.mieru} {
 		if x != nil {
 			component := x
-			items = append(items, item{component.kind, component.repo, func() string { return component.snapshot().Installed }, component.setLatest})
+			items = append(items, item{component.kind, component.repo, func() string { return component.snapshot().Installed }, component.setLatest, addon(&component.addonBase)})
 		}
 	}
 	type result struct {
@@ -298,6 +314,9 @@ func (a *App) checkUpdates(notify bool) {
 		}
 		it.set(tag)
 		inst := it.installed()
+		if r := it.refused(); r != nil && r.Tag == tag {
+			continue // эту версию уже примеряли: не подошла, напоминать о ней незачем
+		}
 		if notify && inst != "" && inst != "v" && inst != tag && !notified[it.name+tag] {
 			notified[it.name+tag] = true
 			a.mon.Event("info", fmt.Sprintf("Доступно обновление: %s %s (сейчас %s)", it.name, tag, strings.TrimPrefix(inst, "v")), true)
@@ -325,7 +344,7 @@ func (a *App) updatesView() UpdatesView {
 	coreLatestMu.Lock()
 	cl, at, failures := coreLatest, updatesAt, checkErrors
 	coreLatestMu.Unlock()
-	core := AddonState{Latest: cl, Error: st.Download.Error}
+	core := AddonState{Latest: cl, Error: st.Download.Error, Refused: st.Download.Refused}
 	if st.Info.Version != "" {
 		core.Installed = "v" + st.Info.Version
 	}

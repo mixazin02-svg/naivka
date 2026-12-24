@@ -28,7 +28,7 @@ func TestXrayConfig(t *testing.T) {
 	if len(xs) == 0 {
 		t.Skip("в снимке нет серверов xHTTP")
 	}
-	b, _ := json.Marshal(buildXrayConfig(xs, ports))
+	b, _ := json.Marshal(xrayConfigFor(xrayBinaryVersion(xr), xs, ports))
 	p := filepath.Join(t.TempDir(), "xray.json")
 	_ = os.WriteFile(p, b, 0o600)
 	if out, err := exec.Command(xr, "run", "-test", "-c", p).CombinedOutput(); err != nil {

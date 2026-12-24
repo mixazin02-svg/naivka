@@ -87,7 +87,7 @@ const SubscriptionsUI=(()=>{
    }catch(e){token='';error.textContent=e.message;}finally{working=false;controls();}
   }
   url.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit(true);}});
-  const dialog=openDialog(h('h2',null,'Добавить подписку'),h('label',{class:'field'},h('span',null,'Ссылка на подписку'),url),h('label',{class:'field'},h('span',null,'Название'),name),h('label',{class:'check'},auto,'Автообновление раз в 6 часов'),h('label',{class:'field'},h('span',null,'Режим подписки'),client),clientHelp(),h('p',{class:'hint'},'Список ссылок, Base64 или Xray JSON. Ссылка может содержать личный ключ — не публикуйте её.'),error,preview,h('div',{class:'row end'},h('button',{class:'btn',onclick:()=>dialog.close()},'Отмена'),load,confirm));url.focus();
+  const dialog=openDialog(h('h2',null,'Добавить подписку'),h('label',{class:'field'},h('span',null,'Ссылка на подписку'),url),h('label',{class:'field'},h('span',null,'Название'),name),h('label',{class:'check'},auto,'Автообновление раз в 6 часов'),h('label',{class:'field'},h('span',null,'Режим подписки'),client),clientHelp(),h('p',{class:'hint'},'Ссылки, Clash, sing-box или Xray. В подписке личный ключ — не публикуйте её.'),error,preview,h('div',{class:'row end'},h('button',{class:'btn',onclick:()=>dialog.close()},'Отмена'),load,confirm));url.focus();
  }
  return{add,render,adopt,sync};
 })();

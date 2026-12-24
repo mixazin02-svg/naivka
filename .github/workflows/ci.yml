@@ -44,23 +44,32 @@ jobs:
           XR_VER: "26.3.27"
           XR_SHA: 23cd9af937744d97776ee35ecad4972cf4b2109d1e0fe6be9930467608f7c8ae
           # Свежая версия: у людей стоит она, и она строже к старым профилям.
-          XR_NEW: "26.11.9"
-          XR_NEW_SHA: b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82
+          XR_NEW: "26.12.22"
+          XR_NEW_SHA: 70d9c5eaee8950b117c1a00ee118ae1e65d3bfd4217c7447a4b37b0cb9d7d34e
+          # Будущая sing-box: проверяем заранее, пока люди её ещё не поставили.
+          SB_NEW: "1.15.0-beta.6"
+          SB_NEW_SHA: 740f5378fe1b4c31385755837ebfbd3a87aed2c70dbbd6fd43331202e7d0d340
         run: |
           set -o pipefail # иначе упавший go test скрывает grep
           d="$RUNNER_TEMP/cores" && mkdir -p "$d" && cd "$d"
           curl -fsSL -o sb.tgz "https://github.com/SagerNet/sing-box/releases/download/v$SB_VER/sing-box-$SB_VER-linux-amd64.tar.gz"
           curl -fsSL -o xr.zip "https://github.com/XTLS/Xray-core/releases/download/v$XR_VER/Xray-linux-64.zip"
           curl -fsSL -o xr-new.zip "https://github.com/XTLS/Xray-core/releases/download/v$XR_NEW/Xray-linux-64.zip"
-          printf '%s  sb.tgz\n%s  xr.zip\n%s  xr-new.zip\n' "$SB_SHA" "$XR_SHA" "$XR_NEW_SHA" | sha256sum -c -
-          tar xzf sb.tgz --strip-components=1 "sing-box-$SB_VER-linux-amd64/sing-box"
+          curl -fsSL -o sb-new.tgz "https://github.com/SagerNet/sing-box/releases/download/v$SB_NEW/sing-box-$SB_NEW-linux-amd64.tar.gz"
+          printf '%s  sb.tgz\n%s  xr.zip\n%s  xr-new.zip\n%s  sb-new.tgz\n' "$SB_SHA" "$XR_SHA" "$XR_NEW_SHA" "$SB_NEW_SHA" | sha256sum -c -
+          mkdir new
+          tar xzf sb.tgz --strip-components=1 "sing-box-$SB_VER-linux-amd64"
+          tar xzf sb-new.tgz -C new --strip-components=1 "sing-box-$SB_NEW-linux-amd64"
           unzip -q xr.zip xray
-          mkdir new && unzip -q xr-new.zip xray -d new
+          unzip -q xr-new.zip xray -d new
           cd "$GITHUB_WORKSPACE"
-          for xr in "$d/xray" "$d/new/xray"; do
-            "$xr" version | head -1
-            SINGBOX="$d/sing-box" XRAY="$xr" go test -mod=vendor -count=1 -run 'TestProfileCompatWithCores|TestFingerprintConfigWithSingbox|TestXrayConfig|TestXrayRejectedWithCore|TestZapretRouteConfig|TestYouTubeDNS|TestDirectProbeThroughCore' -v . | grep -vE '^=== '
+          for e in "$d" "$d/new"; do
+            "$e/sing-box" version | head -1
+            "$e/xray" version | head -1
+            SINGBOX="$e/sing-box" XRAY="$e/xray" go test -mod=vendor -count=1 -run 'TestProfileCompatWithCores|TestSubscriptionClashWithCores|TestFragmentForCoreVersion|TestFingerprintConfigWithSingbox|TestXrayConfig|TestXrayRejectedWithCore|TestZapretRouteConfig|TestYouTubeDNS|TestDirectProbeThroughCore' -v . | grep -vE '^=== '
           done
+          # Обновление со старых движков на новые: примерка перед заменой.
+          SINGBOX="$d/sing-box" XRAY="$d/xray" SINGBOX_NEXT="$d/new/sing-box" XRAY_NEXT="$d/new/xray" go test -mod=vendor -count=1 -run TestEnginesUpgrade -v . | grep -vE '^=== '
       - name: Программа целиком (без окна)
         run: |
           go build -mod=vendor -o "$RUNNER_TEMP/naivka-smoke" .
@@ -150,6 +159,7 @@ jobs:
           node tests/branches.browser.cjs || ui_exit_status=1
           node tests/repair-transaction.browser.cjs || ui_exit_status=1
           node tests/version-picker.browser.cjs || ui_exit_status=1
+          node tests/engine-refusal.browser.cjs || ui_exit_status=1
           node tests/check-cards.browser.cjs || ui_exit_status=1
           node tests/settings.browser.cjs || ui_exit_status=1
           node tests/vps-address.browser.cjs || ui_exit_status=1

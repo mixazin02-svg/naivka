@@ -104,6 +104,8 @@ type DownloadState struct {
 	Total   int64  `json:"total"`
 	Error   string `json:"error"`
 	Version string `json:"version"`
+	// Refused — новая версия, которая не подошла серверам человека: осталась прежняя.
+	Refused *Refusal `json:"refused,omitempty"`
 }
 
 type CoreStatus struct {
@@ -152,6 +154,12 @@ type Core struct {
 	ExtraEnv func(s *Settings, env *ConfigEnv)
 	// OnStop вызывается после остановки ядра (гасим Xray).
 	OnStop func()
+	// ConfigFor и ServerName — конфиг с серверами человека для другой версии ядра и название сервера по
+	// тегу: новую версию примеряют к ним до замены (component_check.go).
+	ConfigFor  func(CoreInfo) M
+	ServerName func(tag string) string
+	// OnRefused — новая версия не подошла: сообщить об этом.
+	OnRefused func(error)
 }
 
 func NewCore(dir string) *Core {
@@ -159,6 +167,7 @@ func NewCore(dir string) *Core {
 	_ = os.MkdirAll(c.coreDir(), 0o755)
 	_ = os.MkdirAll(c.runDir(), 0o700)
 	c.info = c.installedInfo()
+	c.dl.Refused = readRefusal(c.coreDir())
 	if c.info.Present {
 		c.info.Checking = true
 		c.initialInfo = make(chan struct{})
@@ -215,6 +224,20 @@ func (c *Core) installedInfo() CoreInfo {
 	return CoreInfo{Present: c.Present(), Cronet: fileExists(filepath.Join(c.coreDir(), cronetName()))}
 }
 
+// singboxVersion читает ответ «sing-box version»: номер и собрано ли ядро с Naive.
+func singboxVersion(out string) (version string, naive bool) {
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "sing-box version ") {
+			version = strings.TrimPrefix(line, "sing-box version ")
+		}
+		if strings.HasPrefix(line, "Tags:") && strings.Contains(line, "with_naive_outbound") {
+			naive = true
+		}
+	}
+	return
+}
+
 func (c *Core) refreshInfo() {
 	info := c.installedInfo()
 	if info.Present {
@@ -225,15 +248,7 @@ func (c *Core) refreshInfo() {
 		hideWindow(cmd)
 		out, err := cmd.CombinedOutput()
 		if err == nil {
-			for _, line := range strings.Split(string(out), "\n") {
-				line = strings.TrimSpace(line)
-				if strings.HasPrefix(line, "sing-box version ") {
-					info.Version = strings.TrimPrefix(line, "sing-box version ")
-				}
-				if strings.HasPrefix(line, "Tags:") && strings.Contains(line, "with_naive_outbound") {
-					info.Naive = true
-				}
-			}
+			info.Version, info.Naive = singboxVersion(string(out))
 		} else {
 			c.logs.Add("[naivka] не удалось узнать версию ядра: " + err.Error())
 		}
@@ -387,11 +402,11 @@ func (c *Core) StartContext(opCtx context.Context, s *Settings) (err error) {
 		probeD, probeP = 0, 0
 	}
 	c.mu.Lock()
-	noNaive := !c.info.Naive
+	noNaive, version := !c.info.Naive, c.info.Version
 	c.mu.Unlock()
 	env := ConfigEnv{
 		APIPort: port, Secret: secret, CachePath: filepath.Join(c.runDir(), "cache.db"),
-		ProbeDirectPort: probeD, ProbeProxyPort: probeP, NoNaive: noNaive,
+		ProbeDirectPort: probeD, ProbeProxyPort: probeP, NoNaive: noNaive, CoreVersion: version,
 	}
 	if c.ExtraEnv != nil {
 		c.ExtraEnv(s, &env)
@@ -588,7 +603,8 @@ func (c *Core) Stop() {
 
 const singboxRepo = "https://github.com/SagerNet/sing-box"
 
-func (c *Core) StartDownload() error {
+// StartDownload ставит последнее ядро. force — человек согласен и на версию, которая его серверам не подошла.
+func (c *Core) StartDownload(force bool) error {
 	if runtime.GOOS != "windows" {
 		return errors.New("Автозагрузка ядра сделана для Windows. Положите sing-box и libcronet в папку core вручную.")
 	}
@@ -601,25 +617,32 @@ func (c *Core) StartDownload() error {
 		c.mu.Unlock()
 		return nil
 	}
-	c.dl = DownloadState{Active: true}
+	c.dl = DownloadState{Active: true, Refused: c.dl.Refused}
 	c.mu.Unlock()
 
 	go func() {
 		if c.initialInfo != nil {
 			<-c.initialInfo
 		}
-		ver, err := c.download()
+		ver, err := c.download(force)
 		c.refreshInfo()
 		c.mu.Lock()
 		c.dl.Active = false
-		if err != nil {
+		var refused *refusedError
+		switch {
+		case errors.As(err, &refused):
+			c.dl.Refused = refused.refusal
+		case err != nil:
 			c.dl.Error = err.Error()
-		} else {
-			c.dl.Version = ver
+		default:
+			c.dl.Version, c.dl.Refused = ver, nil
 		}
 		c.mu.Unlock()
 		if err != nil {
 			c.logs.Add("[naivka] загрузка ядра: " + err.Error())
+			if refused != nil && c.OnRefused != nil {
+				c.OnRefused(refused)
+			}
 		} else {
 			c.logs.Add("[naivka] ядро обновлено до " + ver)
 		}
@@ -627,7 +650,7 @@ func (c *Core) StartDownload() error {
 	return nil
 }
 
-func (c *Core) download() (string, error) {
+func (c *Core) download(force bool) (string, error) {
 	tag, err := latestTag(strings.TrimPrefix(singboxRepo, "https://github.com/"))
 	if err != nil {
 		return "", fmt.Errorf("не удалось узнать последнюю версию: %v", err)
@@ -674,10 +697,25 @@ func (c *Core) download() (string, error) {
 	if err := extractCore(tmp.Name(), stage, want); err != nil {
 		return "", err
 	}
-	if err := commitComponent(stage, c.coreDir(), want, nil); err != nil {
-		return "", err
+	return ver, c.adopt(stage, tag, want, force)
+}
+
+// adopt ставит подготовленное в stage ядро, если оно подходит серверам человека.
+func (c *Core) adopt(stage, tag string, files []string, force bool) error {
+	if !force && c.Present() {
+		if r := c.tryEngine(filepath.Join(stage, exeName()), tag); r != nil {
+			saveRefusal(c.coreDir(), r)
+			c.mu.Lock()
+			kept := c.info.Version
+			c.mu.Unlock()
+			return &refusedError{"sing-box", "v" + kept, r}
+		}
 	}
-	return ver, nil
+	if err := commitComponent(stage, c.coreDir(), files, nil); err != nil {
+		return err
+	}
+	saveRefusal(c.coreDir(), nil)
+	return nil
 }
 
 // extractCore достаёт нужные файлы из архива релиза (в нём они лежат во вложенной папке).

@@ -201,6 +201,8 @@ func main() {
 	a.installer = &serverInstaller{}
 	a.core.OnStop = func() { a.xray.Stop(); a.naive.Stop(); a.mieru.Stop() }
 	a.core.ExtraEnv = a.fillEnv
+	a.core.ConfigFor, a.core.ServerName = a.configFor, a.serverName
+	a.core.OnRefused = func(err error) { a.mon.Event("warn", err.Error(), false) }
 	if serr != nil {
 		a.core.logs.Add("[naivka] " + serr.Error())
 	}

@@ -42,7 +42,7 @@ type Xray struct {
 
 func newXray(a *App) *Xray {
 	x := &Xray{a: a}
-	x.state.Installed = readVersion(x.dir())
+	x.state.Installed, x.state.Refused = readVersion(x.dir()), readRefusal(x.dir())
 	return x
 }
 
@@ -81,7 +81,8 @@ func xrayAsset() string {
 	return "Xray-windows-64.zip"
 }
 
-func (x *Xray) Install() error {
+// Install ставит последний Xray. force — человек согласен и на версию, которая его серверам не подошла.
+func (x *Xray) Install(force bool) error {
 	if x.Running() {
 		return errors.New("сначала отключите VPN, затем повторите обновление Xray")
 	}
@@ -89,10 +90,10 @@ func (x *Xray) Install() error {
 		return nil
 	}
 	go func() {
-		err := x.install()
+		err := x.install(force)
 		x.finish(err)
 		if err != nil {
-			x.a.mon.Event("error", "Xray: не удалось установить: "+err.Error(), false)
+			x.a.componentFailed("Xray: не удалось установить: ", err)
 			return
 		}
 		x.a.mon.Event("ok", "Xray "+readVersion(x.dir())+" установлен — серверы xHTTP заработают после переподключения", false)
@@ -100,7 +101,7 @@ func (x *Xray) Install() error {
 	return nil
 }
 
-func (x *Xray) install() error {
+func (x *Xray) install(force bool) error {
 	tag, err := latestTag(xrayRepo)
 	if err != nil {
 		return fmt.Errorf("не удалось узнать последнюю версию: %v", err)
@@ -126,17 +127,26 @@ func (x *Xray) install() error {
 	if err = extractCore(zipPath, stage, []string{xrayExe()}); err != nil {
 		return err
 	}
+	return x.adopt(stage, tag, force)
+}
+
+// adopt ставит подготовленный в stage Xray, если он подходит серверам человека.
+func (x *Xray) adopt(stage, tag string, force bool) error {
+	if !force && x.Present() {
+		if r := x.tryEngine(filepath.Join(stage, xrayExe()), tag); r != nil {
+			saveRefusal(x.dir(), r)
+			return &refusedError{"Xray", x.snapshot().Installed, r}
+		}
+	}
 	x.installMu.Lock()
 	defer x.installMu.Unlock()
 	if x.Running() {
 		return errors.New("сначала отключите VPN, затем повторите обновление Xray")
 	}
-	if err = commitComponent(stage, x.dir(), []string{xrayExe(), "version.txt"}, nil); err != nil {
+	if err := commitComponent(stage, x.dir(), []string{xrayExe(), "version.txt"}, nil); err != nil {
 		return err
 	}
-	x.mu.Lock()
-	x.state.Installed = tag
-	x.mu.Unlock()
+	x.adopted(x.dir(), tag)
 	return nil
 }
 
@@ -227,27 +237,55 @@ func xrayOutbound(sv Server, tag string) map[string]any {
 	if sv.Type == "trojan" {
 		return map[string]any{
 			"tag": tag, "protocol": "trojan",
-			"settings":       map[string]any{"servers": []any{map[string]any{"address": sv.Host, "port": sv.Port, "password": sv.Password}}},
+			"settings":       map[string]any{"address": sv.Host, "port": sv.Port, "password": sv.Password},
 			"streamSettings": stream,
 		}
 	}
 	if sv.Type == "vmess" {
-		user := map[string]any{"id": sv.UUID, "security": vmessCipher(sv.Method)}
 		return map[string]any{
 			"tag": tag, "protocol": "vmess",
-			"settings":       map[string]any{"vnext": []any{map[string]any{"address": sv.Host, "port": sv.Port, "users": []any{user}}}},
+			"settings":       map[string]any{"address": sv.Host, "port": sv.Port, "id": sv.UUID, "security": vmessCipher(sv.Method)},
 			"streamSettings": stream,
 		}
 	}
-	user := map[string]any{"id": sv.UUID, "encryption": orDefault(sv.Encryption, "none")}
+	settings := map[string]any{"address": sv.Host, "port": sv.Port, "id": sv.UUID, "encryption": orDefault(sv.Encryption, "none")}
 	if sv.Flow != "" {
-		user["flow"] = sv.Flow
+		settings["flow"] = sv.Flow
 	}
-	return map[string]any{
-		"tag": tag, "protocol": "vless",
-		"settings":       map[string]any{"vnext": []any{map[string]any{"address": sv.Host, "port": sv.Port, "users": []any{user}}}},
-		"streamSettings": stream,
+	return map[string]any{"tag": tag, "protocol": "vless", "settings": settings, "streamSettings": stream}
+}
+
+// xrayFlatSince — с этой версии Xray принимает адрес сервера прямо в settings, а с 26.12 — только так:
+// прежние вложенные списки vnext и servers он удалил и с ними не запускается.
+const xrayFlatSince = "v25.9.10"
+
+// xrayConfigFor — конфиг для этой версии Xray. Старый Xray, который ещё не обновляли, прямой записи
+// не понимает — ему сервер отдаётся прежними вложенными списками.
+func xrayConfigFor(version string, servers map[string]Server, ports map[string]int) map[string]any {
+	cfg := buildXrayConfig(servers, ports)
+	if !versionNewer(xrayFlatSince, version) {
+		return cfg
 	}
+	for _, o := range cfg["outbounds"].([]any) {
+		ob := o.(map[string]any)
+		flat, _ := ob["settings"].(map[string]any)
+		target := map[string]any{"address": flat["address"], "port": flat["port"]}
+		switch ob["protocol"] {
+		case "trojan":
+			target["password"] = flat["password"]
+			ob["settings"] = map[string]any{"servers": []any{target}}
+		case "vless", "vmess":
+			user := map[string]any{}
+			for k, v := range flat {
+				if k != "address" && k != "port" {
+					user[k] = v
+				}
+			}
+			target["users"] = []any{user}
+			ob["settings"] = map[string]any{"vnext": []any{target}}
+		}
+	}
+	return cfg
 }
 
 func buildXrayConfig(servers map[string]Server, ports map[string]int) map[string]any {
@@ -357,7 +395,7 @@ func (x *Xray) run(servers map[string]Server) (map[string]int, error) {
 		ports[t] = p
 	}
 	cfgPath := filepath.Join(x.a.core.runDir(), "xray.json")
-	cb, _ := json.MarshalIndent(buildXrayConfig(servers, ports), "", "  ")
+	cb, _ := json.MarshalIndent(xrayConfigFor(x.snapshot().Installed, servers, ports), "", "  ")
 	if err := os.WriteFile(cfgPath, cb, 0o600); err != nil {
 		return nil, err
 	}

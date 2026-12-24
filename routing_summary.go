@@ -67,7 +67,7 @@ func (a *App) previewConfig() (M, *Settings, error) {
 	a.mu.Lock()
 	s := a.settings.clone()
 	a.mu.Unlock()
-	env := ConfigEnv{APIPort: 0, Secret: "••••", CachePath: "cache.db"}
+	env := ConfigEnv{APIPort: 0, Secret: "••••", CachePath: "cache.db", CoreVersion: a.core.Status().Info.Version}
 	a.fillEnv(s, &env)
 	cfg, err := BuildConfig(s, env)
 	return cfg, s, err

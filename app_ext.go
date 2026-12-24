@@ -175,17 +175,7 @@ func (a *App) fillEnv(s *Settings, env *ConfigEnv) {
 		}
 	}
 	// серверы, которые sing-box не умеет (xHTTP, шифрование VLESS, редкие отпечатки), работают через Xray
-	xs := map[string]Server{}
-	for _, sv := range s.Servers {
-		if needsXray(sv) && serverUnusable(sv) == "" {
-			xs[serverTag(sv)] = sv
-		}
-	}
-	for _, sv := range env.WLServers {
-		if needsXray(sv) && serverUnusable(sv) == "" {
-			xs["w-"+sv.ID] = sv
-		}
-	}
+	xs := xrayServers(s.Servers, env.WLServers)
 	if env.APIPort > 0 {
 		env.XrayPorts = a.xray.Sync(xs)
 		_, env.XrayBad = a.xray.splitRejected(xs)

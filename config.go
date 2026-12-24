@@ -82,6 +82,8 @@ type ConfigEnv struct {
 	// NoNaive — ядро собрано без Naive (сборка sing-box для Windows 7):
 	// Naive-серверы пропускаются, работают только VLESS+Reality.
 	NoNaive bool
+	// CoreVersion — версия установленного sing-box; "" — неизвестна.
+	CoreVersion string
 	// ZapretActive — zapret запущен и справляется: правила «через zapret» идут напрямую
 	// (обход DPI делает zapret), иначе — через сервер.
 	ZapretActive bool
@@ -289,6 +291,7 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 	} else if selected == "wl" {
 		selected = tagAuto
 	}
+	fragmentForCore(outbounds, env.CoreVersion)
 	outbounds = append(outbounds, M{"type": "selector", "tag": tagProxy, "outbounds": selOut,
 		"default": selected, "interrupt_exist_connections": true})
 	zapretRoute := env.ZapretRoute

@@ -64,6 +64,20 @@ func (x *Xray) splitRejected(servers map[string]Server) (good map[string]Server,
 // findRejected ищет серверы, из-за которых Xray не принимает конфиг, и запоминает их. Делит список
 // пополам, а не проверяет каждый: в подписке бывают сотни серверов. Возвращает, сколько нашлось.
 func (x *Xray) findRejected(servers map[string]Server) int {
+	found := x.rejectedBy(x.exePath(), x.snapshot().Installed, servers)
+	x.badMu.Lock()
+	defer x.badMu.Unlock()
+	if x.bad == nil {
+		x.bad = map[string]string{}
+	}
+	for t, why := range found {
+		x.bad[x.xrayServerKey(servers[t])] = why
+	}
+	return len(found)
+}
+
+// rejectedBy — какие из серверов не принимает этот Xray и почему: тег → причина.
+func (x *Xray) rejectedBy(exe, version string, servers map[string]Server) map[string]string {
 	tags := make([]string, 0, len(servers))
 	for t := range servers {
 		tags = append(tags, t)
@@ -71,7 +85,7 @@ func (x *Xray) findRejected(servers map[string]Server) int {
 	sort.Strings(tags)
 	dir, err := os.MkdirTemp(x.a.core.runDir(), "xray-check")
 	if err != nil {
-		return 0
+		return nil
 	}
 	defer os.RemoveAll(dir)
 	var (
@@ -91,11 +105,11 @@ func (x *Xray) findRejected(servers map[string]Server) int {
 		file++
 		p := filepath.Join(dir, fmt.Sprintf("%d.json", file))
 		mu.Unlock()
-		b, _ := json.Marshal(buildXrayConfig(set, ports))
+		b, _ := json.Marshal(xrayConfigFor(version, set, ports))
 		if os.WriteFile(p, b, 0o600) != nil {
 			return "", true
 		}
-		return x.testConfig(p)
+		return testXrayConfig(exe, p)
 	}
 	var walk func(tags []string)
 	walk = func(tags []string) {
@@ -117,23 +131,15 @@ func (x *Xray) findRejected(servers map[string]Server) int {
 		wg.Wait()
 	}
 	walk(tags)
-	x.badMu.Lock()
-	defer x.badMu.Unlock()
-	if x.bad == nil {
-		x.bad = map[string]string{}
-	}
-	for t, why := range found {
-		x.bad[x.xrayServerKey(servers[t])] = why
-	}
-	return len(found)
+	return found
 }
 
-// testConfig — принимает ли Xray конфиг. Не удалось проверить (антивирус, нет файла) — сервер не виноват.
-func (x *Xray) testConfig(path string) (out string, ok bool) {
+// testXrayConfig — принимает ли Xray конфиг. Не удалось проверить (антивирус, нет файла) — сервер не виноват.
+func testXrayConfig(exe, path string) (out string, ok bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, x.exePath(), "run", "-test", "-c", path)
-	cmd.Dir = x.dir()
+	cmd := exec.CommandContext(ctx, exe, "run", "-test", "-c", path)
+	cmd.Dir = filepath.Dir(exe)
 	hideWindow(cmd)
 	b, err := cmd.CombinedOutput()
 	if _, exited := err.(*exec.ExitError); !exited || ctx.Err() != nil {
@@ -162,9 +168,5 @@ func xrayRejectText(out string) string {
 	if i := strings.LastIndex(line, " > "); i >= 0 {
 		line = line[i+3:]
 	}
-	line = xrayUUIDRe.ReplaceAllString(line, "…")
-	if r := []rune(line); len(r) > 160 {
-		line = string(r[:160]) + "…"
-	}
-	return "Xray не принимает настройки сервера: " + line
+	return "Xray не принимает настройки сервера: " + engineReason(line)
 }

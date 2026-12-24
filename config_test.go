@@ -29,6 +29,7 @@ func TestConfigsWithSingbox(t *testing.T) {
 		t.Fatalf("обратное преобразование: %+v %v", back, errs)
 	}
 	servers[1].Fragment = "full" // маскировка начала соединения тоже проходит проверку sing-box
+	version := singboxBinaryVersion(sb)
 	for _, c := range []struct {
 		name string
 		mode string
@@ -48,6 +49,7 @@ func TestConfigsWithSingbox(t *testing.T) {
 		s.Mode = c.mode
 		s.Rules = []Rule{{"process", "Telegram.exe", "proxy"}, {"domain", "youtube.com", "proxy"}, {"domain", "rutracker.org", "zapret"}}
 		s.normalize()
+		c.env.CoreVersion = version
 		cfg, err := BuildConfig(s, c.env)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
@@ -146,4 +148,11 @@ func TestMixedSubscriptionProbeTargets(t *testing.T) {
 		}
 	}
 
+}
+
+// singboxBinaryVersion — версия настоящего sing-box, как её узнаёт программа.
+func singboxBinaryVersion(exe string) string {
+	out, _ := exec.Command(exe, "version").Output()
+	v, _ := singboxVersion(string(out))
+	return v
 }
