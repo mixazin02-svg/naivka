@@ -874,10 +874,13 @@ const Branches = (() => {
   }
   // Капля светлее своей ветви — огонёк, бегущий внутри неё.
   const spark = c => hex(mix(lift(c, c, [255, 255, 255], 1.6), [255, 255, 255], .62));
-  // Темнеет, но цвет маршрута узнаётся: чёрной ветвь не становится.
-  function burn(c, from) {
+  // Во сколько раз цвет светлее картины (up) или темнее её: меньше единицы — он по другую сторону.
+  const signed = (c, from, up) => (up ? light(c) + .05 : light(from) + .05) / (up ? light(from) + .05 : light(c) + .05);
+  // Оттенок маршрута светлее или темнее картины. Цвет узнаётся: белой или чёрной ветвь не становится.
+  function shade(c, from, up) {
     const top = Math.max(1, ...c); let q = c;
-    for (let i = 1; i <= 20 && contrast(q, from) < SEEN; i++) { const n = c.map(v => v * (1 - Math.min(1, i / 26 * (1.75 - v / top)))); if (Math.max(...n) < 104) break; q = n; }
+    for (let i = 1; i <= 20 && signed(q, from, up) < SEEN; i++) { const n = up ? c.map(v => v * (1 + (Math.max(top, 235) / top - 1) * i / 20)) : c.map(v => v * (1 - Math.min(1, i / 26 * (1.75 - v / top)))); if (!up && Math.max(...n) < 104) break; q = n; }
+    if (up) { const pure = q; for (let i = 1; i <= 7 && signed(q, from, up) < SEEN; i++) q = mix(pure, [255, 255, 255], i / 10); }
     return q;
   }
   const tones = new Map();
@@ -891,24 +894,32 @@ const Branches = (() => {
   }
   // Оттенки вдоль ветви: на каждом участке цвет маршрута темнеет или светлеет ровно настолько, чтобы его было
   // видно на картине под ним. Переходы между участками плавные; если цвет виден и так, он не меняется.
-  const SEEN = 2.5, STOPS = 40, INKS = [[255, 255, 255], [14, 16, 20]];
+  const SEEN = 2.5, STOPS = 40;
   function paint(k, time, dead) {
-    const q = curveSamples(k), look = sun && window.BranchLook, shot = look ? look.scenery(time) : 0, flat = tone(dead ? 'var(--faint)' : br[k].color, time);
+    const curve = geom(k), q = curveSamples(k), look = sun && window.BranchLook, shot = look ? look.scenery(time) : 0, flat = tone(dead ? 'var(--faint)' : br[k].color, time);
     if (!shot) return { ...flat, at: () => flat };
     const raw = rgb(css(dead ? 'var(--faint)' : br[k].color, time)), key = [raw, shot, Math.round(frameRect.left), Math.round(frameRect.top)].join();
     if (q.paint?.key === key) return q.paint;
     const under = i => look.backdrop(frameRect.left + q.points[i].point[0], frameRect.top + q.points[i].point[1]);
     const back = Array.from({ length: STOPS + 1 }, (_, i) => { const all = [-1, 0, 1].map(d => under(clamp(i * 80 / STOPS + d, 0, 80))); return [0, 1, 2].map(n => (all[0][n] + all[1][n] + all[2][n]) / 3); });
-    const ways = INKS.map(ink => back.map(b => light(ink) > light(b) + .02 === (ink === INKS[0]) ? ink === INKS[0] ? lift(raw, b, ink, SEEN) : burn(raw, b) : raw));
-    const clear = ways.map(w => w.map((c, i) => Math.min(SEEN, contrast(c, back[i])))), worth = v => v.reduce((a, b) => a + b, 0) / v.length + Math.min(...v);
-    const best = worth(clear[0]) >= worth(clear[1]) ? 0 : 1;
-    // На участке, где выбранный оттенок всё-таки теряется, а другой виден, берём другой — но не ради одной точки.
-    let way = clear[best].map((v, i) => v < 2 && clear[1 - best][i] > v + .4 ? 1 - best : best);
-    way = way.map((v, i) => way[i - 1] === way[i + 1] && way[i - 1] !== undefined ? way[i - 1] : v);
+    // У каждого участка два оттенка: светлее картины и темнее её. Ветвь идёт одним из них и меняет его, только если иначе её
+    // не видно: смена стоит дорого, под табличкой — ничего.
+    const ways = [true, false].map(up => back.map(b => shade(raw, b, up))), plate = curve.terminal ? -1 : STOPS / 2;
+    const cost = (w, i) => { const c = ways[w][i]; return Math.max(0, SEEN - signed(c, back[i], !w)) ** 2 + Math.hypot(...c.map((v, n) => v - raw[n])) / 9000; };
+    const sum = [[cost(0, 0), cost(1, 0)]], from = []; for (let i = 1; i <= STOPS; i++) { const swap = i === plate + 1 ? 0 : pixels() ? .7 : 1.8; sum[i] = [0, 1].map(w => { const keep = sum[i - 1][w], other = sum[i - 1][1 - w] + swap; (from[i] ??= [])[w] = other < keep ? 1 - w : w; return Math.min(keep, other) + cost(w, i); }); }
+    const way = []; way[STOPS] = sum[STOPS][0] <= sum[STOPS][1] ? 0 : 1; for (let i = STOPS; i > 0; i--) way[i - 1] = from[i][way[i]];
     const main = way.map((w, i) => ways[w][i]), soft = main.map((c, i) => [i - 1, i + 1].filter(j => way[j] === way[i]).reduce((a, j) => mix(a, main[j], .3), c));
     const list = soft.map((c, i) => ({ main: hex(c), mid: hex(mix(c, back[i], .26)), deep: hex(mix(c, back[i], .5)), glow: spark(c) }));
     const x0 = q.points[0].point[0], x1 = q.points[80].point[0], out = { key, at: t => list[Math.round(clamp(t, 0, 1) * STOPS)] };
-    for (const name of ['main', 'mid', 'deep']) { const g = out[name] = ctx.createLinearGradient(x0, 0, x1, 0); q.points.forEach((p, i) => { if (i % (80 / STOPS) === 0) g.addColorStop(clamp((p.point[0] - x0) / (x1 - x0 || 1), 0, 1), list[i * STOPS / 80][name]); }); }
+    // Где светлый оттенок сменяется тёмным, переход короткий: его середина теряется на картине. Стоит он ровно там, где меняется картина.
+    const marks = list.map((c, i) => [q.points[i * 80 / STOPS].point[0], c]), blur = pixels() ? 1 : 7;
+    for (let i = STOPS - 1; i >= 0; i--) if (way[i] !== way[i + 1]) {
+      const a = q.points[i * 80 / STOPS].t, b = q.points[(i + 1) * 80 / STOPS].t, N = 14, spots = Array.from({ length: N + 1 }, (_, n) => { const at = bez(curve, a + (b - a) * n / N), on = look.backdrop(frameRect.left + at[0], frameRect.top + at[1]); return { x: at[0], v: [i, i + 1].map(j => Math.min(SEEN, contrast(main[j], on))) }; });
+      let best = 0, top = -1; for (let n = 0; n <= N + 1; n++) { const v = spots.reduce((sum, s, m) => sum + s.v[m < n ? 0 : 1], 0); if (v > top) { top = v; best = n; } }
+      const x = best === 0 ? spots[0].x : best > N ? spots[N].x : (spots[best - 1].x + spots[best].x) / 2;
+      marks.splice(i + 1, 0, [x - blur, list[i]], [x + blur, list[i + 1]]);
+    }
+    for (const name of ['main', 'mid', 'deep']) { const g = out[name] = ctx.createLinearGradient(x0, 0, x1, 0); let last = 0; for (const [x, c] of marks) g.addColorStop(last = Math.max(last, clamp((x - x0) / (x1 - x0 || 1), 0, 1)), c[name]); }
     return q.paint = out;
   }
   // Centreline, normals and droop wave depend only on size/route geometry.
@@ -1120,8 +1131,10 @@ const Branches = (() => {
       const f = Plasma.column(bed, q.t); if (f < 0) continue;
       const step = bed.s[bed.n - 1] / (bed.n - 1), env = Plasma.between(bed.env, f), lane = (q.j - 1) * env * b.bloom * (.9 + 1.5 * live);
       ctx.globalAlpha = veil(k, .2) * Math.min(1, Math.sin(Math.PI * q.t) * 3); ctx.fillStyle = t.at(q.t).glow;
+      const slim = clamp(env * 1.8, .4, 1); // у элементов ветвь тонкая, и капля не шире неё
+      if (pixels() && slim < .6) continue;
       if (pixels()) { const [x, y] = Plasma.spot(bed, f, Plasma.between(bed.mid, f) + lane); ctx.fillRect(Math.round(x / CELL) * CELL - CELL / 2, Math.round(y / CELL) * CELL - CELL / 2, CELL, CELL); continue; }
-      const edge = side => DROP.map(([along, wide], i) => { const at = clamp(f + q.direction * along * 4.2 * q.size / step, 0, bed.n - 1.001), r = wide * 1.55 * q.size * (1 + .6 * Plasma.noise(q.seed + i * .8 + side * 9, clock * 2.6)); return Plasma.spot(bed, at, Plasma.between(bed.mid, at) + lane * (Plasma.between(bed.env, at) / (env || 1)) + side * r); });
+      const edge = side => DROP.map(([along, wide], i) => { const at = clamp(f + q.direction * along * 4.2 * q.size / step, 0, bed.n - 1.001), r = wide * 1.55 * slim * q.size * (1 + .6 * Plasma.noise(q.seed + i * .8 + side * 9, clock * 2.6)); return Plasma.spot(bed, at, Plasma.between(bed.mid, at) + lane * (Plasma.between(bed.env, at) / (env || 1)) + side * r); });
       const ring = [...edge(1), ...edge(-1).reverse()]; ctx.beginPath();
       ring.forEach((a, i) => { const c = ring[(i + 1) % ring.length], x = (a[0] + c[0]) / 2, y = (a[1] + c[1]) / 2; if (!i) { const z = ring[ring.length - 1]; ctx.moveTo((z[0] + a[0]) / 2, (z[1] + a[1]) / 2); } ctx.quadraticCurveTo(a[0], a[1], x, y); });
       ctx.fill();

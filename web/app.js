@@ -1470,6 +1470,7 @@ function renderLanes() {
   });
   const sig = JSON.stringify([mc, phase(), S.mode, S.mixedPort, S.routing, geo.map(l => [l.key, l.w, l.flow, l.active, l.node && [l.node.title, l.node.sub, l.node.cc]])]);
   let binds = null;
+  const chosen = document.activeElement?.closest?.('#lanesSvg [data-route]')?.getAttribute('data-route'); // узел, выбранный с клавиатуры
   patch('lanesSvg', sig, () => {
     binds = [];
     const defs = s('defs', null, s('filter', { id: 'laneGlow', x: '-20%', y: '-50%', width: '140%', height: '200%' },
@@ -1534,6 +1535,7 @@ function renderLanes() {
       ...end(95, 'pc', 'Компьютер', phase() === 'on' ? (S.mode === 'tun' ? 'весь трафик' : `прокси :${S.mixedPort}`) : phase() === 'revive' ? 'нажмите, чтобы отключить' : 'нажмите, чтобы подключить'),
       ...(lanes.some(l => l.key !== 'tg') ? end(905, 'globe', 'Интернет', ROUTING[S.routing]) : []));
   });
+  if (binds && chosen) $(`#lanesSvg [data-route="${chosen}"]`)?.focus({ preventScroll: true });
   // Кнопка подключения стоит точно на месте узла «Компьютер».
   const lb = $('#lanesBox');
   // Рисунок вписан в блок с полями (viewBox сохраняет пропорции), поэтому место узла считается

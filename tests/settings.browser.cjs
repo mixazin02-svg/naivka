@@ -378,12 +378,13 @@ const server = http.createServer(async (req, res) => {
           assert.equal(await scaled.locator('.pw-px-ring').first().evaluate(e => getComputedStyle(e).animationName), 'none');
           await scaled.emulateMedia({ reducedMotion: 'no-preference' });
           await scaled.locator('.lanes [data-route="direct"]').focus();
-          assert(await scaled.evaluate(() => {
-            const focused = document.activeElement, sample = STATS.samples.at(-1), old = { ...sample };
-            sample.pd *= .7; sample.dd *= 3; renderLanes();
-            const kept = document.activeElement === focused;
-            Object.assign(sample, old); renderLanes(); focused.blur(); return kept;
-          }), 'traffic updates preserve keyboard focus on a pixel route node');
+          assert.equal(await scaled.evaluate(() => {
+            const at = () => document.activeElement.getAttribute('data-route'), sample = STATS.samples.at(-1), old = { ...sample }, delays = PX.delays;
+            sample.pd *= .7; sample.dd *= 3; renderLanes(); const kept = [at()];
+            // Задержка сменилась — схема собрана заново, но выбранный узел остаётся выбранным.
+            const before = document.activeElement; PX.delays = { ...delays, 's-preview-nl': 245 }; renderLanes(); kept.push(at(), before.isConnected ? 'узел не пересобран' : 'новый узел');
+            Object.assign(sample, old); PX.delays = delays; renderLanes(); document.activeElement.blur(); return kept.join() === 'direct,direct,новый узел' || kept.join();
+          }), true, 'traffic updates preserve keyboard focus on a pixel route node');
           await scaled.evaluate(() => { S.experience = { ...S.experience, home: 'compact' }; updateStatusNow(); renderLanes(); }); await scaled.waitForSelector('.panorama .route-node');
         }
         const overflow = await scaled.locator('#main').evaluate(e => e.scrollWidth > e.clientWidth + 2 || e.scrollHeight > e.clientHeight + 2);
