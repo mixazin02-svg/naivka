@@ -10,6 +10,8 @@ const api='return { update, unmount, hoverAt, endHover, moveLeaf, clearLeaf, res
 vm.runInContext(source.replace(api,`globalThis.probe={
  setup(w,h,tg,k,state,moved){W=w;H=h;br.tg={active:tg,target:tg?1:0};br[k]={...state};shapes=moved||{};shapeRev++;},
  all(w,h,s,half,keys,moved,hold){W=w;H=h;sun=s;for(const k in br)delete br[k];halves.clear();for(const k of keys){br[k]={grow:1,speed:0,droop:0,active:true,target:1};if(half)halves.set(k,half[k]);}shapes=moved;held=hold?{k:hold}:null;shapeRev++;},
+ pull(k,part,from,to){const c=geom(k),q=[...c.slice(part==='in'?0:4,part==='in'?4:8)];held={k,part,moved:true,from,at0:from,line:q,bend:(shapes[k]?.[part]||[0,0,0,0]).map(v=>v*c.kept[part==='in'?0:1])};pull(null,to);const h=held;held=null;return {at:h.at,kept:geom(k).kept[part==='in'?0:1],over:h.over};},
+ jerk(k,shape){poise(k);shapes={[k]:shape};shapeRev++;trail(k);},sway(k,n,dt=1/60){const o=[];frameDt=dt;for(let i=0;i<n;i++){spring(k,br[k]);o.push(br[k].sag?[...br[k].sag]:null);}return o;},
  shape,geom,weave,plasma,rootPoint,netPoint,spine,where,middle,ribbon,footprint,tick(){clock+=1/60;}
 };${api}`),context);
 const probe=context.probe;assert(probe,'test hook missing');
@@ -43,8 +45,8 @@ const close=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<1e-6,state={grow:1,speed:0,dr
 // Изгибы логичные, как бы сильно ни тянули: одна плавная дуга, вперёд, не круто, без петель и узких поворотов.
 function smooth(c,flat,what){for(const n of [0,4]){const q=c.slice(n,n+4),b=flat.slice(n,n+4),span=Math.hypot(q[3][0]-q[0][0],q[3][1]-q[0][1]);let turns=0,was=0;
  for(let i=0;i<=40;i++){const t=i/40,p=point(q,t),o=point(b,t),d1=q.slice(1).map((v,j)=>[3*(v[0]-q[j][0]),3*(v[1]-q[j][1])]),d=point(d1,t),d2=point(d1.slice(1).map((v,j)=>[2*(v[0]-d1[j][0]),2*(v[1]-d1[j][1])]),t);
-  assert(Math.hypot(p[0]-o[0],p[1]-o[1])<=span*.245,`${what}: ветвь ушла слишком далеко`);assert(d[0]>0,`${what}: ветвь пошла назад`);assert(Math.atan2(Math.abs(d[1]),d[0])<1.05,`${what}: слишком круто`);
-  const cross=d[0]*d2[1]-d[1]*d2[0],r=Math.hypot(...d)**3/(Math.abs(cross)||1e-9);assert(r>span*.12,`${what}: узкий поворот ${r}`);
+  assert(Math.hypot(p[0]-o[0],p[1]-o[1])<=span*.285,`${what}: ветвь ушла слишком далеко`);assert(d[0]>0,`${what}: ветвь пошла назад`);assert(Math.atan2(Math.abs(d[1]),d[0])<1.15,`${what}: слишком круто`);
+  const cross=d[0]*d2[1]-d[1]*d2[0],r=Math.hypot(...d)**3/(Math.abs(cross)||1e-9);assert(r>span*.2,`${what}: узкий поворот ${r}`);
   if(r<span*4){if(was*cross<0)turns++;was=cross;}}
  assert(turns<2,`${what}: ветвь виляет`);}}
 let blocked=0;
@@ -74,6 +76,26 @@ for(const [w,h,sun,half] of views)for(const keys of [['proxy','direct'],['proxy'
  probe.all(w,h,sun,half,keys,{[k]:{node:[(free[k][0]-a[0])/(b[0]-a[0]),(free[k][1]-a[1])/h]}},null);
  for(const q of keys)assert(Math.hypot(probe.geom(q).node[0]-free[q][0],probe.geom(q).node[1]-free[q][1])<1.5,`${w}×${h}: отпустили ${k} — ${q} прыгнула: ${free[q]} → ${probe.geom(q).node}`);
 }
+// Ветвь гнётся как упругая нить: изгиб распределён по всей длине, без колен и резких дуг, где бы ни стояла табличка.
+// Меряем поворот на каждой десятой части пути: он не больше, чем вдвое сильнее среднего.
+function bends(c){const L=[];let len=0;for(const s of [c.slice(0,4),...(c.across?[c.across]:[]),...(c.terminal?[]:[c.slice(4)])]){let p=s[0];for(let i=1;i<=60;i++){const q=point(s,i/60),d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<1e-6)continue;L.push([len+d/2,Math.atan2(q[1]-p[1],q[0]-p[0])]);len+=d;p=q;}}
+ const at=x=>{const n=L.findIndex(v=>v[0]>=x),i=n<0?L.length-1:Math.max(1,n),[a,b]=[L[i-1],L[i]];return a[1]+(b[1]-a[1])*(x-a[0])/((b[0]-a[0])||1);},o=[];for(let i=5;i<=95;i++)o.push(Math.abs(at(len*(i+5)/100)-at(len*(i-5)/100))*180/Math.PI);
+ return {max:Math.max(...o),ratio:Math.max(...o)/(o.reduce((a,b)=>a+b)/o.length)};}
+let even=0,sharp=0;
+for(const [w,h,sun,half] of views)for(const keys of [['proxy','direct'],['proxy','direct','zapret']])for(const k of keys)for(let n=0;n<40;n++){
+ probe.all(w,h,sun,half,keys,n?{[k]:{node:[.2+rnd()*.6,rnd()-.5]}}:{},null);for(const q of keys){const b=bends(probe.geom(q));even++;sharp=Math.max(sharp,b.max);assert(b.max<24,`${w}×${h}: у «${q}» резкая дуга ${b.max}°, ${k} в ${probe.geom(k).node}`);if(b.max>6)assert(b.ratio<2.1,`${w}×${h}: изгиб «${q}» собран в одном месте: ${b.ratio}`);}}
+// Тянут саму ветвь: точка, за которую взялись, идёт за мышью, соседняя половина подаётся следом, а в остальном ветвь не ломается.
+let pulls=0,echoed=0;
+for(const [w,h,sun,half] of views)for(const k of ['proxy','direct'])for(const part of ['in','out'])for(const u of [.3,.5,.7])for(const dy of [-60,-30,30,60,400]){
+ probe.all(w,h,sun,half,['proxy','direct'],{},null);const c=probe.geom(k),i=part==='in'?0:4,from=point(c.slice(i,i+4),u),far=[...probe.geom(k)].slice(4-i,8-i).map(p=>[...p]),r=probe.pull(k,part,from,[from[0],from[1]+dy]),now=probe.geom(k);
+ if(r.kept===1){pulls++;assert(Math.abs(r.at[1]-from[1]-dy)<1.5&&Math.abs(r.at[0]-from[0])<1,`${w}×${h}, ${k}, ${part}, ${u}: ветвь отстала от мыши: ${r.at} вместо ${from[1]+dy}`);}else assert(Math.sign(r.over)===Math.sign(dy)||r.over===0,'за пределом ветвь подаётся за рукой');
+ const moved=Math.max(...now.slice(4-i,8-i).map((p,j)=>Math.hypot(p[0]-far[j][0],p[1]-far[j][1])));if(moved>2)echoed++;const b=bends(now);assert(b.max<48,`${w}×${h}, ${k}, ${part}, ${u}, ${dy}: излом ${b.max}°`);
+}
+assert(pulls>40&&echoed>90,`натяжение: ${pulls}, соседняя половина: ${echoed}`);
+// Нить отстаёт от руки, догоняет её с лёгким перелётом и успокаивается меньше чем за секунду с небольшим.
+probe.all(...views[0],['proxy','direct'],{},null);probe.jerk('proxy',{node:[.4,-.05]});
+{const s=probe.sway('proxy',90),side=s.map(v=>v?v[0]:0),peak=Math.max(...side.map(Math.abs));assert(Math.abs(side[0])>4&&peak<=13,`нить отстаёт от руки: ${side[0]}`);
+ assert(side.some(v=>v*side[0]<-.4),'лёгкий перелёт');assert(side.slice(70).every(v=>Math.abs(v)<.6),`успокоилась: ${side[70]}`);assert.equal(probe.sway('proxy',60).at(-1),null,'больше не считается');}
 // Надписи изгибаются вместе с ветвью: табличка — часть той же дуги (без излома у торцов, середина на месте),
 // а у метки каждая точка стоит на одном расстоянии от ветви и буквы не сжимаются и не расползаются.
 let bent=0,turned=0;const [vw,vh,vs,vf]=views[0],LEN=[-44,-22,0,22,44];

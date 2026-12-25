@@ -21,12 +21,12 @@ window.Plasma = (() => {
       mid: new Float32Array(n), D: new Float32Array(n * ROWS), seen: new Uint8Array(n * ROWS), sink: 0 };
   }
   // Насколько середину плазмы уводит в сторону в месте s.
-  const sway = (s, m) => m.bloom * (3.2 + 5 * m.life) * (noise((s - m.flow * .35) / 92 + m.seed, m.time * .34) * 1.05 + noise((s - m.flow * .7) / 37 + m.seed * 3, m.time * .7 + 50) * .5);
+  const sway = (s, m) => m.bloom * (3.2 + 5 * m.life) * (noise((s - m.flow * .35) / 150 + m.seed, m.time * .34) * 1.1 + noise((s - m.flow * .7) / 74 + m.seed * 3, m.time * .6 + 50) * .32);
   // Один кадр: m — { time, flow, life, bloom, seed, lean, shake, clumps: [[s, сила]…], calm: s => 0…1 }.
   function stir(q, m) {
     const { n, s, env, mid, D } = q; q.sink = m.droop;
     for (let i = 0; i < n; i++) {
-      const e = env[i], hush = m.calm ? m.calm(q.t[i]) : 1, c = mid[i] = e * hush * (sway(s[i], m) + (m.shake ? Math.sin(s[i] / 22 - m.time * 21) * m.shake * 8 : 0));
+      const e = env[i], hush = m.calm ? m.calm(q.t[i]) : 1, c = mid[i] = e * hush * (sway(s[i], m) + (m.shake ? Math.sin(s[i] / 48 - m.time * 13) * m.shake * 4.5 : 0));
       let heat = 0; for (const [at, size] of m.clumps) { const d = (s[i] - at) / 13; if (d * d < 9) heat += size * Math.exp(-d * d); }
       const body = e * m.bloom * ((1.9 + 1.4 * m.life) * (1 + 1.1 * noise((s[i] - m.flow) / 58 + m.seed * 7, m.time * .5 + 9)) + Math.min(1.5, heat) * (1.4 + 1.2 * m.life)), rough = Math.sqrt(e) * m.bloom * hush * (7 + 3.6 * m.life), row = i * ROWS;
       for (let j = 0; j < ROWS; j++) {
