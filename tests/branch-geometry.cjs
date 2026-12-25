@@ -112,5 +112,21 @@ for(const speed of [0,2e4,1.2e6]){const seen=[];
  spread[speed]=seen.reduce((a,b)=>a+b,0)/seen.length;const mean=spread[speed];if(speed>1e6)assert(Math.sqrt(seen.reduce((a,b)=>a+(b-mean)**2,0)/seen.length)>mean*.25,'толщина плазмы неровная');
 }
 assert(spread[0]<spread[2e4]&&spread[2e4]<spread[1.2e6],`чем больше трафика, тем больше плазмы: ${JSON.stringify(spread)}`);
+// «Никогда не проси об этом»: направляющие взлома выходят из элемента, идут рядом с плазмой и не задевают надписи; скобки смыкаются у самой таблички.
+let rails=0;
+{class Path{constructor(){this.lines=[];}moveTo(x,y){this.lines.push([[x,y]]);}lineTo(x,y){this.lines.at(-1).push([x,y]);}}
+ context.Path2D=Path;vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../web/hack-net.js'),'utf8'),context);const Net=context.window.HackNet,drawn=[];
+ const ctx={globalAlpha:1,save(){},restore(){},beginPath(){this.path=new Path();},moveTo(x,y){this.path.moveTo(x,y);},lineTo(x,y){this.path.lineTo(x,y);},stroke(path){drawn.push(path||this.path);}};
+ for(const key of ['proxy','direct'])for(const moved of [{},{proxy:{node:[.6,-.2]},direct:{node:[.35,.25]}}]){
+  probe.all(vw,vh,vs,vf,['tg','proxy','direct','zapret'],moved,null);const {beds}=probe.plasma(key);drawn.length=0;Net.rail(ctx,beds,'#fff',1);assert.equal(drawn.length,beds.length*2);
+  beds.forEach((bed,b)=>{const axis=[];for(let f=0;f<=bed.n-1.001;f+=.1)axis.push(Plasma.spot(bed,f,0));const off=([x,y])=>Math.min(...axis.map(a=>Math.hypot(a[0]-x,a[1]-y)));
+   const [line,notch]=[drawn[b*2].lines,drawn[b*2+1].lines];assert.equal(line.length,2);assert(notch.length>4,'засечек '+notch.length);
+   for(const l of line){assert(off(l[0])<.5&&off(l.at(-1))<2.5,`направляющая висит отдельно: ${off(l[0])}, ${off(l.at(-1))}`);assert(Math.max(...l.map(off))>14,'направляющая идёт сбоку от плазмы');}
+   for(const p of [...line,...notch].flat()){assert(p.every(Number.isFinite));assert(off(p)<21.2,`линия взлома дотянулась до надписи: ${off(p)}`);rails++;}
+  });
+  const q=probe.ribbon(key,.5,0,140);
+  for(const taken of [.3,1]){drawn.length=0;Net.brackets(ctx,q,140,32,'#fff',taken);const [{lines}]=drawn;assert.equal(lines.length,4);
+   const gap=Math.max(...lines.flat().map(([x,y])=>Math.hypot(x-q.mid[0],y-q.mid[1])))-Math.hypot(70,16);assert(taken<1?gap>8:gap<9,`скобки: ${taken}, ${gap}`);}
+ }}
 const each=(Date.now()-started)/places;
-console.log(`${cases} branch geometry cases: max error ${maxError}; 120 warm frames: 0 normal recalculations, outline buffers reused; ${places} plate positions, ${each.toFixed(1)} ms each; ${bent} bent labels; ${frames} plasma frames, ${contours} contours`);
+console.log(`${cases} branch geometry cases: max error ${maxError}; 120 warm frames: 0 normal recalculations, outline buffers reused; ${places} plate positions, ${each.toFixed(1)} ms each; ${bent} bent labels; ${frames} plasma frames, ${contours} contours; ${rails} rail points`);

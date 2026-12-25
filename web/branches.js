@@ -1011,6 +1011,8 @@ const Branches = (() => {
     }
   }
   const pixels = () => !!sun && document.documentElement.dataset.skin === 'blocks';
+  // «Никогда не проси об этом»: поверх веток — сеть взлома (hack-net.js).
+  const hacked = () => !!sun && document.documentElement.dataset.skin === 'gold' && window.HackNet;
   const CELL = 4;
   // Срезы плазмы: от рваного края к середине. Чем сильнее поток, тем дальше они друг от друга — иначе середина слилась бы в пятно.
   const TONES = ['deep', 'mid', 'main'], levels = b => [0, 2.2 + 1.8 * vigour(b), 4.6 + 4.6 * vigour(b)];
@@ -1049,7 +1051,7 @@ const Branches = (() => {
     for (const lf of leaves.values()) if (lf.b === k && lf.base && !lf.over && lf.pos && !lf.el.classList.contains('drag') && lf.el.getClientRects().length) {
       // Метка едет на новое место плавно — нитка тянется за ней.
       const base = b.bloom > .01 && core(k, lf.t) || [lf.base[0], lf.base[1] + b.droop * Math.sin(Math.PI * lf.t * 2) ** 2 * 14], r = lf.el.getBoundingClientRect(), a = lf.rib?.mid[2] || 0, in_ = lf.side * (lf.h / 2 - 1);
-      thread(base, [r.left - frameRect.left + r.width / 2 + Math.sin(a) * in_, r.top - frameRect.top + r.height / 2 - Math.cos(a) * in_], t.at(lf.t), !dead && lf.el.dataset.flow === 'true');
+      lf.pin = base; thread(base, [r.left - frameRect.left + r.width / 2 + Math.sin(a) * in_, r.top - frameRect.top + r.height / 2 - Math.cos(a) * in_], t.at(lf.t), !dead && lf.el.dataset.flow === 'true');
     }
     const more = badges.get(k); if (more?.away) thread(b.bloom > .01 && core(k, more.t) || more.base, [more.base[0] + more.dx + more.w / 2, more.base[1] + more.dy + more.h / 2], t.at(more.t));
     ctx.restore();
@@ -1065,6 +1067,7 @@ const Branches = (() => {
     else {
       if (b.bloom > .01) {
         const { beds } = plasma(k);
+        if (hacked()) HackNet.rail(ctx, beds, t.main, b.bloom);
         levels(b).forEach((level, i) => {
           if (i === 2) { ctx.fillStyle = t.main; for (const rope of weave(k)) { outline(rope, gap); ctx.fill(); } } // волокна: внутри плазмы и рядом с ней
           ctx.fillStyle = t[TONES[i]]; for (const bed of beds) { Plasma.trace(bed, level, ctx); ctx.fill('evenodd'); }
@@ -1074,6 +1077,25 @@ const Branches = (() => {
     }
     ctx.restore();
     if (parts[k]?.length) drawDrops(k, t);
+  }
+  // Узел захвачен, когда ветвь до него дошла: скобки сходятся один раз.
+  const taken = {};
+  function drawFrames(time) {
+    const hold = (id, k, wait) => { if (br[k].grow < ready()) { delete taken[id]; return 0; } taken[id] ??= time + wait; return still() ? 1 : clamp((time - taken[id]) / 620, 0, 1); };
+    let net = 0, far = null;
+    for (const k in br) {
+      if (geom(k).terminal) continue;
+      const v = hold(k, k, 0); if (!v) continue;
+      const dead = data.offline || !br[k].active || br[k].wilt, t = paint(k, time, dead), el = nodesEl.querySelector(`.route-node[data-key="${k}"]`); if (!el?.offsetWidth) continue;
+      ctx.save(); ctx.globalAlpha = dead ? .5 : veil(k, .3);
+      const q = curveSamples(k); if (geom(k).across && q.plateWidth !== el.offsetWidth) { q.plateWidth = el.offsetWidth; q.plate = ribbon(k, middle(k), 0, el.offsetWidth); }
+      if (q.plate) HackNet.brackets(ctx, q.plate, el.offsetWidth, el.offsetHeight, t.at(.5).main, v);
+      ctx.restore();
+      if (v > net && !dead) { net = v; far = t.at(1).main; }
+    }
+    if (leavesVisible) for (const lf of leaves.values()) if (lf.pin && lf.base && !lf.over && br[lf.b]?.grow > ready() && !lf.el.classList.contains('drag')) { ctx.save(); ctx.globalAlpha = veil(lf.b, .3); const t = paint(lf.b, time, data.offline).at(lf.t); HackNet.clamp(ctx, lf.pin, t.main, t.glow); ctx.restore(); }
+    const end = nodesEl.querySelector('.br-node[data-key="net"]');
+    if (end?.offsetWidth && far) { const [x, y] = netPoint(); HackNet.corners(ctx, x, y, end.offsetHeight / 2, far, hold('net', Object.keys(br).find(k => br[k].grow >= ready() && !geom(k).terminal), 420)); }
   }
   // Сгустки бегут по плазме: загрузка — к компьютеру (t уменьшается), отдача — к интернету. Размер и ход у каждого свои.
   function feed(k) {
@@ -1193,6 +1215,7 @@ const Branches = (() => {
     const order = ['tg', 'zapret', 'proxy', 'direct'];
     for (const k of order) drawThreads(k, time);
     for (const k of order) drawBranch(k, time);
+    if (hacked()) drawFrames(time);
     drawPulses(time);
     cutHoles();
     drawGrip(time);

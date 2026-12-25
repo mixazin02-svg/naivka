@@ -52,35 +52,57 @@
   --fill: rgba(230, 174, 76, .1); --fill-hover: rgba(230, 174, 76, .22); --field: #161514; --field-in: #0b0b0b; --pick: #e6ae4c; --pick-ink: #15110a;
 }
 :root[data-scene="gold"][data-scene][data-scene] body { --on-sky: #f7ecd2; --on-sky-soft: #d9c9a5; }
-:root[data-scene="gold"][data-scene][data-scene] body:not([data-state="on"]) { --on-disc: #e6ae4c; }
+:root[data-scene="gold"][data-scene][data-scene] body { --on-disc: #e6ae4c; } :root[data-scene="gold"][data-scene][data-scene] body[data-state="on"] { --on-disc: #ffdf9f; }
 :root[data-scene="gold"][data-scene][data-scene] body:is([data-state="err"], [data-state="blocked"]) { --on-disc: #ffd9cf; }
-[data-art="gold"] .sky-night { background: #0b0b0b; }
-.scene[data-art="gold"] { --t0: #26231e; --t1: #1f1d1a; --t2: #232120; --t3: #191817; --t4: #1d1c1a; --t5: #151413; --t6: #100f0f; --edge: rgba(230, 174, 76, .07);
-  --g0: #2f2b24; --g1: #262320; --g2: #1f1d1b; --g3: #1a1917; --g4: #211f1c; --g5: #29261f; --city: #14130f; --win-a: #5b4a28; --win-b: #1c1a15; --hud: #6d5529; }
-.scene[data-art="gold"][data-mood="wait"] { --t0: #8d6529; --t1: #654a22; --t2: #48371c; --t3: #302617; --t4: #231d14; --t5: #181511; --t6: #110f0d; --edge: rgba(230, 174, 76, .1);
-  --city: #15120c; --win-a: #c08f3c; --win-b: #3a2f1a; --hud: #e6ae4c; }
-.scene[data-art="gold"][data-mood="on"] { --t0: #f1c169; --t1: #cf963c; --t2: #9d6d29; --t3: #6c4b1f; --t4: #453218; --t5: #281f13; --t6: #15120d; --edge: rgba(255, 220, 150, .13);
-  --g0: #ffdf9f; --g1: #f3bf62; --g2: #d9992f; --g3: #b67a20; --g4: #d59531; --g5: #f7cb78; --city: #1a140a; --win-a: #ffd27a; --win-b: #b07d2f; --hud: #ffdf9f; }
-.scene[data-art="gold"][data-mood="err"] { --t0: #8f3a2a; --t1: #6c2d22; --t2: #4d221b; --t3: #351a16; --t4: #251412; --t5: #19100f; --t6: #110d0c; --edge: rgba(255, 150, 120, .08);
-  --g0: #b0493a; --g1: #933a2e; --g2: #762d24; --g3: #5f241d; --g4: #7a2f26; --g5: #a34336; --city: #170d0b; --win-a: #a34336; --win-b: #2b1512; --hud: #b0493a; }
+[data-art="gold"] .sky-night { background: #0b0a09; }
+/* Почти всё чёрное и дымное; золото — только свет у горизонта, рёбра и тонкие линии. s — пласты смога сверху вниз, t — грани у кнопки. */
+.scene[data-art="gold"] { --s0: #0d0c0b; --s1: #100f0d; --s2: #13110e; --s3: #171410; --s4: #1c1812; --s5: #221c14; --shaft: rgba(230, 174, 76, .012);
+  --far: #12100d; --far-lit: #171410; --pier: #0f0e0c; --pier-lit: #15120e; --mid: #0c0b0a; --mid-lit: #12100d; --d0: #110f0c; --d1: #0e0d0b; --d2: #14110d; --rib: rgba(230, 174, 76, .07); --edge: transparent; --net: rgba(230, 174, 76, .1); --net-on: #4a3b20; --net-core: #0f0e0c;
+  --t0: rgba(230, 174, 76, .035); --t1: rgba(230, 174, 76, .02); --t2: rgba(230, 174, 76, .01); --t3: transparent;
+  --g0: #1d1a15; --g1: #191713; --g2: #141210; --g3: #110f0d; --g4: #161411; --g5: #1b1814; --r0: #a37c3b; --r1: #7c5e2d; --r2: #5a4522; --win-a: #6d5529; --win-b: #2b2417; --hud: #8d6d35; --cell: #2a241a; }
+.scene[data-art="gold"][data-mood="wait"] { --s1: #15110c; --s2: #1f170e; --s3: #2d2011; --s4: #3e2b15; --s5: #523819; --shaft: rgba(230, 174, 76, .03);
+  --far: #1c150d; --far-lit: #271c10; --mid-lit: #17110a; --pier: #17110b; --pier-lit: #241a0f; --d0: #1b140c; --d1: #15100a; --d2: #20170d; --rib: rgba(230, 174, 76, .12); --edge: rgba(230, 174, 76, .03); --net: rgba(230, 174, 76, .3); --net-on: #c08f3c; --net-core: #1a140c;
+  --t0: rgba(230, 174, 76, .12); --t1: rgba(230, 174, 76, .07); --t2: rgba(230, 174, 76, .03);
+  --g0: #2d2315; --g1: #241c12; --g2: #1a150e; --g3: #15110c; --g4: #1e180f; --g5: #2a2014; --r0: #f0c06a; --r1: #c08f3c; --r2: #8a672c; --win-a: #c08f3c; --win-b: #4a3a1c; --hud: #e6ae4c; --cell: #3a2f1a; }
+.scene[data-art="gold"][data-mood="on"] { --s0: #110c08; --s1: #1f1309; --s2: #33200e; --s3: #482b10; --s4: #623c13; --s5: #80521b; --shaft: rgba(255, 200, 110, .055);
+  --far: #2a1a0c; --far-lit: #3a2510; --pier: #1f1409; --pier-lit: #3a240d; --mid: #140d07; --mid-lit: #24180c; --d0: #221709; --d1: #1a1209; --d2: #2a1c0b; --rib: rgba(255, 214, 140, .15); --edge: rgba(255, 220, 150, .03); --net: rgba(255, 220, 150, .24); --net-on: #d9a344; --net-core: #1a120a;
+  --t0: rgba(255, 176, 74, .17); --t1: rgba(255, 176, 74, .1); --t2: rgba(255, 176, 74, .05); --t3: rgba(255, 176, 74, .02);
+  --g0: #4a3516; --g1: #3a2911; --g2: #291d0d; --g3: #1e160b; --g4: #302210; --g5: #433014; --r0: #ffe2a6; --r1: #e6ae4c; --r2: #a87829; --win-a: #ffd27a; --win-b: #a5752c; --hud: #ffdf9f; --cell: #e6ae4c; }
+.scene[data-art="gold"][data-mood="err"] { --s1: #150d0b; --s2: #20110e; --s3: #311712; --s4: #451e17; --s5: #5d271d; --shaft: rgba(255, 120, 90, .03);
+  --far: #1c100d; --far-lit: #28140f; --pier: #180d0b; --pier-lit: #28130f; --mid: #0f0a09; --mid-lit: #1b0f0c; --d0: #1c100d; --d1: #150c0a; --d2: #22120e; --rib: rgba(255, 130, 100, .12); --edge: rgba(255, 150, 120, .03); --net: rgba(255, 130, 100, .2); --net-on: #8f3a2a; --net-core: #180d0b;
+  --t0: rgba(237, 119, 115, .16); --t1: rgba(237, 119, 115, .08); --t2: rgba(237, 119, 115, .04);
+  --g0: #3c1914; --g1: #301410; --g2: #220f0c; --g3: #190c0a; --g4: #28110e; --g5: #381712; --r0: #ff9d86; --r1: #d4604c; --r2: #8f3a2a; --win-a: #a34336; --win-b: #3a1a14; --hud: #d4604c; --cell: #6c2d22; }
+[data-art="gold"] .smog .s0 { fill: var(--s0); } [data-art="gold"] .smog .s1 { fill: var(--s1); } [data-art="gold"] .smog .s2 { fill: var(--s2); } [data-art="gold"] .smog .s3 { fill: var(--s3); } [data-art="gold"] .smog .s4 { fill: var(--s4); } [data-art="gold"] .smog .s5 { fill: var(--s5); }
+[data-art="gold"] .shaft { fill: var(--shaft); }
+[data-art="gold"] .far-city .far { fill: var(--far); } [data-art="gold"] .far-lit { fill: var(--far-lit); } [data-art="gold"] .pier { fill: var(--pier); } [data-art="gold"] .pier-lit { fill: var(--pier-lit); }
+[data-art="gold"] .city .mid { fill: var(--mid); } [data-art="gold"] .mid-lit { fill: var(--mid-lit); } [data-art="gold"] .town > path:first-child { fill: var(--ground); }
+[data-art="gold"] .deck .d0 { fill: var(--d0); } [data-art="gold"] .deck .d1 { fill: var(--d1); } [data-art="gold"] .deck .d2 { fill: var(--d2); } [data-art="gold"] .deck :is(.hang, .rim) { fill: #0b0a09; }
+[data-art="gold"] :is(.rib, .mast, .win) { fill: none; } [data-art="gold"] .rib { stroke: var(--rib); } [data-art="gold"] .mast { stroke: var(--mid); stroke-width: 2.4; }
+[data-art="gold"] .win { stroke-width: 4; } [data-art="gold"] .win-a { stroke: var(--win-a); stroke-dasharray: 3 8 3 19 3 8; } [data-art="gold"] .win-b { stroke: var(--win-b); stroke-dasharray: 3 8 3 8 3 30; transition-delay: .5s; }
 .facets path { stroke: var(--edge); stroke-width: 1; }
-.facets .t0 { fill: var(--t0); transition-delay: 0.00s; } .facets .t1 { fill: var(--t1); transition-delay: 0.07s; } .facets .t2 { fill: var(--t2); transition-delay: 0.14s; } .facets .t3 { fill: var(--t3); transition-delay: 0.21s; } .facets .t4 { fill: var(--t4); transition-delay: 0.28s; } .facets .t5 { fill: var(--t5); transition-delay: 0.35s; } .facets .t6 { fill: var(--t6); transition-delay: 0.42s; }
-.gem .g0 { fill: var(--g0); } .gem .g1 { fill: var(--g1); } .gem .g2 { fill: var(--g2); } .gem .g3 { fill: var(--g3); } .gem .g4 { fill: var(--g4); } .gem .g5 { fill: var(--g5); }
-.gem .g-in { opacity: .82; }
-.hud .hud-line { fill: none; stroke: var(--hud); stroke-width: 2.4; } .hud .hud-dot { fill: var(--hud); }
-.city .far { fill: var(--city); } .city .win-a { fill: var(--win-a); } .city .win-b { fill: var(--win-b); transition-delay: .5s; }
-[data-art="gold"] .town { fill: var(--ground); }
-/* По краям картина темнее: свет держится у кнопки, а подписи читаются. */
-.scene[data-art="gold"]::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .8s; background: linear-gradient(90deg, rgba(11, 11, 11, .92) 12%, rgba(11, 11, 11, .55) 34%, transparent 46% 62%, rgba(11, 11, 11, .6) 82%, rgba(11, 11, 11, .85)); }
-.scene[data-art="gold"][data-mood="on"]:not(.away):not(.simple-on)::after { opacity: 1; }
-.scene[data-art="gold"].away::after { opacity: 1; background: linear-gradient(90deg, rgba(11, 11, 11, .86), rgba(11, 11, 11, .5) 36%, transparent 58%); } /* название раздела не теряется на светлых гранях */
+.facets .t0 { fill: var(--t0, transparent); transition-delay: 0.00s; } .facets .t1 { fill: var(--t1, transparent); transition-delay: 0.07s; } .facets .t2 { fill: var(--t2, transparent); transition-delay: 0.14s; } .facets .t3 { fill: var(--t3, transparent); transition-delay: 0.21s; } .facets .t4 { fill: var(--t4, transparent); transition-delay: 0.28s; } .facets .t5 { fill: var(--t5, transparent); transition-delay: 0.35s; } .facets .t6 { fill: var(--t6, transparent); transition-delay: 0.42s; }
+.gem .g-in.g0 { fill: var(--g0); } .gem .g-in.g1 { fill: var(--g1); } .gem .g-in.g2 { fill: var(--g2); } .gem .g-in.g3 { fill: var(--g3); } .gem .g-in.g4 { fill: var(--g4); } .gem .g-in.g5 { fill: var(--g5); }
+.gem :is(.g-out.g0, .g-out.g5) { fill: var(--r0); } .gem :is(.g-out.g1, .g-out.g4) { fill: var(--r1); } .gem :is(.g-out.g2, .g-out.g3) { fill: var(--r2); }
+/* Сеть: от кнопки по рёбрам граней к узлам. Захватываются по очереди — чем дальше, тем позже. */
+.net .link { fill: none; stroke: var(--net); stroke-width: 1; vector-effect: non-scaling-stroke; } .net .spot { fill: var(--net-core); stroke: var(--net-on); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.net path { transition: stroke .5s, fill .5s; } .net .n0 { transition-delay: 0.10s; } .net .n1 { transition-delay: 0.26s; } .net .n2 { transition-delay: 0.42s; } .net .n3 { transition-delay: 0.58s; } .net .n4 { transition-delay: 0.74s; } .net .n5 { transition-delay: 0.90s; }
+.hud .hud-line { fill: none; stroke: var(--hud); stroke-width: 2.4; } .hud .cell { fill: var(--cell); transition-delay: calc(var(--i) * 22ms); }
+/* Поиск: пока подключаемся, кнопка разобрана на грани, а по прицелу ходит луч. Нашли — грани сходятся, экран проходит луч сканера. */
+.hud .hud-probe { fill: none; stroke: var(--hud); stroke-width: 1.6; opacity: 0; } .shards .shard { fill: var(--r0); opacity: 0; }
+.gem path { transition: transform .5s cubic-bezier(.3, 1.4, .5, 1), fill .7s; } .scene[data-mood="wait"] .gem path { transform: translate(var(--dx), var(--dy)); }
+.scan { left: 0; top: 0; width: 220px; height: 100%; opacity: 0; transform: translateX(-220px); background: linear-gradient(90deg, transparent, rgba(255, 208, 122, .11) calc(100% - 3px), #e6ae4c 0 calc(100% - 1px), transparent 0); }
+/* Чертёж крыльев: сплошной линией — пока ждём подключения; дальше остаётся едва заметным. */
+.wings { opacity: .42; } .wings path { fill: none; stroke: var(--hud); stroke-width: 1; vector-effect: non-scaling-stroke; } .wings .plan { opacity: .3; } .wings .covert { opacity: .55; } .wings .wing-l { transform: scaleX(-1); }
+.scene[data-mood="wait"] .wings { opacity: .9; } .scene[data-mood="on"] .wings { opacity: .16; } .scene:is(.away, [data-mood="on"][data-pano]) .wings { opacity: 0; }
+.scene[data-art="gold"][data-mood="on"]:not([data-pano], .away, .simple-on)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(11, 11, 11, .9) 14%, rgba(11, 11, 11, .55) 32%, transparent 44%); } /* полная схема: заголовок лежит прямо на городе */
+@media (max-width: 760px) { .scene[data-art="gold"][data-mood="on"]:not([data-pano], .away, .simple-on)::after { display: none; } }
+.scene[data-art="gold"].away::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(11, 11, 11, .8), rgba(11, 11, 11, .4) 36%, transparent 58%); } /* название раздела не теряется в смоге */
 :root[data-scene="gold"][data-scene][data-scene] .home-pulse .btn { text-transform: none; }
 /* Прицел вокруг кнопки заменяет кольцо. */
 :root[data-scene="gold"][data-scene][data-scene] :is(.btn.primary.home-connect.home-connect, .simple-power .power.power)::after { display: none !important; }
 :root[data-scene="gold"][data-scene][data-scene][data-bare] .btn.primary.home-connect.home-connect { background: none !important; }
 :root[data-scene="gold"][data-scene][data-scene][data-bare] .btn.primary.home-connect.home-connect::after { display: block !important; inset: 0; border: 0; border-radius: 0; opacity: 1 !important; z-index: -1; animation: none !important; transform: none !important; background: var(--disc) !important; clip-path: polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%); }
 body:has(:is(.home-connect, .simple-power .power):hover) .hud { --hud: #ffdf9f; }
-@media (max-width: 560px) { .scene[data-art="gold"]::after { display: none; } }
 
 /* Срезанный угол с тонкой золотой кромкой — рисунком, без обрезки: списки и подсказки внутри не режутся. */
 :root[data-scene="gold"][data-scene][data-scene] :is(.drawer :is(.card, .panel, .set-card, .set-panel), .home-calm .live-col, .home-launch .notice) { border-radius: 0; clip-path: none; box-shadow: none;
@@ -185,7 +207,12 @@ body:has(:is(.home-connect, .simple-power .power):hover) .hud { --hud: #ffdf9f; 
 /* ---------- движение: пока подключено, картина живёт. Ничего не летает само по себе: едет только то, что держится за канат, ленту или дорогу ---------- */
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-effects="off"]) .scene[data-art="pereval"][data-mood="wait"] .sun { animation: scene-breathe 1.8s ease-in-out infinite alternate; }
-  :root:not([data-effects="off"]) .scene[data-mood="wait"] .hud { animation: hud-seek 2.4s steps(24) infinite; }
+  :root:not([data-effects="off"]) .scene[data-mood="wait"] .hud-probe { opacity: .8; animation: hud-probe 1.7s ease-in-out infinite alternate; }
+  :root:not([data-effects="off"]) .scene[data-mood="wait"] .net .spot { animation: net-seek 1.8s linear infinite; } .net .spot.n0 { animation-delay: 0.00s !important; } .net .spot.n1 { animation-delay: 0.18s !important; } .net .spot.n2 { animation-delay: 0.36s !important; } .net .spot.n3 { animation-delay: 0.54s !important; } .net .spot.n4 { animation-delay: 0.72s !important; } .net .spot.n5 { animation-delay: 0.90s !important; }
+  :root:not([data-effects="off"]) .scene.risen .net .spot { animation: net-take .7s ease-out backwards; }
+  :root:not([data-effects="off"]) .scene.risen .shard { animation: shard-in .62s calc(var(--i) * 16ms) cubic-bezier(.5, 0, .9, .6) backwards; }
+  :root:not([data-effects="off"]) .scene.risen .scan { animation: scan-by 1.150s .35s cubic-bezier(.4, 0, .5, 1) backwards; }
+  :root:not([data-effects="off"]) .scene[data-mood="wait"] .hud .cell { animation: cell-run 1.5s calc(var(--i) * 50ms - 1.5s) linear infinite; }
   :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="pereval"][data-mood="on"] .cabin { animation: cabin-ride 56s linear infinite; }
   :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="gold"][data-mood="on"] .win-b { animation: city-lights 14s steps(1) infinite; }
   :root:is([data-effects="balanced"], [data-effects="full"]) .scene[data-art="flow"][data-mood="on"] .packet { animation: packet-run 9s linear infinite; }
@@ -199,7 +226,12 @@ body:has(:is(.home-connect, .simple-power .power):hover) .hud { --hud: #ffdf9f; 
 @keyframes sun-blink { 0%, 100% { opacity: 1; } 50% { opacity: .75; } }
 @keyframes halo-breathe { from { opacity: .06; } to { opacity: .22; } }
 @keyframes scene-breathe { to { transform: translate(var(--cx), calc(var(--cy) + .82 * var(--r) * 1px)) scale(calc(var(--r) / 100)); } }
-@keyframes hud-seek { from { transform: translate(var(--cx), var(--cy)) scale(calc(var(--r) / 100)) rotate(0); } to { transform: translate(var(--cx), var(--cy)) scale(calc(var(--r) / 100)) rotate(360deg); } }
+@keyframes hud-probe { from { transform: translateY(-128px); } to { transform: translateY(128px); } }
+@keyframes net-seek { 0%, 60%, 100% { fill: var(--net-core); } 12% { fill: var(--net-on); } }
+@keyframes net-take { from { fill: #ffdf9f; stroke: #ffdf9f; } to { fill: var(--net-core); stroke: var(--net-on); } }
+@keyframes shard-in { 0% { opacity: 0; transform: translate(var(--dx), var(--dy)); } 25% { opacity: 1; } 90% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes scan-by { 0% { opacity: 0; transform: translateX(-220px); } 12%, 88% { opacity: 1; } 100% { opacity: 0; transform: translateX(100vw); } }
+@keyframes cell-run { 0%, 30% { fill: var(--r0); } 70%, 100% { fill: var(--cell); } }
 /* Точки лежат на канате: от левой опоры — за правый лес, обратно и за левый. Уезжает кабина всегда из покоя. */
 @keyframes cabin-ride { 0% { transform: translate(1648px, 244px); } 3.058% { transform: translate(1711px, 263px); } 6.117% { transform: translate(1774px, 276px); } 9.223% { transform: translate(1838px, 283px); } 12.33% { transform: translate(1902px, 286px); } 15.39% { transform: translate(1965px, 282px); } 18.5% { transform: translate(2029px, 273px); } 21.65% { transform: translate(2094px, 258px); } 24.76% { transform: translate(2158px, 238px); } 37.72% { transform: translate(2425px, 338px); } 50.68% { transform: translate(2158px, 238px); } 53.79% { transform: translate(2094px, 258px); } 56.94% { transform: translate(2029px, 273px); } 60.05% { transform: translate(1965px, 282px); } 63.11% { transform: translate(1902px, 286px); } 66.21% { transform: translate(1838px, 283px); } 69.32% { transform: translate(1774px, 276px); } 72.38% { transform: translate(1711px, 263px); } 75.44% { transform: translate(1648px, 244px); } 87.72% { transform: translate(1395px, 338px); } 100% { transform: translate(1648px, 244px); } }
 @keyframes packet-run { 0% { transform: translate(600px, 290px); opacity: 0.00; } 9.775% { transform: translate(866px, 297px); opacity: 0.81; } 17.25% { transform: translate(1069px, 302px); opacity: 1.00; } 22.79% { transform: translate(1219px, 305px); opacity: 1.00; } 26.73% { transform: translate(1326px, 307px); opacity: 1.00; } 29.44% { transform: translate(1400px, 308px); opacity: 1.00; } 33.94% { transform: translate(1522px, 303px); opacity: 1.00; } 38.12% { transform: translate(1635px, 291px); opacity: 1.00; } 41.92% { transform: translate(1737px, 273px); opacity: 1.00; } 45.28% { transform: translate(1826px, 252px); opacity: 1.00; } 48.12% { transform: translate(1900px, 231px); opacity: 1.00; } 51.19% { transform: translate(1981px, 210px); opacity: 1.00; } 55.21% { transform: translate(2088px, 189px); opacity: 1.00; } 60% { transform: translate(2217px, 170px); opacity: 1.00; } 65.38% { transform: translate(2362px, 157px); opacity: 1.00; } 71.18% { transform: translate(2520px, 152px); opacity: 1.00; } 78.83% { transform: translate(2728px, 146px); opacity: 1.00; } 85.22% { transform: translate(2901px, 133px); opacity: 1.00; } 90.68% { transform: translate(3048px, 115px); opacity: 0.78; } 95.51% { transform: translate(3179px, 98px); opacity: 0.37; } 100% { transform: translate(3300px, 86px); opacity: 0.00; } }

@@ -30,7 +30,7 @@ window.BranchLook = (() => {
       return { text: shown, x: from(e), font, gap, faint: +c.opacity, drop: (box.fontBoundingBoxAscent - box.fontBoundingBoxDescent) / 2, steps: [...shown].map((_, i, all) => wide(all.slice(0, i).join(''))) };
     });
     const boxes = [...host.querySelectorAll('.svc, .br-disc, .br-chev')].filter(e => e.offsetWidth).map(e => ({ el: e, x: from(e, .5) }));
-    const cut = root.dataset.skin === 'gold' && host.classList.contains('br-node') ? 9 : 0;
+    const cut = root.dataset.skin === 'gold' ? host.classList.contains('br-node') ? 9 : 7 : 0; // в теме «Никогда не проси об этом» все углы срезаны
     return host.look = { key, w, h, texts, boxes, cut, round: Math.min(h / 2, parseFloat(own.borderTopLeftRadius) || 0) };
   }
   const n1 = v => Math.round(v * 10) / 10;

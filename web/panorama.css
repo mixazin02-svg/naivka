@@ -151,12 +151,15 @@
 :root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .live-row .svc { border-radius: 0; clip-path: var(--px-r); background: var(--chip); }
 :root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .live-row .svc svg { stroke: var(--chip-ink); }
 :root[data-scene="blocks"][data-scene][data-scene] .stage-inner.panorama .live-row::after { border-radius: 0; height: 4px; }
-/* «Никогда не проси об этом»: свет бьёт от кнопки, верх уходит в тень — там подписи. */
-.scene[data-art="gold"][data-pano][data-mood="on"]:not(.away):not(.simple-on)::after { background: linear-gradient(180deg, rgba(11, 11, 11, .95) 30px, rgba(11, 11, 11, .74) 130px, transparent 250px); }
+/* «Никогда не проси об этом»: подписи лежат на тёмной плите верхнего города. */
 :root[data-scene="gold"][data-scene][data-scene] .stage-inner.panorama :is(.br-node.route-node, .br-node[data-key="net"], .sysline, .home-parameters > summary) { border-radius: 0; clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }
 :root[data-scene="gold"][data-scene][data-scene] .stage-inner.panorama .stage-help, :root[data-scene="gold"][data-scene][data-scene] .stage-inner.panorama .home-server-link { border-radius: 0; }
 :root[data-scene="gold"][data-scene][data-scene] .stage-inner.panorama .br-node .br-disc { border-radius: 0; clip-path: polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%); }
 :root[data-scene="gold"][data-scene][data-scene] .stage-inner.panorama .live-row::after { border-radius: 0; }
+:root[data-scene="gold"][data-scene][data-scene] .stage-inner.panorama .br-leaf-body { border-radius: 0; } :root[data-scene="gold"][data-scene][data-scene] .stage-inner.panorama .br-leaf-body:not(.bent) { clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); }
+:root[data-scene="gold"][data-scene][data-scene] .stage-inner.panorama :is(.br-leaf, .live-row) .svc { border-radius: 0; clip-path: polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%); }
+:root[data-scene="gold"][data-scene][data-scene] .stage-inner.panorama .br-node[data-key="net"] { width: 42px; padding: 0; justify-content: center; clip-path: polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%); }
+:root[data-scene="gold"][data-scene][data-scene] .stage-inner.panorama .br-more { border-radius: 0; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
 /* «Атлас»: маршрут карты сменяют живые дороги. */
 .scene[data-art="atlas"][data-pano][data-mood="on"] :is(.route, .plan, .walker) { opacity: 0; transition: opacity .5s; }
 .scene[data-pano]:not(.away) .packet { display: none; } /* на главной по дорогам и так идёт поток: лишние штрихи рядом выглядели бы оторванными */

@@ -110,6 +110,14 @@ async function layout(p, theme) {
           const r = e.getBoundingClientRect();
           if (r.width && r.right > edge && e.checkVisibility() && !e.closest('[aria-hidden="true"], .conn-wrap, .hills-view')) out.push(e.tagName + '.' + e.className + ' ' + Math.round(r.right - edge));
         }
+        // «Никогда не проси об этом»: только срезанные углы, ни одного скругления.
+        if (document.documentElement.dataset.skin === 'gold') for (const e of document.querySelectorAll('.shell *')) {
+          if (!e.offsetWidth || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || e.closest('svg, .companion, #companion')) continue;
+          for (const part of [null, '::before', '::after']) {
+            const c = getComputedStyle(e, part); if (part && (c.content === 'none' || c.display === 'none' || !+c.opacity) || c.clipPath !== 'none') continue; // форму обрезанного задаёт обрезка
+            if ((parseFloat(c.borderTopLeftRadius) || parseFloat(c.borderBottomRightRadius)) && (c.backgroundColor !== 'rgba(0, 0, 0, 0)' || c.backgroundImage !== 'none' || parseFloat(c.borderTopWidth))) out.push('скругление: ' + e.tagName + '.' + e.className + (part || ''));
+          }
+        }
         return out.slice(0, 4);
       });
       if (bad.length) problems.push(`${theme} ${view} ${width}: ${bad.join('; ')}`);
