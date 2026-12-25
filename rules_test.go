@@ -58,7 +58,7 @@ keyword:ads
 }
 
 func TestRoundTrip(t *testing.T) {
-	src := []Rule{{"domain", "youtube.com", "proxy"}, {"ip", "10.0.0.0/8", "direct"}, {"process", "My App.exe", "block"}, {"domain", "xn--p1ai", "direct"}}
+	src := []Rule{{"domain", "youtube.com", "proxy"}, {"ip", "10.0.0.0/8", "direct"}, {"process", "My App.exe", "block"}, {"domain", "xn--p1ai", "direct"}, {"domain", "yandex", "direct"}}
 	res := ParseRules(RulesAsText(src), "proxy")
 	if len(res.Rules) != len(src) || len(res.Errors) != 0 {
 		t.Fatalf("text roundtrip: %+v %v", res.Rules, res.Errors)

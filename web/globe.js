@@ -100,6 +100,7 @@ const Globe = (() => {
     tip.hidden = true;
     box.replaceChildren(cv, tip);
     ctx = cv.getContext('2d');
+    cv.addEventListener('contextrestored', kick); // видеодрайвер перезапустился — холст пуст, рисуем заново
     if (window.ResizeObserver) { ro = new ResizeObserver(resize); ro.observe(box); }
     cv.addEventListener('pointerdown', down);
     cv.addEventListener('pointermove', move);
@@ -218,6 +219,7 @@ const Globe = (() => {
   function frame(now) {
     raf = 0;
     if (!box || !ctx || !W || document.hidden) return;
+    if (Math.min(2, devicePixelRatio || 1) !== dpr) resize(); // окно перенесли на экран с другим масштабом
     const dt = Math.min(0.1, (now - (last || now)) / 1000);
     last = now;
     let busy = false;
@@ -266,6 +268,7 @@ const Globe = (() => {
   function draw(now, dt) {
     const cs = colors();
     R = Math.min(W, H) * 0.42 * view.zoom;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // после сбоя видеодрайвера холст забывает масштаб
     ctx.clearRect(0, 0, W, H);
     const cx = W / 2, cy = H / 2;
     // Атмосфера и диск.

@@ -66,6 +66,17 @@ async function behaviour(p) {
   await p.locator('.rl-chip[data-key="process|chrome.exe"]').dragTo(p.locator('.rl-lane.zapret .rl-list')); await settle(p);
   assert.equal(await p.evaluate(() => S.rules.find(r => r.value === 'chrome.exe').action), 'proxy', 'a program cannot be sent to zapret');
 
+  // Подсказка называет настоящую причину: сайт на сервере из-за правила для всего браузера, а не потому, что «заблокирован».
+  const why = await p.evaluate(() => {
+    const keep = branchLeaves, leaf = { label: 'x', procs: ['Chrome'], exes: ['chrome.exe'] };
+    branchLeaves = { app: { ...leaf, domains: ['example.org'] }, own: { ...leaf, domains: ['youtube.com'] }, ru: { ...leaf, domains: ['example.ru'], exes: ['other.exe'] } };
+    const out = [branchWhy('app', 'proxy')[0], branchWhy('own', 'proxy')[0], branchWhy('app', 'direct')[0]];
+    branchLeaves = keep; return out;
+  });
+  assert.deepEqual(why, ['Ваше правило для программы Chrome: через сервер.', 'Ваше правило: через сервер.', 'Напрямую: открывается из России без сервера.']);
+  // Служебные адреса сервиса — в его же группе: правило для сервиса действует и на них.
+  assert.deepEqual(await p.evaluate(() => ['monium.yandex', 'yastat.net', 'ozonusercontent.com', 'yandex.example'].map(h => serviceOf(h)?.name || '')), ['Яндекс', 'Яндекс', 'Ozon', '']);
+
   // Сводка: подсказка графика под курсором, у каждой дороги свой цвет и подпись.
   await p.evaluate(() => { diagTab = 'now'; go('diag'); }); await p.waitForSelector('.crest path');
   const box = await p.locator('.hills-view').boundingBox();

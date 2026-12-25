@@ -1600,7 +1600,7 @@ const SERVICES = [
   ['ChatGPT', 'openai.com chatgpt.com oaistatic.com oaiusercontent.com'],
   ['Claude', 'claude.ai anthropic.com claude.com'],
   ['Google', 'google.com google.ru gstatic.com googleapis.com googleusercontent.com gvt1.com gvt2.com googleadservices.com'],
-  ['Яндекс', 'yandex.ru yandex.net yandex.com ya.ru yastatic.net yandex.by yandex.kz yandexcloud.net yandex.st'],
+  ['Яндекс', 'yandex.ru yandex.net yandex.com ya.ru yastatic.net yandex.by yandex.kz yandexcloud.net yandex.st yandex.cloud yastat.net yandex'],
   ['ВКонтакте', 'vk.com vk.ru userapi.com vkuserphoto.ru vk-portal.net vkuser.net vk.me'],
   ['Одноклассники', 'ok.ru mycdn.me'],
   ['Mail.ru', 'mail.ru imgsmail.ru mradx.net'],
@@ -1613,7 +1613,7 @@ const SERVICES = [
   ['Netflix', 'netflix.com nflxvideo.net nflximg.net'],
   ['Кинопоиск', 'kinopoisk.ru kp.ru'],
   ['Wildberries', 'wildberries.ru wbstatic.net wb.ru'],
-  ['Ozon', 'ozon.ru ozone.ru'],
+  ['Ozon', 'ozon.ru ozone.ru ozonusercontent.com ozon.com ozon.by ozon.kz'],
   ['Госуслуги', 'gosuslugi.ru'],
   ['Сбер', 'sberbank.ru sber.ru'],
   ['Т-Банк', 'tbank.ru tinkoff.ru'],
@@ -1668,8 +1668,11 @@ let branchLeaves = {};
 function branchWhy(key, b) {
   const e = branchLeaves[key] || { domains: [key], procs: [] };
   const r = S.rules.find(r => r.kind === 'domain' && e.domains.some(h => h === r.value.toLowerCase() || h.endsWith('.' + r.value.toLowerCase())));
+  // Сайт мог пойти этим путём из-за правила для всей программы (например, браузер целиком — через сервер).
+  const app = (e.exes || []).map(procRule).find(p => p?.action === b), said = { proxy: 'через сервер', direct: 'напрямую', zapret: 'через zapret', block: 'блокировать' };
   let why;
-  if (r) why = `Ваше правило: ${{ proxy: 'через сервер', direct: 'напрямую', zapret: 'через zapret', block: 'блокировать' }[r.action]}.`;
+  if (r && (r.action === b || !app)) why = `Ваше правило: ${said[r.action]}.`;
+  else if (app) why = `Ваше правило для программы ${procName(app.value)}: ${said[b]}.`;
   else if (b === 'zapret') why = 'Из списков zapret: его замедляют, zapret обходит это без сервера.';
   else if (S.routing === 'global' && b === 'proxy') why = 'Режим «Всё через сервер».';
   else {
@@ -1725,9 +1728,9 @@ function siteGroups() {
     // Мелочь (до 20 КБ/с и 2 МБ за сеанс) — фоновые запросы и телеметрия: на схеме только шум.
     if (BACKGROUND.test(base) || (t.speed < 20 * 1024 && t.total < 2 * 1024 * 1024)) continue;
     const key = sv ? sv.name : base;
-    const g = groups.get(key) || { key, label: sv ? sv.name : displayDomain(base), domains: [], procs: [], routes: {}, speed: 0, total: 0 };
+    const g = groups.get(key) || { key, label: sv ? sv.name : displayDomain(base), domains: [], procs: [], exes: [], routes: {}, speed: 0, total: 0 };
     if (!g.domains.includes(base)) g.domains.push(base);
-    const pn = procName((t.proc || '').split(/[\\/]/).pop()); if (pn && !g.procs.includes(pn)) g.procs.push(pn);
+    const exe = (t.proc || '').split(/[\\/]/).pop(), pn = procName(exe); if (pn && !g.procs.includes(pn)) g.procs.push(pn); if (exe && !g.exes.includes(exe)) g.exes.push(exe);
     const rb = t.route === 'direct' || t.route === 'zapret' ? t.route : 'proxy';
     g.routes[rb] = (g.routes[rb] || 0) + t.speed + 1;
     g.speed += t.speed || 0; g.total += t.total || 0;
