@@ -60,6 +60,13 @@ const root = path.resolve(__dirname, '..');
     const frames = await page.evaluate(() => [...particleFrames.values()].filter(a => a.length > 2).slice(-2));
     assert.equal(frames.length, 2); assert(frames[1][0] < frames[0][0], 'download must move toward computer');
     assert(frames[1].at(-1) > frames[0].at(-1), 'upload must move toward internet');
+    // Компьютер подвис: событие случилось «позже» кадра, который рисуется. Кадр всё равно рисуется до конца.
+    await page.evaluate(async () => {
+      const real = performance.now; performance.now = () => real.call(performance) + 1200;
+      treeData.phase = 'revive'; renderTree(); treeData.phase = 'on'; renderTree(); performance.now = real;
+      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+    });
+    assert.deepEqual(errors, [], 'a late event must not break the frame'); await page.waitForTimeout(1500);
     assert.equal(await page.locator('.br-node[data-key="net"]').count(), 1, 'routes must share one Internet node');
     assert.equal(await page.locator('.route-node').count(), 4);
     // The branch renderer puts the centre of each icon at its inline left/top.

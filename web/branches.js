@@ -1144,7 +1144,7 @@ const Branches = (() => {
   }
   function drawPulses(time) {
     for (let i = pulses.length - 1; i >= 0; i--) {
-      const q = pulses[i], progress = (time - q.at) / 1300;
+      const q = pulses[i], progress = Math.max(0, time - q.at) / 1300; // после подвисания кадр бывает старше события
       if (progress >= 1 || reduce()) { pulses.splice(i, 1); continue; }
       const b = br[q.k]; if (!b || b.grow < .9) continue;
       const t = q.t + (1 - q.t) * progress, pos = bez(geom(q.k), t);
