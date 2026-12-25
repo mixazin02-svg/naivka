@@ -66,6 +66,7 @@
     if (!metrics) return;
     if (!chart || !metrics.contains(chart)) {
       chart = el('canvas', 'ins-chart', { 'aria-hidden': 'true', width: 240, height: 56 });
+      chart.addEventListener('contextrestored', () => { if (!chartRaf) chartRaf = requestAnimationFrame(drawChart); }); // видеодрайвер перезапустился
       metrics.append(chart);
     }
     chart.hidden = !on();

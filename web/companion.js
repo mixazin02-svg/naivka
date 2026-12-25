@@ -192,27 +192,31 @@ window.Companion = (() => {
     d.addEventListener('close',()=>observer.disconnect(),{once:true});
     arrange();
     const ctx=canvas.getContext('2d');
-    if(ctx) {
-      const {step,top,cols,rows,data}=WORLD_DOTS;
-      const abc='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-      ctx.fillStyle=getComputedStyle(surface).color;
-      for(let i=0;i<rows*cols;i++){
-        if(!(abc.indexOf(data[i/6|0]) & (32>>(i%6))))continue;
-        const row=Math.floor(i/cols);
-        ctx.fillRect((i%cols+.25+(row%2)/2)*step*960/360,(90-top+row*step)*480/180,2.4,2.4);
+    const paint=()=>{
+      if(ctx) {
+        const {step,top,cols,rows,data}=WORLD_DOTS;
+        const abc='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+        ctx.fillStyle=getComputedStyle(surface).color;
+        for(let i=0;i<rows*cols;i++){
+          if(!(abc.indexOf(data[i/6|0]) & (32>>(i%6))))continue;
+          const row=Math.floor(i/cols);
+          ctx.fillRect((i%cols+.25+(row%2)/2)*step*960/360,(90-top+row*step)*480/180,2.4,2.4);
+        }
       }
-    }
-    if(ctx && start && destination) {
-      const [lat,lon]=start;
-      const x=(lon+180)*960/360,y=(90-lat)*480/180;
-      const x2=(destination[1]+180)*960/360,y2=(90-destination[0])*480/180;
-      ctx.strokeStyle=getComputedStyle(surface).getPropertyValue('--direct').trim();
-      ctx.lineWidth=4;
-      ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.stroke();
-      ctx.beginPath();ctx.moveTo(x,y);
-      ctx.quadraticCurveTo((x+x2)/2,Math.max(3,Math.min(y,y2)-60),x2,y2);
-      ctx.stroke();
-    }
+      if(ctx && start && destination) {
+        const [lat,lon]=start;
+        const x=(lon+180)*960/360,y=(90-lat)*480/180;
+        const x2=(destination[1]+180)*960/360,y2=(90-destination[0])*480/180;
+        ctx.strokeStyle=getComputedStyle(surface).getPropertyValue('--direct').trim();
+        ctx.lineWidth=4;
+        ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(x,y);
+        ctx.quadraticCurveTo((x+x2)/2,Math.max(3,Math.min(y,y2)-60),x2,y2);
+        ctx.stroke();
+      }
+    };
+    paint();
+    canvas.addEventListener('contextrestored',paint); // видеодрайвер перезапустился — рисуем карту заново
     if (groups.size) show(current ?? initial);
   }
   return {preferences,remember,history,quality,serverHistory,map,track};

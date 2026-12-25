@@ -249,6 +249,8 @@ const Branches = (() => {
     box.classList.add('branches');
     cv = document.createElement('canvas'); cv.className = 'br-canvas'; cv.setAttribute('aria-hidden', 'true');
     ctx = cv.getContext('2d');
+    // Видеодрайвер перезапустился (сон, обновление, другая видеокарта) — холст возвращается пустым: рисуем заново.
+    cv.addEventListener('contextrestored', redraw);
     nodesEl = document.createElement('div'); nodesEl.className = 'br-nodes';
     leavesEl = document.createElement('div'); leavesEl.className = 'br-leaves';
     box.prepend(cv); box.append(nodesEl, leavesEl);
@@ -1248,6 +1250,8 @@ const Branches = (() => {
     if (drawnRev !== shapeRev) { drawnRev = shapeRev; placeNodes(); follow(); }
     leavesVisible = leavesEl.getClientRects().length > 0;
     frameRect = box.getBoundingClientRect();
+    // Масштаб задаём в каждом кадре: после сбоя видеодрайвера холст его забывает, и ветви рисовались бы мельче и в стороне от табличек.
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const since = performance.now() - onAt;
     for (const k in br) {
@@ -1291,9 +1295,10 @@ const Branches = (() => {
     data = d;
     if (!held && !tween && JSON.stringify(d.shape || {}) !== JSON.stringify(shapes)) { shapes = copy(d.shape); shapeRev++; }
     // Размер схемы сверяем каждую секунду, а не только по ResizeObserver: после сворачивания в трей
-    // и разворачивания WebView не всегда сообщает о новом размере — ветки и узлы съезжали.
+    // и разворачивания WebView не всегда сообщает о новом размере — ветки и узлы съезжали. Масштаб меняется, когда окно
+    // переносят на другой экран: сам размер при этом прежний.
     const r = box.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0 && (Math.abs(r.width - W) > 1 || Math.abs(r.height - H) > 1 || !!sun !== !!box.closest('.panorama'))) resize();
+    if (r.width > 0 && r.height > 0 && (Math.min(2, devicePixelRatio || 1) !== dpr || Math.abs(r.width - W) > 1 || Math.abs(r.height - H) > 1 || !!sun !== !!box.closest('.panorama'))) resize();
     const keys = new Set(d.lanes.map(l => l.key));
     for (const l of d.lanes) {
       const b = br[l.key] || (br[l.key] = { grow: 0, speed: 0, down: 0, up: 0, droop: 0, bloom: 0, run: 0, shake: 0 });
