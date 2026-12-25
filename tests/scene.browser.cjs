@@ -171,6 +171,22 @@ async function check(browser, theme) {
       assert.deepEqual(await running(p), [], `${theme}, ${effects}, ${media.reducedMotion || 'обычно'}: сцена неподвижна`); await p.close();
     }
 
+    // «Никогда не проси об этом»: пока ищем сервер, кнопка разобрана; подключились — собрана, осколков и луча сканера не осталось.
+    if (theme === 'gold') for (const effects of ['full', 'off']) {
+      p = await open({ width: 1280, height: 800 }, { experience: { effects } });
+      const parts = () => p.evaluate(() => {
+        const seen = q => [...document.querySelectorAll('.scene ' + q)].filter(e => +getComputedStyle(e).opacity > .01).length;
+        return { apart: [...document.querySelectorAll('.scene .gem path')].filter(e => { const m = new DOMMatrix(getComputedStyle(e).transform); return Math.hypot(m.e, m.f) > 1; }).length, gem: document.querySelectorAll('.scene .gem path').length, shards: seen('.shard'), scan: seen('.scan'), probe: seen('.hud-probe') };
+      });
+      const calm = { apart: 0, gem: 12, shards: 0, scan: 0, probe: 0 };
+      assert.deepEqual(await parts(), calm, `${effects}: до подключения кнопка целая`);
+      state.starting = true; await p.evaluate(() => { ST.starting = true; updateStatusNow(); }); await p.waitForSelector('.scene[data-mood="wait"]', { state: 'attached' }); await p.waitForTimeout(700);
+      assert.deepEqual(await parts(), { ...calm, apart: 12, probe: effects === 'full' ? 1 : 0 }, `${effects}: во время поиска`);
+      state.starting = false; state.running = true; await p.evaluate(() => { ST.starting = false; ST.running = true; updateStatusNow(); }); await p.waitForSelector('.scene.risen[data-mood="on"]', { state: 'attached' });
+      await p.waitForFunction(() => !document.querySelector('.scene').getAnimations({ subtree: true }).some(a => a instanceof CSSTransition || /shard-in|scan-by|net-take/.test(a.animationName)));
+      assert.deepEqual(await parts(), calm, `${effects}: подключились — всё на месте`); await p.close();
+    }
+
     // Смена темы на ходу: цвета и картина меняются вместе.
     p = await open({ width: 1000, height: 640 });
     for (const other of Object.keys(SCENE)) {

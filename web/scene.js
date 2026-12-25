@@ -99,7 +99,8 @@
     let k = r / 84, land = box.top + r * 1.82 - HORIZON * k, rays = k, lx = box.left + r;
     if (open) {
       // Пейзаж в полосе целиком, с вершинами, и стоит правее названия, а не едет за солнцем в угол.
-      k = (band - 10) / (GROUND - PEAK) * 1.12; land = open.top + band - 3 - GROUND * k; lx = open.left + open.width * .74;
+      // У двухъярусного города верхний ярус остаётся за краем: целиком он был бы слишком мелким.
+      k = (band - 10) / (GROUND - PEAK) * (scene.dataset.art === 'gold' ? 1.7 : 1.12); land = open.top + band - 3 - (scene.dataset.art === 'gold' ? 336 : GROUND) * k; lx = open.left + open.width * .74;
       rays = Math.max(k, (open.top + band - box.top - r) / RAYS);
     }
     else if (deck) {

@@ -1,0 +1,54 @@
+/* «Никогда не проси об этом»: всё, что лежит поверх города, — как подсказки в глазу с имплантом. Срезанные углы без
+   исключений, вместо рамок — скобки прицела и засечки, вместо сплошных полосок — ячейки энергии.
+   Подключается последним и только для этой темы. */
+:root[data-scene="gold"][data-scene][data-scene][data-skin], :root[data-scene="gold"][data-scene][data-scene][data-skin][data-density] { --control-radius: 0px; --r-lg: 0; --r-md: 0; --sign-r: 0;
+  --hud-line: #a37a36; --hud-dim: #57492e; --cell-w: 7px; --cell-step: 10px;
+  --cells: repeating-linear-gradient(90deg, #000 0 var(--cell-w), transparent 0 var(--cell-step));
+  --hex: polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%);
+  --cut-6: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+
+/* ---------- углы ---------- */
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .logo-bg { rx: 0; ry: 0; } :root[data-scene="gold"][data-scene][data-scene][data-skin] .brand svg { clip-path: polygon(0 0, 78% 0, 100% 22%, 100% 100%, 22% 100%, 0 78%); }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] :is(.seg, .settings-tabs, .ver, .chip, .tag, kbd, .theme-prev, .rl-none, .check, .paper, .server-list, .toast, .notice, input:not([type="range"]), textarea, select, .bars4 i, .own-yard, .os-gauge-bar, .path-pop, .route-pop, .sysline) { border-radius: 0; }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .top-item::after, :root[data-scene="gold"][data-scene][data-scene][data-skin] .rl-lane > header::before, :root[data-scene="gold"][data-scene][data-scene][data-skin] .rail::before, :root[data-scene="gold"][data-scene][data-scene][data-skin] .rail::after, :root[data-scene="gold"][data-scene][data-scene][data-skin] .os-led::after, :root[data-scene="gold"][data-scene][data-scene][data-skin] .os-paid::before { border-radius: 0; }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] :is(.seg, .settings-tabs) { --gold-cut: 9px; clip-path: var(--gold-shape); }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] :is(.ver, .rd-pc) { clip-path: var(--cut-6); } :root[data-scene="gold"][data-scene][data-scene][data-skin] .rd-pc { border-radius: 0; clip-path: var(--hex); }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .theme-prev { --gold-cut: 8px; clip-path: var(--gold-shape); }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] :is(.event .k, .ins-legend i, .diag-legend i, .drawer i) { border-radius: 0; }
+
+/* ---------- скобки прицела вокруг карточек ---------- */
+/* Верхний левый угол — скоба, рядом с правым — засечки шкалы, нижний правый — срез. Всё фоном: списки внутри не режутся. */
+:root[data-scene="gold"][data-scene][data-scene][data-skin] :is(.drawer :is(.card:not(.sum-live), .os-tile, .panel, .set-card:not(.settings-workspace), .set-panel, .paper:not(.switch-row), .server-list, .settings-action), .home-calm:not(.panorama) .live-col, .home-launch .notice, .home-idle-card), :root[data-scene="gold"][data-scene][data-scene][data-skin] .drawer #smartBox:not(:empty) { --edge-c: var(--edge-own, var(--hud-line)); border: 0; border-radius: 0; box-shadow: none; clip-path: none;
+  background:
+    linear-gradient(315deg, var(--cut-to, #0b0b0b) 12px, var(--edge-c) 12.500px 13.600px, transparent 14px),
+    linear-gradient(var(--edge-c), var(--edge-c)) 0 0 / 26px 1.500px no-repeat, linear-gradient(var(--edge-c), var(--edge-c)) 0 0 / 1.500px 16px no-repeat,
+    repeating-linear-gradient(90deg, var(--edge-c) 0 1px, transparent 1px 6px) right 18px top 0 / 37px 4px no-repeat,
+    linear-gradient(150deg, rgba(230, 174, 76, .055), transparent 46%), var(--surface); background-origin: border-box; }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .drawer .paper:is(button):hover { --edge-own: var(--tunnel); }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .drawer .paper:is([aria-pressed="true"], [aria-checked="true"], .on, .sel) { --edge-own: var(--tunnel); box-shadow: inset 3px 0 var(--tunnel); }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .drawer .rl-lane { --edge-own: var(--lane); }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .drawer #smartBox .paper { background: none; }
+/* Подзаголовки раздела — с меткой выноски. */
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .drawer .view h2:not(.settings-workspace > h2)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 10px; vertical-align: .1em; background: var(--tunnel); clip-path: polygon(0 0, 100% 0, 0 100%); }
+
+/* ---------- шкалы из ячеек ---------- */
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .stage-inner.panorama .live-row::after { height: 5px; transform: none; background: linear-gradient(90deg, var(--c) calc(var(--share, 0) * 100%), rgba(230, 174, 76, .13) 0); -webkit-mask: var(--cells); mask: var(--cells); transition: none; }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .top-item::after { --c: var(--tunnel); height: 5px; opacity: 1; transform: none; background: linear-gradient(90deg, var(--c) calc(var(--part, 0) * 100%), rgba(230, 174, 76, .1) 0) !important; -webkit-mask: var(--cells); mask: var(--cells); }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .top-item.direct::after { --c: var(--direct); } :root[data-scene="gold"][data-scene][data-scene][data-skin] .top-item.zapret::after { --c: var(--zapret); } :root[data-scene="gold"][data-scene][data-scene][data-skin] .top-item.tg::after { --c: var(--tg); }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .os-gauge-bar { height: 11px !important; border-radius: 0 !important; -webkit-mask: var(--cells); mask: var(--cells); }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .rl-lane > header::before { height: 5px; opacity: .4; -webkit-mask: var(--cells); mask: var(--cells); }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .bars4 { height: 13px; gap: 3px; } :root[data-scene="gold"][data-scene][data-scene][data-skin] .bars4 i { width: 5px; height: 100% !important; transform: skewX(-14deg); }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .drawer .server-list .scard-delay { gap: 12px; padding-left: 14px; align-items: center; } :root[data-scene="gold"][data-scene][data-scene][data-skin] .drawer .server-list .scard-delay > .bars4 { display: inline-flex; }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .ins-donut { -webkit-mask: repeating-conic-gradient(#000 0 8.400deg, transparent 0 12deg); mask: repeating-conic-gradient(#000 0 8.400deg, transparent 0 12deg); }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .own-face { margin: 0 3px 0 0; clip-path: var(--hex); }
+
+/* ---------- полная схема: узлы — шестигранники во всю ширину, чтобы ветвь входила в самый край ---------- */
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .stage-inner:not(.panorama) .home-server-link { border-radius: 0; clip-path: var(--cut-6); }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .stage-inner:not(.panorama) .br-disc { --wide-hex: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); position: relative; border: 0; background: var(--hud-line); clip-path: var(--wide-hex); }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .stage-inner:not(.panorama) .br-disc::before { content: ""; position: absolute; inset: 1.6px; background: #14110d; clip-path: var(--wide-hex); } :root[data-scene="gold"][data-scene][data-scene][data-skin] .stage-inner:not(.panorama) .br-disc > * { position: relative; }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .stage-inner:not(.panorama) .lanes-box .power .pw-c { visibility: hidden; } :root[data-scene="gold"][data-scene][data-scene][data-skin] .stage-inner:not(.panorama) .lanes-box .power > * { position: relative; z-index: 1; }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .stage-inner:not(.panorama) .lanes-box .power::before, :root[data-scene="gold"][data-scene][data-scene][data-skin] .stage-inner:not(.panorama) .lanes-box .power::after { content: "" !important; display: block; position: absolute; inset: 6.7%; border: 0; border-radius: 0; opacity: 1; box-shadow: none; animation: none; background: var(--hud-line); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .stage-inner:not(.panorama) .lanes-box .power::after { inset: calc(6.7% + 1.8px); background: linear-gradient(#2a2013, #14110d); }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .br-leaf .svc { border-radius: 0; }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] :is(.sl-warn, .scard-tools) { border-radius: 0; }
+:root[data-scene="gold"][data-scene][data-scene][data-skin] .sl-warn { clip-path: var(--cut-6); }

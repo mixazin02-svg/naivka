@@ -129,7 +129,7 @@ async function check(browser, theme) {
   const grown = await p.evaluate(([x, y]) => { const cv = document.querySelector('.br-canvas'), k = cv.width / cv.getBoundingClientRect().width, d = cv.getContext('2d').getImageData((x - 9) * k, (y - 9) * k, 18 * k, 18 * k).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 40; return n; }, [at[0] - 30, at[1] + 70]);
   assert(grown > 20, `${theme}: ветвь под мышью (${before} → ${s.ink.bottom})`);
   await p.mouse.up(); await p.waitForTimeout(400); s = await tidy('ветвь'); assert.equal(s.shape.zapret?.in?.length, 4, 'изгиб сохранён');
-  // Как бы сильно ни тянули, изгиб остаётся умеренным: не дальше четверти длины этой половины ветви.
+  // Как бы сильно ни тянули, изгиб остаётся умеренным: не дальше трети длины этой половины ветви.
   const calm = async at => { const b = await p.evaluate(() => { const o = [], w = document.querySelector('#lanesBox').offsetWidth, h = document.querySelector('#lanesBox').offsetHeight; for (const v of Object.values(S.experience.branches || {})) for (const q of [v.in, v.out]) if (q) for (const i of [0, 2]) o.push(Math.hypot(q[i] * w, q[i + 1] * h)); return o; }); assert(b.every(v => v < 190), `${theme}, ${at}: изгиб слишком сильный: ${b}`); };
   await calm('ветвь');
   // Далеко за край ветвь не уходит; отмена возвращает всё, как было до нажатия.

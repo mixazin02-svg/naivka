@@ -93,8 +93,10 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   // in compact mode. Hidden labels must still never leave stray canvas stems.
   await page.setViewportSize({width:800,height:430});await page.waitForFunction(()=>!document.querySelector('.panorama'));await page.evaluate(()=>{
    S.theme='dark';S.telegram.enabled=true;S.zapret.enabled=true;AD.telegram.running=true;AD.zapret.running=true;applyTheme();updateStatusNow();renderLanes();
-   window.stemCalls=0;const original=CanvasRenderingContext2D.prototype.quadraticCurveTo;
-   CanvasRenderingContext2D.prototype.quadraticCurveTo=function(...args){if(this.canvas.classList.contains('br-canvas'))stemCalls++;return original.apply(this,args);};
+   // Нитка — кривая, проведённая линией; плазма ветвей тоже из кривых, но её заливают.
+   window.stemCalls=0;const proto=CanvasRenderingContext2D.prototype,{beginPath,quadraticCurveTo,stroke}=proto;
+   proto.beginPath=function(){this.curved=false;return beginPath.call(this);};proto.quadraticCurveTo=function(...args){this.curved=true;return quadraticCurveTo.apply(this,args);};
+   proto.stroke=function(...args){if(this.curved&&this.canvas.classList.contains('br-canvas'))stemCalls++;return stroke.apply(this,args);};
   });
   await page.waitForFunction(()=>stemCalls>0);assert(await page.locator('.br-leaves').isVisible());
   await page.waitForFunction(()=>[...document.querySelectorAll('.br-leaf[data-kind="process"]')].some(e=>e.dataset.hidden==='false'&&e.getBoundingClientRect().width>0));
