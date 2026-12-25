@@ -952,10 +952,10 @@ const Branches = (() => {
     // не видно: смена стоит дорого, под табличкой — ничего.
     const ways = [true, false].map(up => back.map(b => shade(raw, b, up))), plate = curve.terminal ? -1 : STOPS / 2;
     const cost = (w, i) => { const c = ways[w][i]; return Math.max(0, SEEN - signed(c, back[i], !w)) ** 2 + Math.hypot(...c.map((v, n) => v - raw[n])) / 9000; };
-    const sum = [[cost(0, 0), cost(1, 0)]], from = []; for (let i = 1; i <= STOPS; i++) { const swap = i === plate + 1 ? 0 : pixels() ? .7 : 1.8; sum[i] = [0, 1].map(w => { const keep = sum[i - 1][w], other = sum[i - 1][1 - w] + swap; (from[i] ??= [])[w] = other < keep ? 1 - w : w; return Math.min(keep, other) + cost(w, i); }); }
+    const sum = [[cost(0, 0), cost(1, 0)]], from = []; for (let i = 1; i <= STOPS; i++) { const swap = i === plate + 1 ? 0 : pixels() ? .45 : 1.8; sum[i] = [0, 1].map(w => { const keep = sum[i - 1][w], other = sum[i - 1][1 - w] + swap; (from[i] ??= [])[w] = other < keep ? 1 - w : w; return Math.min(keep, other) + cost(w, i); }); }
     const way = []; way[STOPS] = sum[STOPS][0] <= sum[STOPS][1] ? 0 : 1; for (let i = STOPS; i > 0; i--) way[i - 1] = from[i][way[i]];
     const main = way.map((w, i) => ways[w][i]), soft = main.map((c, i) => [i - 1, i + 1].filter(j => way[j] === way[i]).reduce((a, j) => mix(a, main[j], .3), c));
-    const list = soft.map((c, i) => ({ main: hex(c), mid: hex(mix(c, back[i], .26)), deep: hex(mix(c, back[i], .5)), glow: spark(c) }));
+    const list = soft.map((c, i) => ({ main: hex(c), mid: hex(mix(c, back[i], .26)), deep: hex(mix(c, back[i], .5)), glow: pixels() && way[i] ? hex(mix(c, [0, 0, 0], .38)) : spark(c) })); // в клетках капля занимает всю ширину: светлая на светлом небе выглядела бы дыркой
     const x0 = q.points[0].point[0], x1 = q.points[80].point[0], out = { key, at: t => list[Math.round(clamp(t, 0, 1) * STOPS)] };
     // Где светлый оттенок сменяется тёмным, переход короткий: его середина теряется на картине. Стоит он ровно там, где меняется картина.
     const marks = list.map((c, i) => [q.points[i * 80 / STOPS].point[0], c]), blur = pixels() ? 1 : 7;
