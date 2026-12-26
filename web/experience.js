@@ -166,7 +166,7 @@ window.NaivkaExperience = (() => {
   // Один раз бывает после сна или обновления; второй за 10 минут — драйвер не справляется, анимации меньше.
   const gpu = { last: -Infinity, at: [], total: 0 };
   document.addEventListener('contextlost', () => {
-    const now = Date.now(), same = now - gpu.last < 3000;
+    const now = Date.now(), same = now - gpu.last < 1000;
     gpu.last = now;
     if (same) return;
     gpu.at = [...gpu.at.filter(t => now - t < 6e5), now]; gpu.total++;

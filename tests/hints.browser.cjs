@@ -99,7 +99,7 @@ const lost = (p, n = 1) => p.evaluate(n => { for (let i = 0; i < n; i++) documen
     await p.evaluate(() => { S.experience.effects = 'full'; applyTheme(); }); await p.waitForSelector('.br-canvas');
     const fx = () => p.evaluate(() => document.documentElement.dataset.effects);
     assert.equal(await fx(), 'full'); await lost(p, 3); assert.equal(await fx(), 'full', 'один сбой бывает и после сна');
-    await p.waitForTimeout(3200); await lost(p); assert.equal(await fx(), 'balanced');
+    await p.waitForTimeout(1200); await lost(p); assert.equal(await fx(), 'balanced');
     assert.match(await p.locator('#toast').innerText(), /Видеодрайвер сбоит: анимация упрощена до «Баланс»/);
     await p.evaluate(() => { go('settings'); });
     assert.deepEqual(await p.evaluate(() => { const { level, chosen, why } = NaivkaExperience.reduced; return { level, chosen, why }; }), { level: 'balanced', chosen: 'full', why: 'gpu' });
