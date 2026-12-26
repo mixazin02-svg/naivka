@@ -390,9 +390,16 @@ func (m *Monitor) countHit(c Conn, s *Settings) {
 	ip := net.ParseIP(c.Metadata.DestIP)
 	proc := strings.ToLower(filepath.Base(strings.ReplaceAll(c.Metadata.ProcessPath, `\`, "/")))
 	rule := strings.ToLower(c.Rule)
+	// Свои правила ядро читает из файлов и называет в соединении только список: «user-proxy-d».
+	list := ""
+	for _, a := range userRuleActions {
+		if strings.Contains(rule, "user-"+a+"-") {
+			list = a
+		}
+	}
 	for _, r := range s.Rules {
 		v := strings.ToLower(r.Value)
-		if !strings.Contains(rule, v) {
+		if list != "" && r.Action != list || list == "" && !strings.Contains(rule, v) {
 			continue
 		}
 		hit := false

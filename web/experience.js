@@ -142,7 +142,7 @@ window.NaivkaExperience = (() => {
         const long = gaps.filter(g => g > 50).length / gaps.length;
         // Медиана ниже 24 кадров/с или каждый пятый кадр дольше 50 мс — заметные рывки.
         slow = fps < 24 || long > .2 ? slow + 1 : 0;
-        if (slow >= 3) { slow = 0; reduce(Math.round(fps)); }
+        if (slow >= 3) { slow = 0; reduce({ fps: Math.round(fps) }); }
         schedule();
       };
       frame = requestAnimationFrame(tick);
@@ -151,17 +151,29 @@ window.NaivkaExperience = (() => {
       clearTimeout(timer); cancelAnimationFrame(frame); frame = 0;
       if (!idle()) timer = setTimeout(measure, delay);
     }
-    function reduce(fps) {
+    function reduce(cause) {
       const next = ORDER[Math.max(1, ORDER.indexOf(level) - 1)];
       if (next === level) return;
-      cap = { level: next, at: Date.now(), fps };
+      cap = { level: next, at: Date.now(), ...cause };
       try { localStorage.setItem(CAP_KEY, JSON.stringify(cap)); } catch (_) { /* только на сеанс */ }
       level = next; changed();
-      emit('effects.reduced', { level, fps });
+      emit('effects.reduced', { level, ...cause });
     }
     document.addEventListener('visibilitychange', () => schedule(document.hidden ? 0 : 5000));
-    return { schedule };
+    return { schedule, reduce };
   })();
+  // Видеодрайвер перезапустился — браузер теряет все холсты разом: это один сбой, а не несколько.
+  // Один раз бывает после сна или обновления; второй за 10 минут — драйвер не справляется, анимации меньше.
+  const gpu = { last: -Infinity, at: [], total: 0 };
+  document.addEventListener('contextlost', () => {
+    const now = Date.now(), same = now - gpu.last < 3000;
+    gpu.last = now;
+    if (same) return;
+    gpu.at = [...gpu.at.filter(t => now - t < 6e5), now]; gpu.total++;
+    const before = level;
+    if (gpu.at.length > 1 && !prefs.keep && level !== 'off') governor.reduce({ why: 'gpu' });
+    emit('gpu.lost', { total: gpu.total, level: level === before ? '' : level });
+  }, true);
   function restore() {
     cap = null;
     try { localStorage.removeItem(CAP_KEY); } catch (_) { /* не важно */ }

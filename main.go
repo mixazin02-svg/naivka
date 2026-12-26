@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -48,6 +49,9 @@ type App struct {
 	switches     *switchLog // история переключений серверов
 	naive, mieru *ExternalProxy
 	lists        *listCache
+	sets         *setStore
+	gpuLost      atomic.Int32 // сколько раз за запуск перезапускался видеодрайвер
+	gpuLostAt    atomic.Int64
 	traffic      *trafficStore
 	ipcc         *ipCountry // страна сайта по IP для глобуса (ipcountry.go)
 	installer    *serverInstaller
@@ -196,6 +200,7 @@ func main() {
 	a.naive = newExternalProxy(a, "naive", "klzgrad/naiveproxy")
 	a.mieru = newExternalProxy(a, "mieru", "enfein/mieru")
 	a.lists = newListCache(a.dir)
+	a.sets = newSetStore(a)
 	a.traffic = newTrafficStore(a.dir)
 	a.ipcc = newIPCountry(a.dir)
 	a.installer = &serverInstaller{}

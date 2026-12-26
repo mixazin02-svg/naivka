@@ -111,7 +111,7 @@ function plural(n, one, few, many) {
 const count = (n, one, few, many) => `${n} ${plural(n, one, few, many)}`;
 
 let toastTimer;
-function toast(msg, bad) {
+function toast(msg, bad, ms) {
   const t = $('#toast');
   t.textContent = msg;
   window.Companion?.remember(msg, bad);
@@ -121,7 +121,7 @@ function toast(msg, bad) {
   t.className = 'toast show' + (bad ? ' bad' : '');
   if (bad && S && S.mascot === true) Pet.startle();
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.className = 'toast'; }, bad ? 5000 : 2200);
+  toastTimer = setTimeout(() => { t.className = 'toast'; }, ms || (bad ? 5000 : 2200));
 }
 
 const serverById = id => S.servers.find(x => x.id === id);
@@ -413,9 +413,9 @@ function accentNotes(hex) {
 // ---------- API ----------
 // Ошибки окна — в журнал Naivka (раздел «Журнал» и отчёт): иначе сбой интерфейса ничем не виден.
 let uiLogN = 0;
-function uiLog(msg) {
+function uiLog(msg, extra) {
   if (++uiLogN > 30) return;
-  fetch('/api/uilog', { method: 'POST', headers: { 'X-Naivka-Token': TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ msg: String(msg) }) }).catch(() => {});
+  fetch('/api/uilog', { method: 'POST', headers: { 'X-Naivka-Token': TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ msg: String(msg), ...extra }) }).catch(() => {});
 }
 // guard: сбой в перерисовке пишется в журнал, но не ломает кнопки и переходы по разделам.
 const guardSeen = new Set();
@@ -741,7 +741,7 @@ function updateStatusNow() {
     WorkspaceUI.status(p);
     guard(renderTiles, 'renderTiles');
     guard(renderReady, 'renderReady');
-    const n = [ST.error, ST.needsRestart, S.mode, ST.admin, ST.core.present, ST.core.checking, ST.core.naive, S.servers.length, ST.running, ST.blocked, JSON.stringify(ST.portIssue || null), S.dnsDirect, S.routing, sessionStorage.getItem('naivka-dns-ok'), JSON.stringify(ST.conflicts || []), JSON.stringify(ST.failover || null), JSON.stringify(APPUP)].join('|');
+    const n = [ST.error, ST.needsRestart, S.mode, ST.admin, ST.core.present, ST.core.checking, ST.core.naive, S.servers.length, ST.running, ST.blocked, JSON.stringify(ST.portIssue || null), S.dnsDirect, S.routing, sessionStorage.getItem('naivka-dns-ok'), JSON.stringify(ST.conflicts || []), JSON.stringify(ST.failover || null), JSON.stringify(APPUP), ST.setsWaiting, hotDoubts().map(ruleKey)].join('|');
     patch('notices', n, buildNotices);
     guard(renderLanes, 'renderLanes');
   }
@@ -805,6 +805,11 @@ function buildNotices() {
   }
   if (S.mode === 'tun' && !ST.admin && ST.os === 'windows') out.push(notice('warn', 'Для режима TUN нужны права администратора.', h('button', { class: 'btn small', onclick: elevate }, 'Перезапустить с правами')));
   if (ST.failover) out.push(failoverNotice(ST.failover));
+  if (ST.running && ST.setsWaiting?.length) out.push(notice('info', h('span', null, h('b', null, 'Ещё не скачано: '), ST.setsWaiting.flatMap((n, i) => [i ? ', ' : '', h('span', null, n)]),
+    h('p', { class: 'hint', style: 'margin:2px 0 0' }, 'Часть сайтов пока идёт не своим путём. Докачаю списки сама.'))));
+  const doubts = hotDoubts();
+  if (doubts.length) out.push(notice('info', h('span', null, h('b', null, 'Через сервер по вашим правилам: '), doubts.slice(0, 3).map(doubtName).join(', ') + (doubts.length > 3 ? '…' : '')),
+    h('button', { class: 'btn small', onclick: () => go('rules') }, 'Показать')));
   for (const c of ST.conflicts || []) out.push(notice('warn', h('span', null, h('b', null, `Запущен ${c.name}. `), c.hint)));
   if (ST.needsRestart) out.push(S.autoApply
     ? notice('info', 'Настройки изменены — Naivka сейчас переподключится сама.')
@@ -3804,7 +3809,7 @@ function viewRules() {
   const head = (title, hint, ...tools) => h('div', { class: 'rl-head' }, h('h2', { class: 'flush' }, title), hint && h('p', { class: 'hint' }, hint), h('div', { class: 'row' }, ...tools));
   const modes = h('div', { class: 'rl-modes', role: 'group', 'aria-label': 'Режим' }, Object.entries(ROUTING).map(([v, title]) =>
     h('button', { class: 'paper rl-mode', type: 'button', 'data-v': v, 'aria-pressed': String(S.routing === v), title: MODE_DESC[v], onclick: () => {
-      S.routing = v; save(); modes.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === v))); renderSmart(); WorkspaceUI.routing(true);
+      S.routing = v; save(); modes.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === v))); renderSmart(); renderRules(); WorkspaceUI.routing(true);
     } }, Sections.modeArt(v), h('b', null, title), h('small', null, MODE_NOTE[v]))));
   return h('div', { class: 'view rules-view' },
     h('h1', null, 'Правила'),
@@ -3820,6 +3825,7 @@ function viewRules() {
         menuItem('download', 'Импорт', importRulesFile),
         menuItem('upload', 'Экспорт', exportRulesDialog),
         menuItem('trash', 'Удалить все правила', clearRules, { id: 'rulesClear', class: 'danger', disabled: !S.rules.length })])),
+    h('div', { id: 'ruleDoubt' }),
     h('div', { class: 'rl-board', id: 'ruleBody' }),
 
     head('Готовые списки', 'Готовые списки сайтов обновляются сами раз в сутки.',
@@ -4002,6 +4008,46 @@ function renderCats() {
     h('p', { class: 'hint', style: 'margin-top:8px' }, `${count(total, 'соединение', 'соединения', 'соединений')} за сеанс.`));
 }
 
+// ---------- спорные правила ----------
+// Режим «Россия напрямую», а своё правило ведёт через сервер российский сайт или браузер целиком. Обычно его
+// поставили давно и забыли. Naivka сама ничего не меняет: показывает и предлагает убрать или оставить.
+const RU_SERVICES = new Set(['Яндекс', 'ВКонтакте', 'Одноклассники', 'Mail.ru', 'Кинопоиск', 'Wildberries', 'Ozon', 'Госуслуги', 'Сбер', 'Т-Банк']);
+const BROWSER_EXE = /^(chrome|msedge|firefox|opera|browser|brave|vivaldi|chromium|waterfox|librewolf|zen|iexplore)\.exe$/i;
+const doubtName = r => r.kind === 'process' ? procName(r.value) || r.value : shownValue(r);
+function isDoubt(r) {
+  if (r.action !== 'proxy' || S.experience?.keptRules?.includes(ruleKey(r))) return false;
+  const v = r.value.toLowerCase();
+  if (r.kind === 'process') return BROWSER_EXE.test(v);
+  if (r.kind !== 'domain') return false;
+  const sv = serviceOf(v);
+  return sv ? RU_SERVICES.has(sv.name) : /(^|\.)(ru|su|рф|рус|xn--p1ai|xn--p1acf)$/.test(v);
+}
+const ruleDoubts = () => S && S.routing === 'ru-direct' ? S.rules.filter(isDoubt) : [];
+// На главной — только те, по которым в этом сеансе уже шли соединения.
+const hotDoubts = () => ST?.running && STATS?.userHits ? ruleDoubts().filter(r => STATS.userHits[ruleKey(r)]) : [];
+function doubtDrop(list) {
+  const keys = new Set(list.map(ruleKey)), before = S.rules, match = r => keys.has(ruleKey(r));
+  S.rules = before.filter(r => !match(r)); save(0); renderRules();
+  InterfacePolish.routeChanged(before, S.rules, match, list.length > 1 ? count(list.length, 'правило', 'правила', 'правил') : doubtName(list[0]), '');
+}
+function doubtKeep(list) {
+  const have = new Set(S.rules.map(ruleKey));
+  S.experience.keptRules = [...new Set([...(S.experience.keptRules || []), ...list.map(ruleKey)])].filter(k => have.has(k));
+  save(0); renderRules();
+}
+function doubtBox(list) {
+  const LIMIT = 6, some = list.slice(0, LIMIT), many = list.length > 1;
+  const pair = (rules, name) => [
+    h('button', { class: 'btn small' + (name ? '' : ' primary'), type: 'button', 'aria-label': name && `Убрать правило ${name}`, onclick: () => doubtDrop(rules) }, name ? 'Убрать' : 'Убрать все'),
+    h('button', { class: 'btn small', type: 'button', 'aria-label': name && `Оставить правило ${name}`, onclick: () => doubtKeep(rules) }, name ? 'Оставить' : 'Оставить все')];
+  return h('section', { class: 'paper rl-doubt', 'aria-label': 'Спорные правила' },
+    h('header', null, h('i', null, svgIcon('warn')), h('div', { class: 'grow' }, h('b', null, 'Мимо режима «Россия напрямую»'),
+      h('small', null, 'Эти правила ведут российские сайты через сервер.')), many ? h('div', { class: 'row' }, pair(list, '')) : null),
+    h('ul', null, some.map(r => h('li', { 'data-key': ruleKey(r) }, Sections.ico(ruleIcon(r)), h('b', { title: r.value }, doubtName(r)),
+      h('small', null, r.kind === 'process' ? 'весь браузер' : ''), h('div', { class: 'row' }, pair([r], doubtName(r)))))),
+    list.length > LIMIT ? h('p', { class: 'hint' }, `И ещё ${list.length - LIMIT}`) : null);
+}
+
 // Доска правил: четыре дороги, на каждой — сайты и программы, которые по ней ходят.
 const RULE_LANES = [['proxy', 'server'], ['direct', 'globe'], ['zapret', 'bolt'], ['block', 'ban']];
 let ruleDrag = '';
@@ -4061,6 +4107,8 @@ function renderRules() {
   patch('ruleSearch', String(S.rules.length > 6 || !!ruleFilter), () => S.rules.length > 6 || ruleFilter
     ? h('input', { type: 'search', class: 'search', placeholder: 'Найти правило', 'aria-label': 'Найти правило', value: ruleFilter, oninput: e => { ruleFilter = e.target.value; renderRules(); } })
     : null);
+  const doubts = ruleDoubts();
+  patch('ruleDoubt', doubts.map(ruleKey).join('|'), () => doubts.length ? doubtBox(doubts) : null);
   const q = ruleFilter.trim().toLowerCase(), LIMIT = 300;
   const visible = S.rules.filter(r => !q || r.value.toLowerCase().includes(q) || shownValue(r).toLowerCase().includes(q));
   const shown = visible.slice(0, LIMIT), hits = shown.map(hitsOf), max = Math.max(1, ...hits);
@@ -4490,14 +4538,16 @@ function fxNote() {
   if (!r) return h('div', { id: 'fxNote' });
   return h('div', { id: 'fxNote', class: 'notice info' }, h('div', { class: 'grow' },
       h('b', null, `Сейчас эффекты: «${FX_NAMES[r.level]}» вместо «${FX_NAMES[r.chosen]}»`),
-      h('p', { class: 'hint' }, `Окно рисовало около ${r.fps} кадров/с — анимация шла рывками, и Naivka её упростила.`)),
+      h('p', { class: 'hint' }, r.why === 'gpu' ? 'Видеодрайвер сбоил несколько раз подряд, и Naivka убрала часть анимации.' : `Окно рисовало около ${r.fps} кадров/с — анимация шла рывками, и Naivka её упростила.`)),
     h('button', { class: 'btn small', onclick: () => { window.NaivkaExperience.restore(); rerenderFxNote(); } }, 'Вернуть'));
 }
 function rerenderFxNote() { document.getElementById('fxNote')?.replaceWith(fxNote()); }
 window.NaivkaExperience?.on('effects.reduced', ({ detail }) => {
-  toast(`Анимация упрощена до «${FX_NAMES[detail.level]}»: компьютер не успевал её рисовать. Вернуть — в «Настройках» → «Эффекты и звуки»`);
+  toast(detail.why === 'gpu' ? `Видеодрайвер сбоит: анимация упрощена до «${FX_NAMES[detail.level]}». Вернуть — в «Настройках» → «Эффекты и звуки»`
+    : `Анимация упрощена до «${FX_NAMES[detail.level]}»: компьютер не успевал её рисовать. Вернуть — в «Настройках» → «Эффекты и звуки»`, false, 7000);
   rerenderFxNote();
 });
+window.NaivkaExperience?.on('gpu.lost', ({ detail }) => uiLog(`видеодрайвер перезапустился, раз за сеанс: ${detail.total}` + (detail.level ? `; анимация упрощена до «${FX_NAMES[detail.level]}»` : ''), { gpu: true }));
 
 function experienceSettings() {
   S.experience ||= { effects: 'balanced', sound: 'off', volume: 20, atmosphere: 'off' };

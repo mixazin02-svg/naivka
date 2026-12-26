@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -114,6 +115,10 @@ type ConfigEnv struct {
 	YouTubeDNS bool
 	// SmartDir — папка со списками автоопределения (smart.go); "" — автоопределение выключено.
 	SmartDir string
+	// Ctx — отмена подключения; nil — без отмены.
+	Ctx context.Context
+	// RemoteSets получает списки, которые ядро качает само, и страхует их копиями (rulesets.go). nil — как есть.
+	RemoteSets func(ctx context.Context, sets []M)
 	// UserRulesDir — папка со списками своих правил (userrules.go). "" — правила прямо в конфиге
 	// (превью конфига и профиль для телефона).
 	UserRulesDir string
@@ -653,6 +658,15 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 	}
 
 	ruleSets = append(ruleSets, listSets...)
+	if env.RemoteSets != nil {
+		var remote []M
+		for _, v := range ruleSets {
+			if m, ok := v.(M); ok && m["type"] == "remote" {
+				remote = append(remote, m)
+			}
+		}
+		env.RemoteSets(env.Ctx, remote)
+	}
 	ruleSets = append(ruleSets, userSets...)
 	if env.SmartDir != "" && s.Routing == "ru-direct" {
 		for _, tag := range []string{tagSmartDirect, tagSmartProxy} {

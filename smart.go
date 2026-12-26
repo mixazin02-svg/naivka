@@ -114,6 +114,9 @@ func (sm *Smart) observe(c Conn, s *Settings) {
 	if !smartOn(s) || c.Metadata.Network != "tcp" {
 		return
 	}
+	if sm.a.sets.blind() {
+		return // без российского списка сюда попал бы и Яндекс — и остался бы «через сервер» на полсуток
+	}
 	if c.Rule != "final" && !strings.Contains(c.Rule, "rule_set="+tagSmartProxy) {
 		return // сайт попал под правило: ваше, список, zapret, Россия, заблокированное
 	}

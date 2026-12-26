@@ -22,7 +22,7 @@ var reportKeepKeys = map[string]bool{
 	"mode": true, "routing": true, "theme": true, "lang": true, "nav": true, "type": true, "transport": true,
 	"security": true, "flow": true, "fingerprint": true, "xmode": true, "strategy": true, "testInterval": true,
 	"logLevel": true, "action": true, "kind": true, "network": true, "gameFilter": true, "ipset": true, "selected": true,
-	"congestion": true, "method": true, "stack": true, "accent": true, "format": true,
+	"congestion": true, "method": true, "stack": true, "accent": true, "format": true, "effects": true,
 }
 
 // redactSettings — настройки, где от строк остаётся только «есть/нет», кроме безопасных полей.
@@ -260,6 +260,12 @@ func (a *App) buildReport() string {
 	if p := a.core.SystemProxyPort(); p > 0 {
 		ours, _ := systemProxyOurs(p)
 		line("Системный прокси указывает на Naivka: %v", ours)
+	}
+	if n := a.gpuLost.Load(); n > 0 {
+		line("Сбоев видеодрайвера с запуска Naivka: %d, последний в %s", n, time.Unix(a.gpuLostAt.Load(), 0).Format("15:04:05"))
+	}
+	if w := a.sets.count(); w > 0 {
+		line("Не скачано списков сайтов: %d", w)
 	}
 	line("")
 	line("== Мешающие программы ==")

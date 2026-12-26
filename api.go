@@ -299,9 +299,14 @@ func (a *App) routes() http.Handler {
 	api("POST", "/api/uilog", func(r *http.Request) (any, error) {
 		var req struct {
 			Msg string `json:"msg"`
+			GPU bool   `json:"gpu"` // перезапустился видеодрайвер: в отчёт идёт и число таких сбоев
 		}
 		if err := decode(r, &req); err != nil {
 			return nil, err
+		}
+		if req.GPU {
+			a.gpuLost.Add(1)
+			a.gpuLostAt.Store(time.Now().Unix())
 		}
 		if uiLogLimit.allow(20, 10*time.Minute) {
 			msg := strings.Join(strings.Fields(req.Msg), " ")
@@ -521,6 +526,8 @@ type stateResp struct {
 	Failover  *failoverView  `json:"failover,omitempty"` // временно работаем через другой сервер
 	// ServerNotes — id сервера → "xray" (sing-box его не умеет, нужен Xray) или почему он не запустится.
 	ServerNotes map[string]string `json:"serverNotes,omitempty"`
+	// SetsWaiting — списки сайтов, которые ещё не скачались: пока работаем без них.
+	SetsWaiting []string `json:"setsWaiting,omitempty"`
 }
 
 // uiLogLimit — не больше 20 ошибок окна за 10 минут: зациклившаяся ошибка не забьёт журнал.
@@ -555,6 +562,10 @@ func (a *App) apiState(*http.Request) (any, error) {
 	reviving := a.life.trying.Load() > 0 && !st.Running
 	zapretOn := a.zapret.Running()
 	zapretSince := a.zapret.Since()
+	var waiting []string
+	if st.Running {
+		waiting = a.sets.waiting()
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	var notes map[string]string
@@ -597,6 +608,7 @@ func (a *App) apiState(*http.Request) (any, error) {
 		Install:      serverInstallSupported,
 		ZapretOn:     zapretOn,
 		ZapretSince:  zapretSince,
+		SetsWaiting:  waiting,
 	}, nil
 }
 
