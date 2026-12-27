@@ -24,7 +24,7 @@ func (u *browserUI) Run(show bool) {
 	u.t.Run()
 }
 
-func (u *browserUI) Show()                         { go openWindow(u.a.url(), browserProfile(u.a.dir)) }
+func (u *browserUI) Show()                         { u.a.openBrowserWindow() }
 func (u *browserUI) Notify(text string, warn bool) { u.t.Balloon(text, warn) }
 func (u *browserUI) Refresh()                      { on, tip := u.a.trayTip(); u.t.SetState(on, tip) }
 func (u *browserUI) Close()                        { u.t.Remove() }

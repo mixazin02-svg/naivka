@@ -62,7 +62,7 @@ window.InterfacePolish=(()=>{
    button.disabled=true;branchSaving=true;const previous=S.rules,next=[...previous.filter(r=>!match(r)),...old];S.rules=next;save(0);
    let ok=false;try{ok=await saveNow();}finally{branchSaving=false;}
    if(!ok){if(S.rules===next)S.rules=previous;button.disabled=false;toast('Не удалось отменить. Можно повторить.',true);return;}
-   diagramClearLeaf(key);renderPins();toast('Прежний маршрут восстановлен');close();
+   diagramClearLeaf(key);renderPins();renderRules();toast('Прежний маршрут восстановлен');close();
   }},'Отменить');
   const box=h('div',{id:'routeUndo',class:'route-undo',role:'status'},h('span',null,label+': маршрут изменён'),button,h('button',{class:'btn small','aria-label':'Закрыть подтверждение',onclick:close},'×'));document.body.append(box);
   undoTimer=setTimeout(close,15000);box.addEventListener('focusin',()=>clearTimeout(undoTimer));box.addEventListener('focusout',()=>{undoTimer=setTimeout(close,15000);});renderPins();

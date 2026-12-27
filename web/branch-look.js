@@ -6,6 +6,8 @@ window.BranchLook = (() => {
   const root = document.documentElement;
   const pixels = () => root.dataset.skin === 'blocks';
   let ids = 0, pen = null;
+  // Движок 109 (последний для Windows 7) понимает в isPointInFill только SVGPoint: с DOMPoint ветви не рисовались совсем.
+  const dot = document.createElementNS(NS, 'svg').createSVGPoint();
 
   // ---------- изогнутая надпись ----------
   // Что лежит на надписи и на каком расстоянии от её середины. Меряем обычную, прямую вёрстку: она остаётся
@@ -181,7 +183,7 @@ window.BranchLook = (() => {
     let out = [0, 0, 0], left = 1;
     for (const l of layers) {
       let c = l.c;
-      if (l.e) { if (!l.e.isPointInFill(new DOMPoint(x, y).matrixTransform(l.back))) continue; }
+      if (l.e) { const p = new DOMPoint(x, y).matrixTransform(l.back); dot.x = p.x; dot.y = p.y; if (!l.e.isPointInFill(dot)) continue; }
       else {
         const { r } = l; if (x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
         if (l.round && Math.hypot((x - r.left) / r.width - .5, (y - r.top) / r.height - .5) > .5) continue;

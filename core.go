@@ -406,7 +406,7 @@ func (c *Core) StartContext(opCtx context.Context, s *Settings) (err error) {
 	c.mu.Unlock()
 	env := ConfigEnv{
 		APIPort: port, Secret: secret, CachePath: filepath.Join(c.runDir(), "cache.db"),
-		ProbeDirectPort: probeD, ProbeProxyPort: probeP, NoNaive: noNaive, CoreVersion: version,
+		ProbeDirectPort: probeD, ProbeProxyPort: probeP, NoNaive: noNaive, CoreVersion: version, Ctx: opCtx,
 	}
 	if c.ExtraEnv != nil {
 		c.ExtraEnv(s, &env)

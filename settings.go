@@ -186,6 +186,7 @@ type ExperienceSettings struct {
 	Density        string   `json:"density"`         // compact — обычный вид, roomy — просторный
 	Scale          int      `json:"scale,omitempty"` // «Размер интерфейса», проценты; 0 — 100
 	PinnedPrograms []string `json:"pinnedPrograms,omitempty"`
+	KeptRules      []string `json:"keptRules,omitempty"` // спорные правила, которые человек решил оставить: «kind|value»
 	Home           string   `json:"home"`
 	Activity       string   `json:"activity"`
 	Expanded       bool     `json:"expanded"`
@@ -286,6 +287,13 @@ func (e *ExperienceSettings) normalize() {
 		pins = append(pins, name)
 	}
 	e.PinnedPrograms = pins
+	var kept []string
+	for _, key := range e.KeptRules {
+		if len(kept) < 500 && len(key) < 300 && strings.Contains(key, "|") {
+			kept = append(kept, key)
+		}
+	}
+	e.KeptRules = kept
 	if e.Home != "full" {
 		e.Home = "compact"
 	}
@@ -652,6 +660,7 @@ func (s *Settings) clone() *Settings {
 	c.Layout.Wide = cloneSlice(s.Layout.Wide)
 	c.Layout.Narrow = cloneSlice(s.Layout.Narrow)
 	c.Experience.PinnedPrograms = cloneSlice(s.Experience.PinnedPrograms)
+	c.Experience.KeptRules = cloneSlice(s.Experience.KeptRules)
 	c.Experience.Branches = cloneSettingsMap(s.Experience.Branches)
 	for k, b := range c.Experience.Branches {
 		c.Experience.Branches[k] = BranchShape{Node: cloneSlice(b.Node), In: cloneSlice(b.In), Out: cloneSlice(b.Out)}

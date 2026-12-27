@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"sync"
@@ -139,6 +140,9 @@ func (a *App) fillEnv(s *Settings, env *ConfigEnv) {
 		}
 	}
 	a.fillLists(s, env, env.APIPort > 0)
+	if env.APIPort > 0 && a.sets != nil { // настоящий запуск: без списка с GitHub тоже подключаемся
+		env.RemoteSets = func(ctx context.Context, sets []M) { a.sets.prepare(ctx, s, sets) }
+	}
 	if env.APIPort > 0 { // настоящий запуск: свои правила — файлами, меняются без перезапуска
 		if err := writeUserRuleSets(a.core.runDir(), s); err == nil {
 			env.UserRulesDir = a.core.runDir()

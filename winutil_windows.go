@@ -154,7 +154,7 @@ var browserLocations = []string{
 	`Microsoft\Edge\Application\msedge.exe`, `Google\Chrome\Application\chrome.exe`,
 	`Mozilla Firefox\firefox.exe`, `BraveSoftware\Brave-Browser\Application\brave.exe`,
 	`Yandex\YandexBrowser\Application\browser.exe`, `Vivaldi\Application\vivaldi.exe`,
-	`Opera\opera.exe`,
+	`Opera\opera.exe`, `Opera\launcher.exe`, `Programs\Opera\opera.exe`, `Programs\Opera\launcher.exe`,
 }
 
 func browserCandidates(scheme string) []string {
@@ -217,29 +217,84 @@ func browserProfile(dir string) string {
 	return filepath.Join(dir, "window")
 }
 
-func launchWebLink(raw, profile string) error {
+func launchWebLink(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return fmt.Errorf("некорректная веб-ссылка")
 	}
 	for _, path := range browserCandidates(u.Scheme) {
-		args := []string{raw}
-		if profile != "" && !strings.EqualFold(filepath.Base(path), "firefox.exe") {
-			args = []string{"--app=" + raw, "--user-data-dir=" + profile, "--window-size=1180,820", "--no-first-run", "--no-default-browser-check", "--disable-features=Translate", "--lang=ru"}
-		}
-		cmd := exec.Command(path, args...)
-		if err := cmd.Start(); err == nil {
-			go cmd.Wait()
+		if _, err := startBrowser(path, raw); err == nil {
 			return nil
 		}
 	}
 	return fmt.Errorf("не удалось запустить браузер. Установите Edge, Chrome или Firefox")
 }
 
-func openWindow(raw, profile string) {
-	if err := launchWebLink(raw, profile); err != nil {
-		messageBox("Naivka", "Для окна Naivka нужен WebView2 или браузер. "+err.Error())
+func startBrowser(path string, args ...string) (<-chan struct{}, error) {
+	cmd := exec.Command(path, args...)
+	if err := cmd.Start(); err != nil {
+		return nil, err
 	}
+	done := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(done) }()
+	return done, nil
+}
+
+// tabOnly — браузеры, которым окно без вкладок и отдельный профиль не подходят: Firefox таких ключей не знает,
+// а Opera с чужой папкой профиля показывает ошибку «Не удалось открыть папку профиля пользователя».
+func tabOnly(path string) bool {
+	switch strings.ToLower(filepath.Base(path)) {
+	case "firefox.exe", "opera.exe", "launcher.exe":
+		return true
+	}
+	return false
+}
+
+// windowWays — чем показать окно Naivka, по порядку.
+func windowWays(raw, profile string, browsers []string, elevated bool) []openWay {
+	var ways []openWay
+	for _, path := range browsers {
+		path := path // Go 1.20
+		if tabOnly(path) {
+			ways = append(ways, openWay{path, func() (<-chan struct{}, error) {
+				_, err := startBrowser(path, raw)
+				return nil, err
+			}})
+			continue
+		}
+		args := []string{"--app=" + raw, "--user-data-dir=" + profile, "--window-size=1180,820", "--no-first-run", "--no-default-browser-check", "--disable-features=Translate", "--lang=ru"}
+		if elevated {
+			// Новые Chrome и Edge сами сбрасывают права администратора, а профиль тогда лежит в папке, куда без них не попасть.
+			args = append(args, "--do-not-de-elevate")
+		}
+		ways = append(ways, openWay{path, func() (<-chan struct{}, error) { return startBrowser(path, args...) }})
+	}
+	// Проводник откроет страницу браузером по умолчанию, в обычном профиле и с обычными правами, даже если Naivka
+	// запущена администратором. Для вкладки в таком случае это лучший способ, для окна — запасной.
+	system := openWay{"explorer", func() (<-chan struct{}, error) {
+		cmd := exec.Command(filepath.Join(knownFolder(&folderWindows), "explorer.exe"))
+		cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `explorer.exe "` + raw + `"`} // без кавычек Проводник теряет всё после «?»
+		if err := cmd.Start(); err != nil {
+			return nil, err
+		}
+		go cmd.Wait()
+		return nil, nil
+	}}
+	at := 1
+	if len(ways) == 0 || elevated && tabOnly(browsers[0]) {
+		at = 0
+	}
+	return append(append(append([]openWay{}, ways[:at]...), system), ways[at:]...)
+}
+
+// openBrowserWindow показывает окно в браузере и не держит того, кто вызвал.
+func (a *App) openBrowserWindow() {
+	go func() {
+		raw := a.url()
+		if !a.opener.open(windowWays(raw, browserProfile(a.dir), browserCandidates("http"), isAdmin())) {
+			messageBox("Naivka", "Naivka работает, но окно не открылось ни в одном браузере.\n\nПоставьте Chrome, Edge или Firefox (для Windows 7 — Chrome 109 или Firefox 115), сделайте его браузером по умолчанию и нажмите на значок Naivka у часов.")
+		}
+	}()
 }
 
 var (
@@ -278,7 +333,7 @@ func protectedBase() string {
 
 func openURL(u string) error {
 	if !strings.HasPrefix(u, "tg://") {
-		return launchWebLink(u, "")
+		return launchWebLink(u)
 	}
 	// Telegram links still belong to the registered Telegram client.
 	info := shellExecuteInfo{fMask: 0x400 | 0x100, lpFile: u16(u), nShow: 1}

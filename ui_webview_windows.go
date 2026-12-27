@@ -294,7 +294,7 @@ func (w *webWindow) push(state map[string]bool) {
 func (u *nativeUI) Show() {
 	u.t.Do(func() {
 		if u.fallback {
-			openWindow(u.a.url(), browserProfile(u.a.dir))
+			u.a.openBrowserWindow()
 			return
 		}
 		if u.main == nil {
@@ -351,7 +351,7 @@ func (u *nativeUI) createMain() {
 	if hwnd == 0 {
 		u.main = nil
 		u.fallback = true
-		openWindow(u.a.url(), browserProfile(u.a.dir))
+		u.a.openBrowserWindow()
 		return
 	}
 	w.hwnd = hwnd
@@ -374,7 +374,7 @@ func (u *nativeUI) createMain() {
 		procDestroyWindow.Call(hwnd)
 		u.main = nil
 		u.fallback = true
-		openWindow(u.a.url(), browserProfile(u.a.dir))
+		u.a.openBrowserWindow()
 		return
 	}
 	if maxed {

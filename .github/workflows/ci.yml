@@ -132,7 +132,9 @@ jobs:
           node tests/app-smoke.cjs "$env:RUNNER_TEMP/smoke/Naivka.exe" --full
           exit $LASTEXITCODE
       - name: Lifecycle and update processes on Windows
-        run: go test -v -mod=vendor -count=1 -timeout=3m -run "^(TestVersion|TestUpdate|TestSupervisor|TestFinalUpdate|TestLifecycle|TestExeCandidates|TestRepair|TestHomeLayout|TestUnknownHomeLayout|TestServerScores|TestServerChoice|TestServerScoreTick|TestServerFailback|TestVPSOwnHost|TestServerList|TestZoom)" ./...
+        env:
+          NAIVKA_TEST_BROWSER: "1"
+        run: go test -v -mod=vendor -count=1 -timeout=6m -run "^(TestVersion|TestUpdate|TestSupervisor|TestFinalUpdate|TestLifecycle|TestExeCandidates|TestRepair|TestHomeLayout|TestUnknownHomeLayout|TestServerScores|TestServerChoice|TestServerScoreTick|TestServerFailback|TestVPSOwnHost|TestServerList|TestZoom)" ./...
 
   ui-regressions:
     runs-on: ubuntu-latest
@@ -159,6 +161,8 @@ jobs:
           node tests/branches.browser.cjs || ui_exit_status=1
           node tests/branch-shape.browser.cjs || ui_exit_status=1
           node tests/canvas-restore.browser.cjs || ui_exit_status=1
+          node tests/hints.browser.cjs || ui_exit_status=1
+          node tests/old-engine.browser.cjs || ui_exit_status=1
           node tests/repair-transaction.browser.cjs || ui_exit_status=1
           node tests/version-picker.browser.cjs || ui_exit_status=1
           node tests/engine-refusal.browser.cjs || ui_exit_status=1
