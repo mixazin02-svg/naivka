@@ -55,6 +55,8 @@ const mid = r => [r.x + r.w / 2, r.y + r.h / 2];
 
 async function check(browser, theme) {
   const p = await browser.newPage({ viewport: { width: 1180, height: 820 } }), errors = []; p.on('pageerror', e => errors.push(theme + ': ' + e.stack)); p.setDefaultTimeout(20000);
+  // Движок 109 (Windows 7) принимает здесь только SVGPoint, а новые — что угодно: проверяем по строгому.
+  await p.addInitScript(() => { const real = SVGGeometryElement.prototype.isPointInFill; SVGGeometryElement.prototype.isPointInFill = function (at) { if (!(at instanceof SVGPoint)) throw new TypeError('нужен SVGPoint'); return real.call(this, at); }; });
   await p.goto(`http://127.0.0.1:${server.address().port}`); for (const f of [mount, look, words, road]) await p.addScriptTag({ content: f.toString() });
   await p.evaluate(t => mount(t), theme); await p.waitForFunction(() => document.querySelectorAll('.br-leaf[data-hidden="false"]').length > 1);
   // Таблички появляются с анимацией — ждём, пока всё встанет.

@@ -105,6 +105,21 @@ const lost = (p, n = 1) => p.evaluate(n => { for (let i = 0; i < n; i++) documen
     assert.deepEqual(await p.evaluate(() => { const { level, chosen, why } = NaivkaExperience.reduced; return { level, chosen, why }; }), { level: 'balanced', chosen: 'full', why: 'gpu' });
     assert.match(await p.evaluate(() => fxNote().textContent), /«Баланс» вместо «Полный».*Видеодрайвер сбоил/);
     assert.deepEqual(logged.map(x => [x.gpu, x.msg.match(/за сеанс: (\d)/)?.[1], /упрощена/.test(x.msg)]), [[true, '1', false], [true, '2', true]]);
+
+    // Браузеры на движке 109 (Windows 7) не смешивают цвета: подложка уведомлений не пропадает, текст читается.
+    const old = await browser.newPage({ viewport: { width: 1280, height: 860 } }); old.on('pageerror', e => errors.push(e.stack));
+    await old.addInitScript(() => { const real = CSS.supports; CSS.supports = (...a) => !a.join().includes('color-mix') && real.apply(CSS, a); });
+    await old.goto(`http://127.0.0.1:${server.address().port}`); await old.evaluate(mount);
+    await old.evaluate(() => { ST.setsWaiting = ['Российские сайты']; });
+    for (const theme of ['pereval', 'atlas', 'dark', 'gold', 'blocks', 'custom']) {
+      const read = await old.evaluate(theme => {
+        S.theme = theme; applyTheme(); updateStatusNow();
+        const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), rgba = v => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
+        const hex = v => '#' + v.slice(0, 3).map(x => x.toString(16).padStart(2, '0')).join('');
+        return [...document.querySelectorAll('#notices .notice')].map(e => { const plate = rgba(getComputedStyle(e).backgroundColor); return { solid: plate[3], contrast: contrast(hex(plate), hex(rgba(getComputedStyle(e.querySelector('b')).color))) }; });
+      }, theme);
+      assert(read.length && read.every(n => n.solid > 200 && n.contrast >= 4.5), `${theme}: уведомление не прочитать без color-mix: ${JSON.stringify(read)}`);
+    }
     assert.deepEqual(errors, []);
     console.log('Questionable rules, missing lists and video driver failures: OK');
   } finally { await browser.close(); server.close(); }

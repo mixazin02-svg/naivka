@@ -48,9 +48,10 @@ const HomeLayout = (() => {
     const rows=h('div'),preview=h('div',{class:'layout-preview','aria-label':'Расположение виджетов'}),note=h('p',{class:'hint'},area==='narrow'?'Раскладка узкого окна':'Раскладка широкого окна');
     let dragID='', modified=false;
     const before=JSON.parse(JSON.stringify(S.layout||{}));
-    let prepared=false;
+    let prepared=false,painting=false;
     const ensure=()=>{if(![1,2].includes(S.layout?.version))S.layout={version:2,wide:defaults(),narrow:defaults()};S.layout.version=2;S.layout[area]||=defaults();if(!prepared){S.layout[area]=normalize(S.layout[area],area==='narrow'?1:3);prepared=true;}return S.layout[area];};
-    const changed=()=>{modified=true;S.layout[area]=normalize(ensure(),area==='narrow'?1:3);const focus=document.activeElement?.getAttribute('aria-label');save();apply();paint();if(focus)[...dialog.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===focus)?.focus();};
+    // Chrome 109, убирая поле с несохранённой правкой, сообщает о ней ещё раз — прямо посреди перерисовки.
+    const changed=()=>{if(painting)return;modified=true;S.layout[area]=normalize(ensure(),area==='narrow'?1:3);const focus=document.activeElement?.getAttribute('aria-label');save();apply();painting=true;try{paint();}finally{painting=false;}if(focus)[...dialog.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===focus)?.focus();};
     const move=(id,delta)=>{const list=ensure(),i=list.findIndex(w=>w.id===id),j=i+delta;if(j<0||j>=list.length)return;[list[i].row,list[j].row]=[list[j].row,list[i].row];[list[i].col,list[j].col]=[list[j].col,list[i].col];[list[i],list[j]]=[list[j],list[i]];changed();};
     const paint=()=>{
       const list=ensure();preview.replaceChildren(...list.map(w=>h('button',{class:'layout-preview-widget',draggable:true,'data-widget':w.id,'aria-label':registry.find(r=>r[0]===w.id)[1]+': переместить',style:`grid-column:${w.col}/span ${area==='narrow'?1:w.span};grid-row:${w.row};min-height:${Math.max(34,(w.height||140)/5)}px`,onkeydown:e=>{const delta={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];if(!delta)return;e.preventDefault();w.row=Math.max(1,Math.min(64,w.row+delta[0]));w.col=Math.max(1,Math.min(area==='narrow'?1:4-w.span,w.col+delta[1]));changed();}},registry.find(r=>r[0]===w.id)[1])));

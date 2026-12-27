@@ -187,6 +187,18 @@ Xray JSON-подписки: `go test -run TestSubscriptionXray ./...` прове
 график скорости и карта серверов должны нарисоваться заново на том же месте при масштабе 125 %,
 с эффектами и без них. Там же — перенос окна на экран с другим масштабом.
 
+# Проверка окна в старых браузерах (Windows 7)
+
+Последний движок для Windows 7 — Chromium 109. `node tests/old-engine.browser.cjs` проверяет замену смешанных
+цветов (color-mix), которых он не знает; `hints.browser.cjs` — что уведомления без них читаются в каждой теме;
+`branch-shape.browser.cjs` — что ветви рисуются и там. Весь набор можно прогнать на настоящем Chromium 109:
+`CHROMIUM_PATH=/путь/chrome` (снимок 1070081; ключ `--disable-blink-features=CSSColor4,CSSColorMixFunction,CSSColorMix`
+выключает то, чего в выпущенном Chrome 109 нет).
+
+`go test -run WindowOpener .` — окно в браузере: страница не ответила — пробуем следующий способ. На Windows
+с `NAIVKA_TEST_BROWSER=1` `TestLifecycleRealBrowserWindow` открывает настоящий браузер, в том числе с профилем
+в защищённой папке; в CI это делает задание windows-update.
+
 # Проверка подсказок и работы без списков сайтов
 
 `node tests/hints.browser.cjs` проверяет, что Naivka показывает сама: свои правила, которые ведут российские сайты

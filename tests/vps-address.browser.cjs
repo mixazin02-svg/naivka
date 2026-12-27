@@ -20,7 +20,7 @@ const server=http.createServer((req,res)=>{
    api=async(path,body)=>{
     calls.push({path,body});if(rejectPreview)throw Error('Ключ SSH отличается');
     const plan={revision:'revision',old:'203.0.113.10',address:body.address,fingerprint:'SHA256:fixture',servers:[{id:'manual',name:'Мой VPN'}],panels:[],backup:'address-backup-fixture'};
-    if(body.apply){await new Promise(r=>setTimeout(r,100));return {plan,settings:{ownHosts:[{id:'vps',host:body.address}]}};}
+    if(body.apply){await new Promise(r=>setTimeout(r,400));return {plan,settings:{ownHosts:[{id:'vps',host:body.address}]}};}
     return {plan};
    };
    vpsAddressDialog(S.ownHosts[0]);

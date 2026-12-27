@@ -52,6 +52,8 @@ type App struct {
 	sets         *setStore
 	gpuLost      atomic.Int32 // сколько раз за запуск перезапускался видеодрайвер
 	gpuLostAt    atomic.Int64
+	pageSeen     atomic.Int64  // сколько раз открытая страница спросила состояние
+	opener       *windowOpener // окно в браузере, когда своего нет
 	traffic      *trafficStore
 	ipcc         *ipCountry // страна сайта по IP для глобуса (ipcountry.go)
 	installer    *serverInstaller
@@ -201,6 +203,7 @@ func main() {
 	a.mieru = newExternalProxy(a, "mieru", "enfein/mieru")
 	a.lists = newListCache(a.dir)
 	a.sets = newSetStore(a)
+	a.opener = newWindowOpener(a)
 	a.traffic = newTrafficStore(a.dir)
 	a.ipcc = newIPCountry(a.dir)
 	a.installer = &serverInstaller{}

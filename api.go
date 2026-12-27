@@ -543,6 +543,7 @@ type failoverView struct {
 }
 
 func (a *App) apiState(*http.Request) (any, error) {
+	a.pageSeen.Add(1)
 	st := a.core.Status()
 	var fo *failoverView
 	if from, to := a.fo.get(); from != "" && st.Running {

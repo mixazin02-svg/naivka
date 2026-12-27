@@ -3944,7 +3944,7 @@ const CATS = [
   ['smart', 'Автоопределение — напрямую', 'color-mix(in srgb, var(--direct) 70%, var(--accent))'],
   ['smartp', 'Автоопределение — через сервер', 'color-mix(in srgb, var(--tunnel) 70%, var(--accent))'],
   ['final', 'Остальное — по режиму', 'var(--faint)'],
-];
+].map(([key, label, color]) => [key, label, globalThis.OldEngine?.color(color) ?? color]);
 
 function ruleCategory(rule) {
   if (rule === 'final') return 'final';
