@@ -37,7 +37,8 @@ async function start(memory, env) {
     title: () => ps(`(Get-Process -Id ${app.pid}).MainWindowTitle`),
     // Окно целиком на экране: иначе не видно заголовка с кнопками.
     onScreen: () => ps(`Add-Type -AssemblyName System.Windows.Forms; Add-Type 'using System; using System.Runtime.InteropServices; public struct R { public int L, T, Rt, B; } public class W { [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }'; [void][W]::SetProcessDPIAware(); $r = New-Object R; [void][W]::GetWindowRect((Get-Process -Id ${app.pid}).MainWindowHandle, [ref]$r); $s = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea; "$($r.L -ge $s.Left -and $r.T -ge $s.Top -and $r.Rt -le $s.Right -and $r.B -le $s.Bottom) $($r.L),$($r.T),$($r.Rt),$($r.B) $s"`),
-    engines: () => Number(ps(`@(Get-CimInstance Win32_Process -Filter "ParentProcessId=${app.pid} AND Name='msedgewebview2.exe'").Count`)) };
+    // Свой движок узнаём по папке данных: версия 109 запускает себя через посредника, и её родитель — уже не Naivka.
+    engines: () => Number(ps(`@(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like '*${path.basename(home)}*' }).Count`)) };
 }
 async function quit(n) {
   await n.api('/api/quit', {}).catch(() => {});

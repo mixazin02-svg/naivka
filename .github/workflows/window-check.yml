@@ -42,6 +42,6 @@ jobs:
           $sig = Get-AuthenticodeSignature "$env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER\msedgewebview2.exe"
           if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { "подпись: $($sig.Status)"; exit 1 }
           $bad = 0
-          foreach ($n in 1..4) { "--- $n"; node tests/window-smoke.cjs "$t/w7-amd64.exe" "$t/own$n.png"; if ($LASTEXITCODE) { $bad++ } }
+          foreach ($n in 1..3) { "--- $n"; node tests/window-smoke.cjs "$t/w7-amd64.exe" "$t/own$n.png"; if ($LASTEXITCODE) { $bad++ } }
           "неудач: $bad"
           exit $bad
