@@ -55,6 +55,20 @@ func TestEngineMemory(t *testing.T) {
 	}
 }
 
+func TestFitSpan(t *testing.T) {
+	for _, tc := range [][6]int{ // место, размер, экран от и до → место, размер
+		{-26, 820, 0, 728, 0, 728},         // 1366×768 с панелью задач
+		{100, 820, 0, 1040, 100, 820},      // помещается — не трогаем
+		{500, 820, 0, 1040, 220, 820},      // ниже края
+		{-40, 600, 0, 1040, 0, 600},        // заголовок выше края
+		{-1000, 820, -1080, 0, -1000, 820}, // экран сверху
+	} {
+		if at, size := fitSpan(tc[0], tc[1], tc[2], tc[3]); at != tc[4] || size != tc[5] {
+			t.Errorf("%v: %d %d", tc, at, size)
+		}
+	}
+}
+
 func TestWaitPage(t *testing.T) {
 	var seen atomic.Int64
 	seen.Store(7)

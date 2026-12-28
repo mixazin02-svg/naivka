@@ -344,9 +344,9 @@ func (u *nativeUI) createMain() {
 	cls := registerClass("NaivkaWindow", u.mainProc, 0x3, brush) // CS_HREDRAW | CS_VREDRAW
 	dpi := dpiOf(0)
 	width, height := 1180*dpi/96, 820*dpi/96
-	sw, _, _ := procGetSystemMetrics.Call(0)
-	sh, _, _ := procGetSystemMetrics.Call(1)
-	x, y := (int(sw)-width)/2, (int(sh)-height)/2
+	work := workArea(rect{0, 0, 1, 1})
+	x, width := fitSpan(int(work.L+work.R)/2-width/2, width, int(work.L), int(work.R))
+	y, height := fitSpan(int(work.T+work.B)/2-height/2, height, int(work.T), int(work.B))
 	hinst, _, _ := procGetModuleHandleW.Call(0)
 	style := uintptr(wsOverlappedWindow)
 	if w.frame {
@@ -596,8 +596,22 @@ func (u *nativeUI) restoreGeom() bool {
 	if m, _, _ := procMonitorFromRect.Call(uintptr(unsafe.Pointer(&rc)), 0); m == 0 {
 		return false
 	}
-	procSetWindowPos.Call(u.main.hwnd, 0, uintptr(g.X), uintptr(g.Y), uintptr(g.W), uintptr(g.H), swpNoZOrder|swpNoActivate)
+	work := workArea(rc)
+	y, height := fitSpan(g.Y, g.H, int(work.T), int(work.B)) // прежние версии на низком экране прятали заголовок
+	procSetWindowPos.Call(u.main.hwnd, 0, uintptr(g.X), uintptr(y), uintptr(g.W), uintptr(height), swpNoZOrder|swpNoActivate)
 	return g.Max
+}
+
+// workArea — экран без панели задач: тот, где лежит rc, или главный.
+func workArea(rc rect) rect {
+	m, _, _ := procMonitorFromRect.Call(uintptr(unsafe.Pointer(&rc)), 1) // MONITOR_DEFAULTTOPRIMARY
+	mi := monitorInfo{Size: uint32(unsafe.Sizeof(monitorInfo{}))}
+	if r, _, _ := procGetMonitorInfoW.Call(m, uintptr(unsafe.Pointer(&mi))); r == 0 || mi.Work.R <= mi.Work.L || mi.Work.B <= mi.Work.T {
+		sw, _, _ := procGetSystemMetrics.Call(0)
+		sh, _, _ := procGetSystemMetrics.Call(1)
+		return rect{0, 0, int32(sw), int32(sh)}
+	}
+	return mi.Work
 }
 
 // SetLogo перекрашивает значок в трее и у окна (заголовок, панель задач, Alt+Tab).

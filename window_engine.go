@@ -92,6 +92,13 @@ func (m *engineMemory) declined() bool {
 	return m.change(func(*engineState) {}).Declined
 }
 
+// fitSpan — отрезок окна [at, at+size) внутри экрана [from, to): на низком экране (1366×768) окно в 820 точек
+// иначе уезжает вверх вместе с заголовком, и его не сдвинуть и не закрыть.
+func fitSpan(at, size, from, to int) (int, int) {
+	size = min(size, to-from)
+	return max(from, min(at, to-size)), size
+}
+
 // waitPage ждёт, пока страница оживёт: seen — счётчик её запросов, from — каким он был до открытия окна.
 func waitPage(seen func() int64, from int64, wait time.Duration) bool {
 	for end := time.Now().Add(wait); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
