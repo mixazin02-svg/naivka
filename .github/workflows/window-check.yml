@@ -28,6 +28,10 @@ jobs:
         run: |
           go build "-modfile=go.legacy.mod" -mod=mod -tags legacy -ldflags "-H windowsgui" -o "$env:RUNNER_TEMP/w7-amd64.exe" .
           exit $LASTEXITCODE
+      - name: Своё окно на движке этого компьютера
+        if: always()
+        shell: pwsh
+        run: node tests/window-smoke.cjs "$env:RUNNER_TEMP/w7-amd64.exe"; exit $LASTEXITCODE
       - name: Своё окно на движке 109
         shell: pwsh
         run: |
@@ -37,14 +41,7 @@ jobs:
           $env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = "$t\rt\contentFiles\any\any\WebView2"
           $sig = Get-AuthenticodeSignature "$env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER\msedgewebview2.exe"
           if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { "подпись: $($sig.Status)"; exit 1 }
-          node .github/window-check.cjs "$t/w7-amd64.exe" $t
-          $code = $LASTEXITCODE
-          Add-Type -AssemblyName System.Drawing
-          $i = [System.Drawing.Image]::FromFile("$t/own.png"); $i.Save("$t/own.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
-          $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$t/own.jpg"))
-          for ($k = 0; $k -lt $b.Length; $k += 4000) { 'IMG-own:' + $b.Substring($k, [Math]::Min(4000, $b.Length - $k)) }
-          exit $code
-      - name: Своё окно на движке этого компьютера
-        if: always()
-        shell: pwsh
-        run: node tests/window-smoke.cjs "$env:RUNNER_TEMP/w7-amd64.exe"; exit $LASTEXITCODE
+          $bad = 0
+          foreach ($n in 1..4) { "--- $n"; node tests/window-smoke.cjs "$t/w7-amd64.exe" "$t/own$n.png"; if ($LASTEXITCODE) { $bad++ } }
+          "неудач: $bad"
+          exit $bad

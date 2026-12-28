@@ -45,7 +45,12 @@ async function quit(n) {
   assert.equal(n.exited(), 0);
 }
 // Страница ожила: движок отрисовал окно, и она сама спрашивает состояние. Снимок окна — только на глаз, его делает CI.
-const alive = n => until('страница в своём окне', 60000, async () => { assert.equal(n.exited(), null, 'Naivka закрылась'); return n.memory().tries === 0 && n.title() === 'Naivka' && n.engines() > 0; });
+const alive = n => until('страница в своём окне', 60000, async () => { assert.equal(n.exited(), null, 'Naivka закрылась'); return n.memory().tries === 0 && n.title() === 'Naivka' && n.engines() > 0; })
+  .catch(async e => {
+    const st = await n.api('/api/state').catch(() => ({}));
+    e.message += `: window.json ${JSON.stringify(n.memory())}, окно «${n.title()}», движков ${n.engines()}, в браузере ${!!st.inBrowser}`;
+    throw e;
+  });
 
 (async () => {
   const version = (await step('своё окно', async () => {
