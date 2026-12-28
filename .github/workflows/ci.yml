@@ -139,7 +139,7 @@ jobs:
           foreach ($arch in 'amd64', '386') {
             $env:GOARCH = $arch
             $exe = "$env:RUNNER_TEMP/smoke/Naivka-win7-$arch.exe"
-            go build -modfile=go.legacy.mod -mod=mod -tags legacy -ldflags "-H windowsgui" -o $exe .
+            go build "-modfile=go.legacy.mod" -mod=mod -tags legacy -ldflags "-H windowsgui" -o $exe .
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
             node tests/window-smoke.cjs $exe
             if ($LASTEXITCODE) { exit $LASTEXITCODE }

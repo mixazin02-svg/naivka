@@ -24,7 +24,7 @@ jobs:
         run: |
           foreach ($arch in 'amd64', '386') {
             $env:GOARCH = $arch
-            go build -modfile=go.legacy.mod -mod=mod -tags legacy -ldflags "-H windowsgui" -o "$env:RUNNER_TEMP/w7-$arch.exe" .
+            go build "-modfile=go.legacy.mod" -mod=mod -tags legacy -ldflags "-H windowsgui" -o "$env:RUNNER_TEMP/w7-$arch.exe" .
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
       - name: Установщик и подпись
