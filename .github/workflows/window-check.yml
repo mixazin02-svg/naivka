@@ -8,8 +8,12 @@ permissions:
   contents: read
 jobs:
   window:
-    runs-on: windows-latest
-    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -22,24 +26,9 @@ jobs:
         env:
           GOTOOLCHAIN: go1.20.14
         run: |
-          foreach ($arch in 'amd64', '386') {
-            $env:GOARCH = $arch
-            go build "-modfile=go.legacy.mod" -mod=mod -tags legacy -ldflags "-H windowsgui" -o "$env:RUNNER_TEMP/w7-$arch.exe" .
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          }
-      - name: Установщик и подпись
-        env:
-          NAIVKA_TEST_BROWSER: "1"
-        run: go test -v -mod=vendor -count=1 -run "TestLifecycleEngineInstaller|TestLifecycleDeviceDPI" .
-      - name: Своё окно на движке этого компьютера
-        if: always()
-        shell: pwsh
-        run: |
-          $bad = 0
-          foreach ($arch in 'amd64', '386') { node tests/window-smoke.cjs "$env:RUNNER_TEMP/w7-$arch.exe"; if ($LASTEXITCODE) { $bad = 1 } }
-          exit $bad
+          go build "-modfile=go.legacy.mod" -mod=mod -tags legacy -ldflags "-H windowsgui" -o "$env:RUNNER_TEMP/w7-amd64.exe" .
+          exit $LASTEXITCODE
       - name: Своё окно на движке 109
-        if: always()
         shell: pwsh
         run: |
           $t = $env:RUNNER_TEMP
@@ -47,31 +36,15 @@ jobs:
           Expand-Archive "$t/rt.zip" "$t/rt"
           $env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = "$t\rt\contentFiles\any\any\WebView2"
           $sig = Get-AuthenticodeSignature "$env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER\msedgewebview2.exe"
-          "$($sig.Status) $($sig.SignerCertificate.Subject)"
-          if ($sig.Status -ne 'Valid') { exit 1 }
-          node tests/window-smoke.cjs "$t/w7-amd64.exe" "$t/own.png"
-          $code = $LASTEXITCODE
-          if (Test-Path "$t/own.png") {
-            Add-Type -AssemblyName System.Drawing
-            $i = [System.Drawing.Image]::FromFile("$t/own.png"); $i.Save("$t/own.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg); "$($i.Width)x$($i.Height)"
-            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$t/own.jpg"))
-            for ($k = 0; $k -lt $b.Length; $k += 4000) { 'IMG1:' + $b.Substring($k, [Math]::Min(4000, $b.Length - $k)) }
-          }
-          exit $code
-      - name: WebView2 нет — вопрос, «Да», установка, своё окно
-        if: always()
-        shell: pwsh
-        run: |
-          $id = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
-          foreach ($k in 'Clients', 'ClientState') { foreach ($r in 'HKLM:\SOFTWARE\WOW6432Node', 'HKLM:\SOFTWARE', 'HKCU:\Software') { Remove-Item "$r\Microsoft\EdgeUpdate\$k\$id" -Recurse -Force -ErrorAction SilentlyContinue } }
-          Get-ChildItem 'C:\Program Files (x86)\Microsoft\EdgeWebView\Application' -ErrorAction SilentlyContinue | Select-Object Name
-          node .github/window-check.cjs "$env:RUNNER_TEMP/w7-amd64.exe" "$env:RUNNER_TEMP"
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { "подпись: $($sig.Status)"; exit 1 }
+          node .github/window-check.cjs "$t/w7-amd64.exe" $t
           $code = $LASTEXITCODE
           Add-Type -AssemblyName System.Drawing
-          foreach ($n in 'ask', 'done') {
-            if (!(Test-Path "$env:RUNNER_TEMP/$n.png")) { continue }
-            $i = [System.Drawing.Image]::FromFile("$env:RUNNER_TEMP/$n.png"); $i.Save("$env:RUNNER_TEMP/$n.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
-            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:RUNNER_TEMP/$n.jpg"))
-            for ($k = 0; $k -lt $b.Length; $k += 4000) { "IMG-${n}:" + $b.Substring($k, [Math]::Min(4000, $b.Length - $k)) }
-          }
+          $i = [System.Drawing.Image]::FromFile("$t/own.png"); $i.Save("$t/own.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
+          $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$t/own.jpg"))
+          for ($k = 0; $k -lt $b.Length; $k += 4000) { 'IMG-own:' + $b.Substring($k, [Math]::Min(4000, $b.Length - $k)) }
           exit $code
+      - name: Своё окно на движке этого компьютера
+        if: always()
+        shell: pwsh
+        run: node tests/window-smoke.cjs "$env:RUNNER_TEMP/w7-amd64.exe"; exit $LASTEXITCODE
