@@ -131,6 +131,19 @@ jobs:
           go build -mod=vendor -ldflags "-H windowsgui" -o "$env:RUNNER_TEMP/smoke/Naivka.exe" .
           node tests/app-smoke.cjs "$env:RUNNER_TEMP/smoke/Naivka.exe" --full
           exit $LASTEXITCODE
+      - name: Своё окно сборки для Windows 7/8 — 64 и 32 бита
+        shell: pwsh
+        env:
+          GOTOOLCHAIN: go1.20.14
+        run: |
+          foreach ($arch in 'amd64', '386') {
+            $env:GOARCH = $arch
+            $exe = "$env:RUNNER_TEMP/smoke/Naivka-win7-$arch.exe"
+            go build -modfile=go.legacy.mod -mod=mod -tags legacy -ldflags "-H windowsgui" -o $exe .
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            node tests/window-smoke.cjs $exe
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
       - name: Lifecycle and update processes on Windows
         env:
           NAIVKA_TEST_BROWSER: "1"

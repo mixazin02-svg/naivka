@@ -1,4 +1,4 @@
-//go:build windows && !legacy
+//go:build windows
 
 package main
 
@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unsafe"
@@ -108,7 +109,7 @@ type webWindow struct {
 	pet   bool // котёнок на панели задач (ui_pet_windows.go)
 }
 
-// nativeUI — своё окно на WebView2 (движок Edge, встроенный в Windows 10/11), мини-окно и значок в трее.
+// nativeUI — своё окно на WebView2 (движок Edge: в Windows 10/11 встроен, на 7 и 8 его ставят), мини-окно и значок в трее.
 type nativeUI struct {
 	a          *App
 	t          *tray
@@ -117,7 +118,10 @@ type nativeUI struct {
 	pet        *webWindow // котёнок на панели задач
 	petSt      petState
 	petTicks   int
-	fallback   bool
+	fallback   bool // вместо своего окна — браузер
+	inBrowser  atomic.Bool
+	asking     bool // спрашиваем о WebView2 или ставим его
+	memory     *engineMemory
 	creating   bool
 	hinted     bool
 	dark       bool
@@ -133,7 +137,7 @@ type nativeUI struct {
 
 func newUI(a *App) uiHost {
 	enableDPIAwareness()
-	u := &nativeUI{a: a, dark: true, logo: defaultLogoColors(a.settingsCopy()), miniH: 460, scale: clampScale(a.settingsCopy().Experience.Scale)}
+	u := &nativeUI{a: a, dark: true, logo: defaultLogoColors(a.settingsCopy()), miniH: 460, memory: newEngineMemory(a.dir), scale: clampScale(a.settingsCopy().Experience.Scale)}
 	if v := windows.RtlGetVersion(); v != nil {
 		u.build = v.BuildNumber
 	}
@@ -165,7 +169,7 @@ func dpiOf(hwnd uintptr) int {
 			return int(d)
 		}
 	}
-	return 96
+	return deviceDPI()
 }
 
 func dpiOfMonitor(hmon uintptr) int {
@@ -229,7 +233,7 @@ func (u *nativeUI) embed(w *webWindow, url string) bool {
 	wv.DataPath = filepath.Join(u.a.dir, "webview")
 	wv.MessageCallback = func(m string) { u.onMessage(w, m) }
 	wv.SetPermission(edge.CoreWebView2PermissionKindClipboardRead, edge.CoreWebView2PermissionStateAllow)
-	if !wv.Embed(w.hwnd) {
+	if !startEngine(wv, w.hwnd) {
 		return false
 	}
 	w.wv = wv
@@ -243,7 +247,8 @@ func (u *nativeUI) embed(w *webWindow, url string) bool {
 		u.applyZoom(w)
 	}
 	wv.Resize()
-	host, _ := json.Marshal(map[string]bool{"frame": w.frame, "mica": w.mica, "mini": w.mini, "max": !w.mini && isZoomed(w.hwnd)})
+	host, _ := json.Marshal(map[string]bool{"frame": w.frame, "mica": w.mica, "mini": w.mini, "max": !w.mini && isZoomed(w.hwnd),
+		"taskbar": petOnTaskbar()}) // есть ли котёнок на панели задач
 	wv.Init("window.NAIVKA_HOST=" + string(host) + ";")
 	wv.Navigate(url + "&host=" + w.hostFlags())
 	return true
@@ -319,6 +324,9 @@ func (u *nativeUI) Show() {
 }
 
 func (u *nativeUI) createMain() {
+	if !u.engineReady() {
+		return
+	}
 	u.creating = true
 	defer func() { u.creating = false }()
 	s := u.a.settingsCopy()
@@ -350,8 +358,7 @@ func (u *nativeUI) createMain() {
 		style, uintptr(x), uintptr(y), uintptr(width), uintptr(height), 0, 0, hinst, 0)
 	if hwnd == 0 {
 		u.main = nil
-		u.fallback = true
-		u.a.openBrowserWindow()
+		u.toBrowser()
 		return
 	}
 	w.hwnd = hwnd
@@ -369,12 +376,14 @@ func (u *nativeUI) createMain() {
 		procSetWindowPos.Call(hwnd, 0, 0, 0, 0, 0, swpFrameChg|swpNoMove|swpNoSize|swpNoZOrder|swpNoActivate)
 	}
 	maxed := u.restoreGeom()
+	if legacyBuild {
+		go u.watchPage(w, u.a.pageSeen.Load())
+	}
 	if !u.embed(w, u.a.url()) {
-		// WebView2 не установлен (редко на Windows 10) — открываем в браузере.
+		// WebView2 есть, но не запустился — открываем в браузере.
 		procDestroyWindow.Call(hwnd)
 		u.main = nil
-		u.fallback = true
-		u.a.openBrowserWindow()
+		u.toBrowser()
 		return
 	}
 	if maxed {
@@ -689,7 +698,7 @@ func (u *nativeUI) toggleMini() {
 		return
 	}
 	if u.mini == nil {
-		if u.creating {
+		if u.creating || !u.engineReady() {
 			return
 		}
 		u.createMini()
@@ -731,10 +740,13 @@ func (u *nativeUI) createMini() {
 	w.hwnd = hwnd
 	dwmSet(hwnd, 33, 2) // DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND (Windows 11)
 	u.applyTheme()
+	if legacyBuild {
+		go u.watchPage(w, u.a.pageSeen.Load())
+	}
 	if !u.embed(w, u.a.url()) {
 		procDestroyWindow.Call(hwnd)
 		u.mini = nil
-		u.fallback = true
+		u.setFallback(true)
 	}
 }
 

@@ -1,4 +1,4 @@
-//go:build windows && !legacy
+//go:build windows
 
 package main
 
@@ -73,11 +73,17 @@ type petState struct {
 	zoneHost  string // и странице котёнка
 }
 
+// petOnTaskbar: на Windows 7 и 8 прозрачное окно без Aero — чёрная полоса поверх панели задач, а в 32-битной
+// user32.dll нет функций, на которых оно держится.
+func petOnTaskbar() bool { return !legacyWindows() && unsafe.Sizeof(uintptr(0)) == 8 }
+
 // SyncPet включает или выключает котёнка на панели задач по настройкам. Можно звать из любого потока.
 func (u *nativeUI) SyncPet() {
 	s := u.a.settingsCopy()
 	mode := 0
-	if s.Mascot && s.PetTaskbar {
+	if !petOnTaskbar() {
+		// котёнок живёт в окне Naivka
+	} else if s.Mascot && s.PetTaskbar {
 		mode = petModeLive
 	} else if s.Mascot && !s.PetHopOff {
 		mode = petModeHop
@@ -325,7 +331,7 @@ func (u *nativeUI) petTick() {
 	// Держат — окно на весь монитор под курсором; отпустили — через 2 с (долетит до низа) снова полоса.
 	if st.held {
 		st.expanded, st.shrinkIn = true, 40
-		if m, _, _ := procMonitorFromPoint.Call(uintptr(uint32(pt.X))|uintptr(uint32(pt.Y))<<32, monitorNear); m != 0 {
+		if m, _, _ := procMonitorFromPoint.Call(uintptr(uint64(uint32(pt.X))|uint64(uint32(pt.Y))<<32), monitorNear); m != 0 {
 			st.mon = m
 		}
 	} else if st.expanded {

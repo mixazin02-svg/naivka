@@ -83,6 +83,12 @@ func (a *App) routes() http.Handler {
 
 	api("GET", "/api/ping", func(*http.Request) (any, error) { return nil, nil })
 	api("POST", "/api/show", func(*http.Request) (any, error) { a.ui.Show(); return nil, nil })
+	api("POST", "/api/window/own", func(*http.Request) (any, error) {
+		if h, ok := a.ui.(windowHost); ok {
+			h.OwnWindow()
+		}
+		return nil, nil
+	})
 	api("POST", "/api/window/theme", func(r *http.Request) (any, error) {
 		var req struct {
 			Dark bool `json:"dark"`
@@ -528,6 +534,7 @@ type stateResp struct {
 	ServerNotes map[string]string `json:"serverNotes,omitempty"`
 	// SetsWaiting — списки сайтов, которые ещё не скачались: пока работаем без них.
 	SetsWaiting []string `json:"setsWaiting,omitempty"`
+	InBrowser   bool     `json:"inBrowser,omitempty"` // окно открыто в браузере, хотя могло бы быть своим
 }
 
 // uiLogLimit — не больше 20 ошибок окна за 10 минут: зациклившаяся ошибка не забьёт журнал.
@@ -544,6 +551,8 @@ type failoverView struct {
 
 func (a *App) apiState(*http.Request) (any, error) {
 	a.pageSeen.Add(1)
+	host, _ := a.ui.(windowHost)
+	inBrowser := host != nil && host.InBrowser()
 	st := a.core.Status()
 	var fo *failoverView
 	if from, to := a.fo.get(); from != "" && st.Running {
@@ -610,6 +619,7 @@ func (a *App) apiState(*http.Request) (any, error) {
 		ZapretOn:     zapretOn,
 		ZapretSince:  zapretSince,
 		SetsWaiting:  waiting,
+		InBrowser:    inBrowser,
 	}, nil
 }
 

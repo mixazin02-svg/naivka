@@ -5,6 +5,7 @@ package main
 import (
 	_ "embed"
 	"encoding/binary"
+	"log"
 	"runtime"
 	"sync"
 	"syscall"
@@ -125,6 +126,7 @@ type tray struct {
 	onCommand  func(id int)
 	mu         sync.Mutex
 	queue      []func()
+	tolerant   bool // запуск WebView2 прервали (window_engine_windows.go)
 }
 
 var theTray *tray
@@ -223,9 +225,20 @@ func (t *tray) Run() {
 		if int32(r) <= 0 {
 			return
 		}
-		procTranslateMessage.Call(uintptr(unsafe.Pointer(&m)))
-		procDispatchMessageW.Call(uintptr(unsafe.Pointer(&m)))
+		t.dispatch(&m)
 	}
+}
+
+func (t *tray) dispatch(m *winMsg) {
+	if t.tolerant {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Println("запоздалый ответ WebView2:", r)
+			}
+		}()
+	}
+	procTranslateMessage.Call(uintptr(unsafe.Pointer(m)))
+	procDispatchMessageW.Call(uintptr(unsafe.Pointer(m)))
 }
 
 // Do выполняет f в потоке интерфейса (окна Windows можно трогать только оттуда).
