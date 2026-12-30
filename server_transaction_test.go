@@ -175,3 +175,65 @@ func TestServerInstallIncompleteBackupNeverOverwritesOriginal(t *testing.T) {
 		t.Fatal("original changed after backup failure", e, string(body))
 	}
 }
+
+// Первая попытка сорвалась после установки пакета (домен ещё не указывал на сервер): откат убрал /etc/sing-box,
+// а пакет остался и папку заново не создаёт. Вторая попытка обязана дойти до конца, а не споткнуться об неё.
+func TestServerInstallRetryAfterRollback(t *testing.T) {
+	dir := t.TempDir()
+	bin, etc, local := filepath.Join(dir, "bin"), filepath.Join(dir, "etc"), filepath.Join(dir, "usr", "local", "bin")
+	for _, d := range []string{bin, local, filepath.Join(etc, "systemd", "system"), filepath.Join(etc, "apt", "sources.list.d")} {
+		if err := os.MkdirAll(d, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(body), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(etc, "os-release"), "ID=ubuntu\n")
+	write(filepath.Join(local, "caddy-naive"), "#!/bin/sh\n[ \"$1\" != list-modules ] || echo http.handlers.forward_proxy\n")
+	conf := filepath.Join(etc, "sing-box")
+	core := filepath.Join(dir, "sing-box.pkg")
+	write(core, `#!/bin/sh
+case "$1 $2" in
+  "version "*) echo 'sing-box version 1.14.12' ;;
+  "generate uuid") echo 11111111-1111-4111-8111-111111111111 ;;
+  "generate reality-keypair") printf 'PrivateKey: private\nPublicKey: public\n' ;;
+  "generate rand") echo 0123456789abcdef ;;
+esac
+`)
+	for name, body := range map[string]string{
+		"apt-get":   `case "$*" in *install*sing-box*) mkdir -p ` + shellQuote(conf) + `; echo '{}' > ` + shellQuote(filepath.Join(conf, "config.json")) + `; cp ` + shellQuote(core) + ` ` + shellQuote(filepath.Join(bin, "sing-box")) + ` ;; esac`,
+		"systemctl": `[ "$1" != is-enabled ]`,
+		"getent":    `[ -z "$MOCK_DNS" ] || echo "$MOCK_DNS STREAM"`,
+		"curl": `case " $* " in *api.ipify.org*) echo 203.0.113.10 ;; *' -x '*) printf 204 ;; esac
+while [ $# -gt 0 ]; do [ "$1" != -o ] || touch "$2"; shift; done`,
+		"install": `while [ $# -gt 2 ]; do shift; done; cp "$1" "$2"`,
+		"id":      "exit 0", "chown": "exit 0", "dpkg": "exit 0", "ss": "exit 0", "sleep": "exit 0", "ufw": "exit 0", "journalctl": "exit 0",
+	} {
+		write(filepath.Join(bin, name), "#!/bin/sh\n"+body+"\n")
+	}
+	script := strings.Replace(installScript, `[[ "${EUID}" -eq 0 ]] || die`, `true || die`, 1)
+	script = strings.NewReplacer("/etc/", etc+"/", "/var/", dir+"/var/", "/usr/local/", dir+"/usr/local/").Replace(script)
+	path := filepath.Join(dir, "install.sh")
+	write(path, script)
+	run := func(dns string) (string, error) {
+		cmd := exec.Command("bash", path)
+		cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "SERVER_ADDR=203.0.113.10", "NAIVE=1", "DOMAIN=vpn.example.com", "HY2=0", "BBR=0", "MOCK_DNS="+dns)
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	out, err := run("")
+	if err == nil || !strings.Contains(out, "не найден в DNS") {
+		t.Fatal("первая попытка должна сорваться на домене:", out, err)
+	}
+	if _, err := os.Stat(conf); !os.IsNotExist(err) {
+		t.Fatal("откат оставил файлы первой попытки")
+	}
+	out, err = run("203.0.113.10")
+	if err != nil || !strings.Contains(out, "NAIVKA-LINK vless://") || !strings.Contains(out, "NAIVKA-LINK naive+https://") {
+		t.Fatal(out, err)
+	}
+}
