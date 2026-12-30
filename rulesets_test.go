@@ -250,9 +250,11 @@ func TestSetsFill(t *testing.T) {
 	}
 	mu.Unlock()
 	wait("докачка", func() bool { return a.sets.count() == 0 })
-	if a.sets.waiting() != nil || !logged("докачаны и уже действуют")() {
-		t.Fatal("списки докачаны, а предупреждение осталось")
+	if w := a.sets.waiting(); w != nil {
+		t.Fatalf("списки докачаны, а предупреждение осталось: %v", w)
 	}
+	// Запись в журнале появляется сразу после того, как списки приняты, — отдельным шагом.
+	wait("запись о докачанных списках", logged("докачаны и уже действуют"))
 	if !goodSetFile(setFile(a.sets.dir(), "geosite-category-ru", ruleSetURL["geosite-category-ru"], "binary"), "binary") {
 		t.Fatal("файл не подставлен")
 	}

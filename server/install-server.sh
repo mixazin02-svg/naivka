@@ -221,6 +221,9 @@ mkdir -p "$(dirname "$CONF_DIR")"
 exec 8>"${CONF_DIR}.install.lock"
 flock -n 8 || die "Установка для этого сервера уже выполняется."
 begin_transaction
+# Папку обычно создаёт пакет sing-box. Но если прошлая попытка сорвалась, откат убрал её, а пакет остался
+# и заново её не создаст.
+mkdir -p "$CONF_DIR"
 
 # Повторный запуск: те же ключи и порты.
 OLD_REALITY_PORT=""
@@ -552,7 +555,6 @@ else
 fi
 
 # ---------- ключи ----------
-mkdir -p "$CONF_DIR"
 umask 077
 if [[ -z "${UUID:-}" ]]; then
   UUID="$(sing-box generate uuid)"

@@ -401,10 +401,16 @@ Marzban и Remnawave автоматически не ставятся: Marzban �
 
 ## Windows 7
 
-Отдельная сборка: окно открывается в браузере, трей и все функции на месте. Подойдут Chrome, Edge и Opera
-на движке 109 — последние версии для Windows 7. В Chrome и Edge это отдельное окно, в Opera и Firefox — вкладка.
-Naivka ждёт, пока страница ответит, и если за 20 секунд этого не случилось, открывает окно другим способом:
-обычной вкладкой в браузере по умолчанию, потом в следующем браузере. Что сработало, запоминается.
+Отдельная сборка. Окно своё, как в Windows 10, — его рисует WebView2, бесплатный компонент Microsoft. Если его нет,
+при первом запуске Naivka предложит скачать его с сайта Microsoft и установить: последняя версия для Windows 7
+и 8 — 109, обновлений безопасности она уже не получает. Перед запуском установщика проверяется его подпись.
+
+Без WebView2 окно открывается в браузере, всё остальное на месте. Подойдут Chrome, Edge и Opera на движке 109.
+В Chrome и Edge это отдельное окно, в Opera и Firefox — вкладка. Если страница не ответила за 20 секунд, Naivka
+пробует другой способ: обычную вкладку, потом следующий браузер. Что сработало, запоминается. Так же она поступит,
+если своё окно дважды подряд не открылось. Вернуть его: «Настройки» → «Приложение» → «Окно» → «Открывать своим окном».
+
+Котёнок на панель задач здесь не выходит: гуляет только в окне Naivka.
 
 Naive на Windows 7 не работает — движок Chromium перестал её поддерживать, и у sing-box для Windows 7 нет Naive. Используйте серверы VLESS+Reality:
 скрипт `server/add-reality.sh` добавляет Reality на сервер с Naive, ничего в нём не ломая.
@@ -429,6 +435,7 @@ Naive на Windows 7 не работает — движок Chromium перес�
 | `core\` | sing-box.exe и libcronet.dll (в режиме TUN — `Program Files\Naivka\core`) |
 | `run\` | последний конфиг sing-box и его кэш |
 | `webview\` | данные окна WebView2 |
+| `window.json` | открылось ли своё окно в прошлый раз и не отказались ли вы от WebView2 |
 | `window-browser.txt` | чем открывать окно без WebView2: способ, который сработал в прошлый раз |
 | `naivka.log` | журнал самой Naivka |
 | `proxy-backup.json` | исходные настройки прокси Windows, пока Naivka их подменяет |
@@ -556,7 +563,8 @@ Naive на Windows 7 не работает — движок Chromium перес�
 | `component_check.go` | примерка новой версии движка до замены прежней |
 | `subscriptions.go`, `subscription_*.go` | подписки: ссылки, конфиги Clash, sing-box и Xray (YAML — go-yaml, MIT и Apache 2.0) |
 | `testdata/zapret/` | копии стратегий и списков Flowseal (MIT) для тестов разбора |
-| `tray_windows.go`, `ui_*.go` | трей, окно WebView2, окно в браузере (Windows 7) |
+| `tray_windows.go`, `ui_*.go` | трей и окно WebView2 |
+| `window_engine*.go`, `window_open.go` | установка WebView2, что делать, если окно не открылось, окно в браузере |
 | `sysproxy_windows.go`, `autostart_windows.go`, `winutil_windows.go` | прокси, автозапуск, права |
 | `web/` | интерфейс: HTML, CSS, JS (QR — qrcode-generator, MIT) |
 | `web/design.js`, `web/worldmap.js` | строка заголовка, частицы, карта, кнопка питания, мини-окно; точки суши (Natural Earth, общественное достояние) |
@@ -569,4 +577,4 @@ Naive на Windows 7 не работает — движок Chromium перес�
 | `web/pet-atlas.js`, `web/cat-atlas.webp` | кадры классического котёнка |
 | `protocols.go` | Hysteria2, TUIC, Trojan, Shadowsocks, AnyTLS: ссылки и outbounds |
 | `lists.go`, `traffic.go`, `backup.go`, `digest.go` | списки по ссылке, история трафика, шифрованная копия, проверка загрузок |
-| `go.legacy.mod` | сборка для Windows 7 на Go 1.20 |
+| `go.legacy.mod`, `minmax_legacy.go` | сборка для Windows 7 на Go 1.20 |

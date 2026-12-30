@@ -1,4 +1,4 @@
-//go:build windows && !legacy
+//go:build windows
 
 package main
 

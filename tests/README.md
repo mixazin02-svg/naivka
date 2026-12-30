@@ -199,6 +199,13 @@ Xray JSON-подписки: `go test -run TestSubscriptionXray ./...` прове
 с `NAIVKA_TEST_BROWSER=1` `TestLifecycleRealBrowserWindow` открывает настоящий браузер, в том числе с профилем
 в защищённой папке; в CI это делает задание windows-update.
 
+# Проверка своего окна
+
+`node tests/window-smoke.cjs Naivka.exe` (Windows с WebView2) запускает собранную программу: окно открывается своё,
+а не в браузере; после двух неудач подряд — в браузере, и по кнопке в настройках возвращается. CI проверяет так обе
+сборки для Windows 7/8. `go test -run 'Engine|WaitPage|MicrosoftOnly' .` — память о неудачах и скачивание установщика
+WebView2: только с сайта Microsoft; на Windows с `NAIVKA_TEST_BROWSER=1` — ещё и подпись настоящего установщика.
+
 # Проверка подсказок и работы без списков сайтов
 
 `node tests/hints.browser.cjs` проверяет, что Naivka показывает сама: свои правила, которые ведут российские сайты

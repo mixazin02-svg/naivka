@@ -18,7 +18,7 @@ type uiHost interface {
 	Close()
 }
 
-// petHost — у интерфейса есть котёнок на панели задач (только своё окно Windows на WebView2, ui_pet_windows.go).
+// petHost — у интерфейса есть котёнок на панели задач (своё окно в Windows 10 и 11, ui_pet_windows.go).
 type petHost interface{ SyncPet() }
 
 func (a *App) settingsCopy() *Settings {

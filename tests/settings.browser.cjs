@@ -17,12 +17,14 @@ let settings = {
 const state = { running: false, starting: false, admin: false, os: 'windows', core: { present: true, version: '1.12', naive: true, cronet: true }, download: {}, dataDir: 'C:\\Naivka' };
 const sums = { core: {}, zapret: {}, telegram: {}, xray: {} };
 const uiErrors = [];
+let ownWindow = 0;
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname.startsWith('/api/')) {
     let raw = ''; for await (const chunk of req) raw += chunk;
     const body = raw ? JSON.parse(raw) : {};
     if (url.pathname === '/api/settings' && req.method === 'POST') settings = body;
+    if (url.pathname === '/api/window/own') ownWindow++;
     if (url.pathname === '/api/uilog') uiErrors.push(body.msg);
     const result = {
       '/api/settings': settings, '/api/state': state,
@@ -321,6 +323,35 @@ const server = http.createServer(async (req, res) => {
     const formHeights = await p.locator('dialog .field :is(input,select)').evaluateAll(es => es.filter(e => e.getBoundingClientRect().height).map(e => e.getBoundingClientRect().height));
     assert(formHeights.length && formHeights.every(h => Math.abs(h - 34) < .25), 'server dialog fields align');
     await p.evaluate(() => document.querySelector('dialog').close());
+    // Windows 7: котёнка на панели задач там нет, а из браузера можно перейти в своё окно.
+    for (const inBrowser of [false, true]) {
+      const old = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      old.on('pageerror', e => errors.push(e.stack));
+      if (!inBrowser) await old.addInitScript(() => { window.NAIVKA_HOST = { taskbar: false }; });
+      await old.goto(`http://127.0.0.1:${server.address().port}`);
+      await old.evaluate(mountFixture, { settings: { ...settings, lang: 'ru', theme: 'dark', mascot: true, petTaskbar: true }, state: { ...state, legacy: true, inBrowser }, sums });
+      const text = await old.evaluate(() => {
+        const pick = (q, v) => { const e = document.querySelector(q); e.value = v; e.dispatchEvent(new Event('change')); };
+        const values = q => [...(document.querySelector(q)?.options || [])].map(o => o.value), out = [];
+        for (const c of values('.settings-category-select')) {
+          pick('.settings-category-select', c);
+          for (const t of values('.settings-tab-select')) { pick('.settings-tab-select', t); out.push(drawerBody.textContent); }
+        }
+        return out.join(' ');
+      });
+      assert.ok(text.includes('Талисман') && !text.includes('на панели задач'), 'котёнка на панели задач в Windows 7 нет');
+      assert.equal(text.includes('Открывать своим окном'), inBrowser);
+      assert.equal(text.includes('Мини-окно по щелчку в трее'), !inBrowser);
+      if (inBrowser) {
+        await old.locator('.settings-category-select').evaluate(e => { e.value = 'Приложение'; e.dispatchEvent(new Event('change')); });
+        await old.locator('.settings-tab-select').evaluate(e => { e.value = [...e.options].find(o => o.textContent === 'Окно').value; e.dispatchEvent(new Event('change')); });
+        await old.locator('.settings-action', { hasText: 'Открывать своим окном' }).getByRole('button', { name: 'Открыть' }).click();
+        await old.waitForFunction(() => /Открываю своё окно/.test(document.body.textContent));
+        assert.equal(ownWindow, 1);
+        if (process.env.SETTINGS_SCREENSHOTS) await old.screenshot({ path: path.join(process.env.SETTINGS_SCREENSHOTS, 'settings-own-window.png') });
+      }
+      await old.close();
+    }
     const scaled = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
     try {
       scaled.on('pageerror', e => errors.push(e.stack));

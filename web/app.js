@@ -714,7 +714,7 @@ function updateStatusNow() {
   const kb = (p === 'on' ? sp0.pd + sp0.pu : 0) / 1024;
   // Котёнок переселён на панель задач (своё окно Windows) — в меню его нет.
   window.NaivkaSimple?.update();
-  if (S.mascot === true && !(S.petTaskbar === true && window.NAIVKA_HOST) && !window.NaivkaSimple?.active()) { Pet.mount(document.querySelector('.side-foot'), { memory:S.petMemory, onMemory:value=>{S.petMemory=value;save();}, say: petSay, onPurr: () => unlockAchv('pet'), spot: S.petSpot, onMove: spot => { S.petSpot = spot || null; save(); }, exit: window.NAIVKA_HOST ? PET_EXIT : null }); Pet.update(p, kb * 1024, STATS && STATS.health); }
+  if (S.mascot === true && !(S.petTaskbar === true && PET_TASKBAR) && !window.NaivkaSimple?.active()) { Pet.mount(document.querySelector('.side-foot'), { memory:S.petMemory, onMemory:value=>{S.petMemory=value;save();}, say: petSay, onPurr: () => unlockAchv('pet'), spot: S.petSpot, onMove: spot => { S.petSpot = spot || null; save(); }, exit: window.NAIVKA_HOST ? PET_EXIT : null }); Pet.update(p, kb * 1024, STATS && STATS.health); }
   else Pet.unmount();
   checkAchv();
   document.body.style.setProperty('--energy', Math.min(1, Math.log10(kb + 1) / 3.5).toFixed(2));
@@ -4516,7 +4516,7 @@ async function showSettingsConfig() {
 }
 
 function petGamesSettings(){
-  const available=()=>S.mascot===true&&!(S.petTaskbar===true&&window.NAIVKA_HOST)&&!REDUCE.matches;
+  const available=()=>S.mascot===true&&!(S.petTaskbar===true&&PET_TASKBAR)&&!REDUCE.matches;
   const launch=kind=>{
     if(!available()){toast('Включите талисман в окне и разрешите эффекты.',true);return;}
     go('overview');
@@ -4604,10 +4604,10 @@ function viewSettings() {
       page('Котёнок',
         petGamesSettings(),
         check('mascot', 'Талисман', 'Пиксельный серый котёнок внизу меню: спит, когда Naivka отключена, бегает вместе с трафиком, пугается сбоев. Его можно погладить. По умолчанию выключен.', updateStatus),
-        window.NAIVKA_HOST && h('label', { class: 'check', 'data-pic': 'hop' },
+        PET_TASKBAR && h('label', { class: 'check', 'data-pic': 'hop' },
           h('input', { type: 'checkbox', checked: S.petHopOff !== true, onchange: e => { S.petHopOff = !e.target.checked; save(); } }),
           h('span', null, h('b', null, 'Котёнок спрыгивает на панель задач'), h('small', null, 'Пока окно Naivka открыто, котёнок иногда спрыгивает с его низа на панель задач Windows, бегает там под окном и запрыгивает обратно. Его можно унести мышью на панель задач другого монитора, а отпустить над окном Naivka — вернуть домой.'))),
-        window.NAIVKA_HOST && check('petTaskbar', 'Котёнок живёт на панели задач', 'Котёнок гуляет поверх окон, даже когда Naivka закрыта, и прячется при полноэкранной игре или видео. Его можно гладить и переносить, в том числе на другой монитор. Работает, когда талисман включён.', updateStatus)),
+        PET_TASKBAR && check('petTaskbar', 'Котёнок живёт на панели задач', 'Котёнок гуляет поверх окон, даже когда Naivka закрыта, и прячется при полноэкранной игре или видео. Его можно гладить и переносить, в том числе на другой монитор. Работает, когда талисман включён.', updateStatus)),
       page('Меню', picks('Меню', [['list', 'Список', 'list'], ['wheel', 'Колесо', 'wheel']], () => S.nav === 'wheel' ? 'wheel' : 'list', v => { S.nav = v; save(); applyTheme(); railMark(); }, { wide: true }),
         check('achievements', 'Достижения', 'Значки за первый гигабайт, неделю без перерыва, свой сервер и другое — в «Сводке».'))),
     section('Перехват трафика', page('Режим',
@@ -4664,7 +4664,10 @@ function viewSettings() {
       page('Разделы', check('ownServer', 'Свой сервер', 'Установка своего сервера на VPS. Выключите, если не нужно.', applySections)),
       window.NAIVKA_HOST && page('Окно',
         check('trayMini', 'Мини-окно по щелчку в трее', 'Если выключить, щелчок по значку сразу открывает окно.'),
-        check('nativeFrame', 'Классическое окно Windows', 'Применится после перезапуска.'))),
+        // Своя строка заголовка есть только в Windows 11 — без неё окно и так классическое.
+        !ST?.legacy && check('nativeFrame', 'Классическое окно Windows', 'Применится после перезапуска.')),
+      ST?.inBrowser && page('Окно', action('Открывать своим окном', 'Без браузера. Если нужно, Naivka поставит WebView2 с сайта Microsoft.',
+        async () => { try { await api('/api/window/own', {}); toast('Открываю своё окно…'); } catch (e) { toast(e.message, true); } }, 'app'))),
     section('О программе',
       page('Программа', h('div', { id: 'selfBox' }), check('updateCheck', 'Проверять обновления', 'Устанавливаются только по вашей кнопке.')),
       page('Компоненты', h('div', { id: 'versionsBox' }, AD ? versionsCard(AD.updates) : h('p', { class: 'hint' }, 'Загружаю…'))),

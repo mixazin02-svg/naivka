@@ -5,7 +5,8 @@
 
 // ---------- окно ----------
 // NAIVKA_HOST задаёт Naivka до загрузки страницы: frame — своя строка заголовка (Windows 11),
-// mica — прозрачный фон окна, mini — это мини-окно из трея. В браузере объекта нет.
+// mica — прозрачный фон окна, mini — это мини-окно из трея,
+// taskbar — котёнок может гулять по панели задач. В браузере объекта нет.
 // Те же признаки приходят и в адресе (?host=frame,mica): на случай, если скрипт до загрузки не сработал.
 const HOST = (() => {
   const q = new URLSearchParams(location.search).get('host');
@@ -16,6 +17,8 @@ const HOST = (() => {
   return h;
 })();
 const MINI = !!HOST.mini;
+// Котёнок умеет гулять по панели задач: только в своём окне и только с Windows 10.
+const PET_TASKBAR = !!window.NAIVKA_HOST && window.NAIVKA_HOST.taskbar !== false;
 const REDUCE = window.NaivkaExperience?.motion || matchMedia('(prefers-reduced-motion: reduce)');
 
 function hostCmd(cmd, extra) {

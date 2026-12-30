@@ -49,7 +49,7 @@ window.Companion = (() => {
       head.animate([{translate:shift,opacity:.85},{translate:'0 0',opacity:1}],
         {duration:230,easing:root.dataset.skin==='blocks'?'steps(3)':'ease-out'});
     }
-    if (typeof Pet === 'undefined' || !S.mascot || (S.petTaskbar && window.NAIVKA_HOST) || view !== 'overview') return;
+    if (typeof Pet === 'undefined' || !S.mascot || (S.petTaskbar && PET_TASKBAR) || view !== 'overview') return;
     if (event.type === 'connection.failed') Pet.startle();
     if (event.type === 'server.changed') Pet.cheer('Новый маршрут!');
     if (event.type === 'connection.connected') Pet.cheer('На связи!');
